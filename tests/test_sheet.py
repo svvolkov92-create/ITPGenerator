@@ -82,3 +82,29 @@ def test_pick_map(ex):
     assert valve["spec"].startswith("Кран шаровой")
     t1 = next(p for p in pm["pipes"] if p["code"] == "Т1")
     assert t1["dn"].startswith("DN ") and t1["segs"]
+
+
+@pytest.mark.parametrize("ex", ["example_2circ_gvs2.json", "example_2zones_booster_itp.json"])
+def test_two_rows(ex):
+    """Два ряда: ГВС под отоплением, магистрали переходят по стоякам за вводом, проверки 7.4 проходят."""
+    from generators.dxf.checks import run_checks
+    one = build_sheet(load_model(ROOT / "examples" / ex, scheme={"template": "IND_GVS2M", "rows": "1"}), ROOT)
+    two = build_sheet(load_model(ROOT / "examples" / ex, scheme={"template": "IND_GVS2M", "rows": "2"}), ROOT)
+    assert one.rows == 1 and two.rows == 2
+    assert all(c["ok"] for c in run_checks(two).checks)
+    heat, gvs = two.boxes["heating"], two.boxes["gvs"]
+    assert max(r.y0 for r in gvs) < min(r.y0 for r in heat)            # ГВС ниже отопления
+    w1 = one.d.bounds(one.man).x1 - one.d.bounds(one.man).x0
+    w2 = two.d.bounds(two.man).x1 - two.d.bounds(two.man).x0
+    assert w2 < w1 * 0.85
+    risers = [p for p in two.d.polys if p.kind == "pipe" and p.meta.get("module") == "MAINS"
+              and p.points[0][0] == p.points[-1][0]]
+    assert len(risers) == 3
+    # позиции — сначала первый ряд: теплообменник контура C1 раньше теплообменников ГВС
+    pos = {i.meta.get("key"): int(i.attrs["POS"]) for i in two.d.inserts if i.attrs.get("POS")}
+    assert pos["C1.hx"] < pos["GVS.hx_stage2"]
+
+
+def test_auto_rows_prefers_usual_formats():
+    s = build_sheet(load_model(ROOT / "examples" / "example_2zones_booster_itp.json"), ROOT)
+    assert s.rows == 2 and s.format.name in ("А1", "А2×3", "А2")

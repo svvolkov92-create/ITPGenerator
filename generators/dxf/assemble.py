@@ -12,26 +12,29 @@ import numpy as np
 from . import fontmetrics
 from .calcparams import Hydro, element_calc, f
 from .drawing import Drawing, InsertP, PolyP, TextP
-from .dsl import LayoutError, ModuleBuilder
+from .dsl import LayoutError, ModuleBuilder, wrap_words
 from .geometry import Placement, Point, Rect, rnd, snap_up
 from .hydraulics import pipe_dns
 from .leaders import Obstacles, place_leaders
 from .manifest import Manifest
 from .model import Circuit, ProjectModel, pump_count
 from .router import PEND, Grid, RouteError, stub_out
-from .sheetformat import SheetFormat, choose, frame
+from .sheetformat import STAMP_W, SheetFormat, choose, frame
 from .spec import SpecRow, apply_equipment, build_spec
 
 DEFAULT_LAYOUT = {
     "grid": 2,                 # крупный шаг сетки размещения, мм (ТЗ 7.3)
-    "gap_item": 4,             # минимальный зазор между УГО по трубопроводу
-    "gap_tap": 12,             # минимальный шаг между отводами
+    "gap_item": 3,             # минимальный зазор между УГО по трубопроводу
+    "gap_tap": 11,             # минимальный шаг между отводами
     "tap_stub": 4,             # длина отвода от тройника до прибора
-    "parallel_spacing": 16,
+    "parallel_spacing": 14,
     "manifold_offsets": [4, 10],
-    "module_top": 34,          # от нижней магистрали до начала модулей
-    "module_gap": 12,
-    "band_gap": 34,
+    "module_top": 30,          # от нижней магистрали до начала модулей
+    "module_gap": 8,
+    "band_gap": 30,
+    "row_gap": 22,             # от нижнего края первого ряда до магистралей второго
+    "row2_main_step": 12,      # шаг магистралей второго ряда: на них нет арматуры, только обозначения
+    "riser_step": 8,           # шаг стояков, по которым магистрали переходят во второй ряд
     "text_height": 2.5,
     "marka_min_segment": 34,   # участок магистрали, на котором ставится обозначение в разрыве
 }
@@ -57,6 +60,7 @@ class Sheet:
     format: SheetFormat | None = None
     hydro: Hydro | None = None                                 # предварительный расчёт (calcparams.py)
     branch_dn: dict[tuple[str, str], str] = field(default_factory=dict)   # (модуль, код) → «DN …» по арматуре
+    rows: int = 1                                              # модули в один или два ряда (ГВС — во втором)
 
     def pipe_layer(self, code: str) -> str:
         lay = self.man.pipe_layer(code)
@@ -144,7 +148,54 @@ def _module_dn(sheet: Sheet, module: str) -> dict[str, str]:
 
 
 # ---------------------------------------------------------------------- сборка
+ROW2_SLOTS = {"gvs"}
+# форматы, на которых мастерская обычно выпускает ИТП: при «авто» раскладка выбирается в их пользу
+PREFERRED_FORMATS = {"А3", "А2", "А1", "А2×3"}
+
+
 def build_sheet(model: ProjectModel, root: Path) -> Sheet:
+    """Лист схемы. Раскладка: в один ряд, в два ряда (отопление сверху, ГВС снизу) или «авто» —
+    строятся обе и берётся та, что ложится на обычный формат мастерской, а при равенстве — на меньший лист."""
+    rows = str(model.scheme.rows)
+    if rows in ("1", "2"):
+        return _build(model, root, int(rows))
+    sig = _layout_signature(model)
+    if sig in _ROWS_CHOICE:            # состав схемы тот же — правка чисел раскладку не меняет
+        return _build(model, root, _ROWS_CHOICE[sig])
+    one = _build(model, root, 1)
+    assert one.format is not None
+    best = one
+    if one.format.name not in PREFERRED_FORMATS and _two_rows_possible(one):
+        two = _build(model, root, 2)
+
+        def key(s: Sheet) -> tuple[bool, float]:
+            assert s.format is not None
+            return s.format.name not in PREFERRED_FORMATS, s.format.w * s.format.h
+        best = two if key(two) < key(one) else one
+    if len(_ROWS_CHOICE) > 64:
+        _ROWS_CHOICE.clear()
+    _ROWS_CHOICE[sig] = best.rows
+    return best
+
+
+_ROWS_CHOICE: dict[str, int] = {}
+
+
+def _layout_signature(model: ProjectModel) -> str:
+    """Состав схемы, от которого зависит ширина рядов: модули, резервирование, зоны ГВС, формат."""
+    g = model.gvs
+    return json.dumps([model.scheme.template, model.scheme.sheet_format, model.tech_conditions.rdd,
+                       [(c.type, c.hx_redundancy, c.pump_redundancy, c.pipes, len(c.name) // 12)
+                        for c in model.circuits],
+                       bool(g), g and g.zone2 is not None, g and g.zone2 and g.zone2.booster,
+                       g and g.hx_redundancy, g and g.circ_pump_redundancy], ensure_ascii=False, default=str)
+
+
+def _two_rows_possible(sheet: Sheet) -> bool:
+    return bool(sheet.boxes.get("heating")) and any(sheet.boxes.get(k) for k in ROW2_SLOTS)
+
+
+def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
     man = Manifest(root / "library" / "ITP_UGO_manifest.json")
     fontmetrics.use(man.font_path)
     tpath = root / "templates" / "topology" / f"{model.scheme.template}.json"
@@ -153,6 +204,7 @@ def build_sheet(model: ProjectModel, root: Path) -> Sheet:
     tmpl = load_json(tpath)
     layout = {**DEFAULT_LAYOUT, **tmpl.get("layout", {})}
     sheet = Sheet(man, model, tmpl, layout)
+    sheet.rows = rows
     sheet.hydro = Hydro(model)
     sheet.dns = pipe_dns(model, sheet.hydro)
     grid = float(layout["grid"])
@@ -162,23 +214,39 @@ def build_sheet(model: ProjectModel, root: Path) -> Sheet:
     y_mod = math.floor((y_low - layout["module_top"]) / grid) * grid
     x_cursor, feeds = 0.0, []
 
+    modular = [s for s in tmpl["slots"] if not s.get("band")]
+    row2 = [s for s in modular if rows == 2 and s["slot"] in ROW2_SLOTS]
+    risers = sorted({mid for s in row2 for mid in s["mains"].values()}, key=lambda m: -mains[m]["y"])
+    corridor = (len(risers) - 1) * layout["riser_step"] + 8 if risers else 0.0
+
+    def place_row(slots: list[dict], row_mains: dict, y_mod: float, x_cursor: float, lead: float = 0.0) -> float:
+        """Модули слотов цепочкой слева направо; lead — отступ перед первым модулем после ввода."""
+        for slot in slots:
+            if slot["slot"] != "inlet":
+                x_cursor, lead = x_cursor + lead, 0.0
+            for inst, ctx in _instances(sheet, slot):
+                mdef = load_json(root / "templates" / "modules" / f"{slot['module']}.json")
+                mains_local = {role: row_mains[mid]["y"] - y_mod for role, mid in slot["mains"].items()}
+                b = ModuleBuilder(man, mdef, ctx, mains_local, layout, inst, sheet.pipe_layer).build()
+                bb = b.d.bounds(man)
+                dx = 0.0 if slot["slot"] == "inlet" else snap_up(x_cursor - bb.x0, grid)
+                part = b.d.shifted(dx, y_mod)
+                if row_mains is not mains:
+                    for ins in part.inserts:        # нумерация позиций — по рядам: сначала первый ряд
+                        ins.meta["row"] = 2
+                sheet.d.extend(part)
+                x_cursor = bb.x1 + dx + layout["module_gap"]
+                sheet.links += [(row_mains[slot["mains"][role]]["id"], rnd((x + dx, 0))[0], kind)
+                                for role, x, kind in b.main_links]
+                sheet.boxes.setdefault(slot["slot"], []).append(bb.shift(dx, y_mod))
+                for name, (p, _) in b.nodes.items():
+                    if name.endswith("." + "makeup"):
+                        feeds.append(rnd((p[0] + dx, p[1] + y_mod)))
+        return x_cursor
+
     # шаги 1–3: слоты шаблона, модули цепочками вдоль трубопроводов
-    for slot in tmpl["slots"]:
-        if slot.get("band"):
-            continue
-        for inst, ctx in _instances(sheet, slot):
-            mdef = load_json(root / "templates" / "modules" / f"{slot['module']}.json")
-            mains_local = {role: mains[mid]["y"] - y_mod for role, mid in slot["mains"].items()}
-            b = ModuleBuilder(man, mdef, ctx, mains_local, layout, inst, sheet.pipe_layer).build()
-            bb = b.d.bounds(man)
-            dx = 0.0 if slot["slot"] == "inlet" else snap_up(x_cursor - bb.x0, grid)
-            sheet.d.extend(b.d.shifted(dx, y_mod))
-            x_cursor = bb.x1 + dx + layout["module_gap"]
-            sheet.links += [(slot["mains"][role], rnd((x + dx, 0))[0], kind) for role, x, kind in b.main_links]
-            sheet.boxes.setdefault(slot["slot"], []).append(bb.shift(dx, y_mod))
-            for name, (p, _) in b.nodes.items():
-                if name.endswith("." + "makeup"):
-                    feeds.append(rnd((p[0] + dx, p[1] + y_mod)))
+    place_row([s for s in modular if s not in row2], mains, y_mod, x_cursor, corridor)
+    riser_x0 = snap_up(sheet.boxes["inlet"][0].x1 + 6, grid) if sheet.boxes.get("inlet") else 0.0
 
     # полоса подпитки внизу листа
     for slot in tmpl["slots"]:
@@ -187,7 +255,7 @@ def build_sheet(model: ProjectModel, root: Path) -> Sheet:
         mdef = load_json(root / "templates" / "modules" / f"{slot['module']}.json")
         lowest = sheet.d.bounds(man).y0
         band_y = math.floor((lowest - layout["band_gap"]) / grid) * grid
-        tap_x = snap_up(sheet.boxes["inlet"][0].x1 + 8, grid)
+        tap_x = snap_up(sheet.boxes["inlet"][0].x1 + 8 + corridor, grid)
         ctx = {"src_pipe": mains[slot["mains"]["source"]]["pipe"], "tap_x": tap_x, "band_y": band_y,
                "feed_nodes": feeds, "pump_count": pump_count(model.makeup_pump_redundancy), "kontur": "Подпитка",
                "dn": sheet.dns}
@@ -195,10 +263,14 @@ def build_sheet(model: ProjectModel, root: Path) -> Sheet:
         b = ModuleBuilder(man, mdef, ctx, mains_world, layout, "MU", sheet.pipe_layer).build()
         sheet.d.extend(b.d)
         sheet.links += [(slot["mains"][role], x, kind) for role, x, kind in b.main_links]
-        sheet.d.texts.append(TextP("Подпитка независимых контуров", (tap_x - 3, band_y + 3), 2.5, "MR"))
+        label_x = (riser_x0 if risers else tap_x) - 3        # левее стояков второго ряда
+        sheet.d.texts.append(TextP("Подпитка независимых контуров", (label_x, band_y + 3), 2.5, "MR"))
 
+    all_mains = dict(mains)
+    if row2:
+        all_mains.update(_second_row(sheet, row2, mains, risers, riser_x0, place_row))
     # шаг 2: магистрали на отметках шаблона, обозначения в разрыве (шаг 7)
-    _draw_mains(sheet, mains)
+    _draw_mains(sheet, all_mains)
     # автоматика и учёт: устройства над магистралями
     _place_automation(sheet, mains)
     apply_equipment(sheet.d, model)
@@ -219,6 +291,28 @@ def build_sheet(model: ProjectModel, root: Path) -> Sheet:
     # лист: формат ГОСТ 2.301, рамка и основная надпись (ГОСТ Р 21.101, форма 3)
     _place_on_sheet(sheet)
     return sheet
+
+
+def _second_row(sheet: Sheet, slots: list[dict], mains: dict, used: list[str], xr: float, place_row) -> dict:
+    """Второй ряд модулей под первым (и под полосой подпитки). Магистрали переходят в него по стоякам
+    сразу за вводом и идут вправо в том же порядке, что и в первом ряду. Верхняя магистраль — на дальнем
+    стояке: магистрали второго ряда не пересекают стояки."""
+    L, man, grid = sheet.layout, sheet.man, float(sheet.layout["grid"])
+    y_top2 = math.floor((sheet.d.bounds(man).y0 - L["row_gap"]) / grid) * grid
+    mains2 = {mid: {**mains[mid], "id": f"{mid}.2", "y": y_top2 - k * L["row2_main_step"]}
+              for k, mid in enumerate(used)}
+    y_mod2 = math.floor((min(m["y"] for m in mains2.values()) - L["module_top"]) / grid) * grid
+    n = len(used)
+    x_last = xr + (n - 1) * L["riser_step"]
+    place_row(slots, mains2, y_mod2, x_last + L["module_gap"])
+    for r, mid in enumerate(used):            # used — сверху вниз; верхняя магистраль — правый стояк
+        x = x_last - r * L["riser_step"]
+        m, m2 = mains[mid], mains2[mid]
+        sheet.links += [(mid, x, "riser"), (m2["id"], x, "riser")]
+        sheet.d.polys.append(PolyP([(x, float(m["y"])), (x, float(m2["y"]))], sheet.pipe_layer(m["pipe"]), "pipe",
+                                   m["pipe"], {"module": "MAINS"}))
+    sheet.boxes["row2"] = [Rect(xr, min(m["y"] for m in mains2.values()), x_last, y_top2)]
+    return {m2["id"]: m2 for m2 in mains2.values()}
 
 
 def _place_on_sheet(sheet: Sheet) -> None:
@@ -476,15 +570,24 @@ def _simplify(pts):
     return simplify(pts)
 
 
+def _col_widths(widths: list[float], rows: list[list]) -> list[float]:
+    fm = fontmetrics.current()
+    out = [max(w, max(fm.width(str(r[i][0] if isinstance(r[i], tuple) else r[i]), 2.5) + 3 for r in rows))
+           for i, w in enumerate(widths)]
+    return [math.ceil(w / 2) * 2 for w in out]
+
+
+def _table_size(widths: list[float], rows: list[list], foot: str) -> tuple[float, float]:
+    """Ширина и высота таблицы с заголовком над ней и примечанием под ней."""
+    return sum(_col_widths(widths, rows)), 7.0 + len(rows) * 8.0 + (4.0 if foot else 0.0)
+
+
 def _table(sheet: Sheet, x0: float, y0: float, title: str, widths: list[float], rows: list[list],
            foot: str = "") -> tuple[float, float]:
     """Таблица на листе (ГОСТ 2.316: заголовок над таблицей; строки 8 мм, текст 2,5 мм, заголовок 3,5 мм).
     Ячейка — строка или пара (текст, meta); столбец не уже текста. Возвращает (низ с примечанием, ширину)."""
     h = 8.0
-    fm = fontmetrics.current()
-    widths = [max(w, max(fm.width(str(r[i][0] if isinstance(r[i], tuple) else r[i]), 2.5) + 3 for r in rows))
-              for i, w in enumerate(widths)]
-    widths = [math.ceil(w / 2) * 2 for w in widths]
+    widths = _col_widths(widths, rows)
     tw = sum(widths)
     sheet.d.texts.append(TextP(title, (x0, y0 + 3), 3.5, "BL", "ITP_TEXT", {"kind": "table"}))
     for r_i, row in enumerate(rows + [None]):
@@ -533,8 +636,9 @@ def _parameter_table(sheet: Sheet) -> None:
             title = "Горячее водоснабжение" + (z.name.removeprefix("ГВС") if len(hy.zones) > 1 else "")
             rows.append([title, f"{z.pipes['hot']}/{z.pipes['circ']}", fmt(z.q_max),
                          f"{fmt(m.gvs.t_hot)}/{fmt(m.gvs.t_cold_winter)}", g_of(z.id, z.g_hot)])
-    yb, tw = _table(sheet, x0, y0, "Таблица параметров теплоносителя", [64, 30, 20, 28, 26], rows,
-                "G — предварительный расчёт; при наличии — результаты расчётного ядра")
+    p_args: tuple[str, list[float], list[list], str] = ("Таблица параметров теплоносителя",
+                                                         [64.0, 30, 20, 28, 26], rows,
+              "G — предварительный расчёт; при наличии — результаты расчётного ядра")
     # теплообменники: параметры, по которым их подбирает производитель
     hx_rows: list[list] = [["Поз.", "Назначение", "Q, кВт", "Греющая, °C", "G гр., т/ч",
                             "Нагреваемая, °C", "G нагр., т/ч", "Кол., шт.", "Запас F, %"]]
@@ -544,17 +648,12 @@ def _parameter_table(sheet: Sheet) -> None:
         hx_rows.append([("", {"pos_of": key}), hx.title, f(hx.q, 0), f"{f(hx.tg1, 0)}/{f(hx.tg2, 0)}",
                         f(hx.g_heat, 2), f"{f(hx.th1, 0)}/{f(hx.th2, 0)}", f(hx.g_cold, 2), str(hx.count),
                         f(m.calc.hx_reserve_pct, 0)])
-    nx = x0 + tw + 20
-    if len(hx_rows) > 1:                    # справа от таблицы теплоносителя: высота листа не растёт
-        _, hw = _table(sheet, nx, y0, "Параметры, принятые для расчёта теплообменников",
-               [12, 40, 14, 20, 18, 20, 18, 14, 16], hx_rows,
+    hx_args: tuple[str, list[float], list[list], str] = (
+               "Параметры, принятые для расчёта теплообменников", [12.0, 40, 14, 20, 18, 20, 18, 14, 16], hx_rows,
                "Температуры — на входе / выходе аппарата. "
                f"Допустимые потери давления — {f(m.calc.dp_hx_kpa, 0)} кПа по каждой стороне. "
                "Площадь и компоновка — по расчёту производителя (опросный лист).")
-        nx += hw + 20
-    ny = y0
-    sheet.d.texts.append(TextP("Примечания", (nx, ny + 3), 3.5, "BL", "ITP_TEXT", {"kind": "notes"}))
-    notes = list(sheet.template.get("notes", []))
+    notes = [n.replace("{library_version}", sheet.man.version) for n in sheet.template.get("notes", [])]
     if sheet.dns:
         notes.append(f"Условные проходы (DN) — предварительные, по скорости воды не более {fmt(m.calc.v_max)} м/с "
                      "(внутренний диаметр стальных труб по ГОСТ 3262 и ГОСТ 10704); уточняются гидравлическим "
@@ -562,10 +661,50 @@ def _parameter_table(sheet: Sheet) -> None:
     if any(z.booster == "external" for z in hy.zones.values()):
         notes.append("Повысительные насосы холодной воды 2-й зоны ГВС — в насосной водоснабжения (раздел ВК); "
                      "давление и расход на вводе в ИТП — по исходным данным.")
-    for k, note in enumerate(notes, 1):
-        note = note.replace("{library_version}", sheet.man.version)
-        sheet.d.texts.append(TextP(f"{k}. {note}", (nx, ny - 4 - (k - 1) * 6), 2.5, "ML", "ITP_TEXT",
-                                   {"kind": "notes"}))
+
+    # где ставить: при двух рядах — справа от второго ряда, если там хватает места; иначе — под схемой
+    # (справа внизу остаётся место под основную надпись)
+    gap = 20.0
+    pw, _ = _table_size(*p_args[1:])
+    hw, _ = _table_size(*hx_args[1:]) if len(hx_rows) > 1 else (0.0, 0.0)
+    region = None
+    row2 = [r for k in ROW2_SLOTS for r in sheet.boxes.get(k, [])] if sheet.rows == 2 else []
+    if row2:      # справа от второго ряда; если там узко — столбиком, лист станет шире, но не выше
+        rx0 = snap_up(max(r.x1 for r in row2) + gap, 2)
+        region = (rx0, math.floor((max(r.y1 for r in row2) - 6) / 2) * 2, max(b.x1 - rx0, pw, hw, 180.0))
+    if region is None:
+        region = (x0, y0, max(b.x1 - x0 - STAMP_W - 10, pw))
+    rx, ry, rw = region
+    note_w = min(250.0, rw)
+    note_lines = [[*wrap_words(f"{k}. {n}", note_w, 2.5)] for k, n in enumerate(notes, 1)]
+    blocks: list[tuple[str, float]] = [("param", pw)]
+    if hw:
+        blocks.append(("hx", hw))
+    blocks.append(("notes", max(sheet_text_w(ls) for ls in note_lines) if note_lines else 40.0))
+    x, y, shelf = float(rx), float(ry), 0.0
+    for name, w in blocks:
+        if x > rx and x + w > rx + rw:
+            x, y, shelf = rx, y - shelf - 14, 0.0
+        if name == "param":
+            yb, _ = _table(sheet, x, y, *p_args)
+        elif name == "hx":
+            yb, _ = _table(sheet, x, y, *hx_args)
+        else:
+            sheet.d.texts.append(TextP("Примечания", (x, y + 3), 3.5, "BL", "ITP_TEXT", {"kind": "notes"}))
+            yy = y - 4
+            for ls in note_lines:
+                for ln in ls:
+                    sheet.d.texts.append(TextP(ln, (x, yy), 2.5, "ML", "ITP_TEXT", {"kind": "notes"}))
+                    yy -= 4.5
+                yy -= 1.5
+            yb = yy
+        shelf = max(shelf, y - yb)
+        x += w + gap
+
+
+def sheet_text_w(lines: list[str]) -> float:
+    fm = fontmetrics.current()
+    return max(fm.width(ln, 2.5) for ln in lines)
 
 
 def _obstacles(sheet: Sheet) -> Obstacles:

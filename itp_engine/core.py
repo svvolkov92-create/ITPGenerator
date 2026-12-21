@@ -62,7 +62,7 @@ def _summary(sheet, counted: list, calc_warnings: list[str], n_quest: int, pr) -
             "f_total": round(sum(e.need.get("F", 0) for e in hx), 2), "hx": len(hx),
             "pumps": sum(1 for i in counted if i.block == "ITP_NASOS"),
             "positions": len(sheet.spec), "elements": len(counted),
-            "format": sheet.format.name if sheet.format else "",
+            "format": sheet.format.name if sheet.format else "", "rows": sheet.rows,
             "warnings": len(calc_warnings) + len(sheet.warnings),
             "checks_failed": sum(1 for c in pr.checks if not c["ok"]),
             "questionnaires": n_quest}
@@ -106,6 +106,7 @@ class Engine:
             "warnings": sheet.warnings,
             "counts": {"elements": len(counted), "positions": len(sheet.spec)},
             "format": sheet.format.name if sheet.format else "",
+            "rows": sheet.rows,
             "pick": pick_map(sheet),
             "ms": round((time.perf_counter() - t0) * 1000),
         }

@@ -19,11 +19,11 @@ def sheet():
     return build_sheet(load_model(NODATA), ROOT)
 
 
-def fill(path, values, only=None):
-    """Пишет ответы производителя в листы по кодам полей скрытого столбца."""
+def fill(path, values, key=None):
+    """Пишет ответы производителя в листы по кодам полей скрытого столбца (key — только лист элемента)."""
     wb = load_workbook(path)
-    for name, *_ in wb["_itp"].iter_rows(min_row=3, values_only=True):
-        if only and not name.startswith(only):
+    for name, _pos, _block, keys, *_ in wb["_itp"].iter_rows(min_row=3, values_only=True):
+        if key and key not in json.loads(keys):
             continue
         for row in wb[name].iter_rows():
             code = row[5].value if len(row) > 5 else None
@@ -47,11 +47,11 @@ def test_normalize_units():
 def test_roundtrip_proposals(sheet, tmp_path):
     path = tmp_path / "ol.xlsx"
     write_questionnaires(sheet.spec, path, sheet.model, "0.7")
-    fill(path, {"MARKA": "НН-14", "ZAVOD": "Ридан", "F": 9.5, "MASSA": "120", "INFO": "21 пластина"}, "ОЛ-2 ")
+    fill(path, {"MARKA": "НН-14", "ZAVOD": "Ридан", "F": 9.5, "MASSA": "120", "INFO": "21 пластина"}, "C1.hx")
     sheets, legacy = an.read_answers(path)
     assert not legacy
     out = an.reconcile(sheet, sheets, legacy)
-    hx = next(p for p in out["positions"] if p["sheet"].startswith("ОЛ-2 "))
+    hx = next(p for p in out["positions"] if p["keys"] == ["C1.hx"])
     assert hx["keys"] == ["C1.hx"] and hx["status"] == "ok"
     got = {f["code"]: f["new"] for f in hx["fields"]}
     assert got["MARKA"] == "НН-14" and got["F"] == "9,5" and got["ZAVOD"] == "Ридан"

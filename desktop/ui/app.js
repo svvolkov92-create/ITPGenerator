@@ -43,10 +43,11 @@ const EXAMPLE = () => ({
   equipmentDefaults: {ITP_KRAN_SHAR: {PN: '16'}, ITP_ZADVIZHKA: {PN: '16'}, ITP_FILTR: {PN: '16'}, ITP_GRYAZEVIK: {PN: '16'},
     ITP_KLAPAN_OBR: {PN: '16'}, ITP_VSTAVKA: {PN: '16'}, ITP_KLAPAN_REG_M: {PN: '16'}, ITP_KLAPAN_EM: {PN: '16'}},
   equipment: {},
-  sheet: {format: 'авто', org: 'ООО ПМ «Тандем»', dev: '', chk: '', nk: '', gip: ''},
+  sheet: {format: 'авто', rows: 'auto', org: 'ООО ПМ «Тандем»', dev: '', chk: '', nk: '', gip: ''},
   review: [],   // замечания ГИП: к полю или элементу схемы, статусы open / fixed / accepted
   log: []       // журнал правок версии
 });
+const ROWS = {auto: 'Авто по формату', 1: 'В один ряд', 2: 'В два ряда (ГВС снизу)'};
 const FORMATS = ['авто', 'А3', 'А2', 'А1', 'А0', 'А3×3', 'А3×4', 'А2×3', 'А2×4', 'А1×3'];
 /* у каждого шага свой режим окна по умолчанию; выбор инженера запоминается для шага */
 const MODE_DEF = {object: 'split', circuits: 'split', gvs: 'split', check: 'data', scheme: 'split', calc: 'split', pick: 'split', docs: 'data'};
@@ -102,7 +103,7 @@ function toModel() {
     gvs: {q_max_kw: d.gvs.qmax, q_avg_kw: d.gvs.qavg, t_hot: d.gvs.th, t_cold_winter: d.gvs.tcw, t_cold_summer: d.gvs.tcs, circ_pump_redundancy: MAP.pump[d.gvs.circPump],
       q_circ_kw: d.gvs.circ, q_includes_circ: !!d.gvs.inclCirc, h_cold_m: d.gvs.hcw, h_cold_max_m: d.gvs.hcwMax || null, h_required_m: d.gvs.hreq,
       zone2: d.gvs.zones === 2 ? zone2Model(d.gvs.z2) : null},
-    scheme: {template: templateId(), sheet_format: d.sheet.format === 'авто' ? 'auto' : d.sheet.format},
+    scheme: {template: templateId(), sheet_format: d.sheet.format === 'авто' ? 'auto' : d.sheet.format, rows: d.sheet.rows || 'auto'},
     calc: {v_max: cf.v, dp_valve_kpa: cf.dpValve, dp_hx_kpa: cf.dpHx, dp_itp_kpa: cf.dpItp, auth_min: cf.auth, hx_k: cf.k, hx_reserve_pct: cf.z,
       dt_min: cf.dmin, pump_margin_pct: cf.pmarg, t_gvs_return: cf.tGvsRet},
     equipment_defaults: d.equipmentDefaults, equipment: d.equipment, results: {}
@@ -134,7 +135,7 @@ async function runGen() {
     S.prevGen = {pick: r.pick, spec: r.spec};
     if (prev?.pick) showChanges(diffGen(prev, S.prevGen), r.ms);
     Object.assign(S.gen, {state: 'ok', summary: r.summary, svg: r.svg, msg: '', ms: r.ms, at: Date.now(), checks: r.checks, checksOk: r.checks_ok,
-      spec: r.spec, template: r.template, warnings: r.warnings, counts: r.counts, pick: r.pick, format: r.format, questionnaires: r.questionnaires, calcWarnings: r.calc_warnings || []});
+      spec: r.spec, template: r.template, rows: r.rows, warnings: r.warnings, counts: r.counts, pick: r.pick, format: r.format, questionnaires: r.questionnaires, calcWarnings: r.calc_warnings || []});
   } catch (e) {
     Object.assign(S.gen, {state: 'error', msg: (e.kind === 'layout' ? 'Схема не укладывается в шаблон|' : e.kind === 'model' ? 'Не хватает данных для схемы|' : 'Ошибка модуля схемы|') + e.message});
   }
@@ -195,7 +196,7 @@ function drawPane() {
   $('#pFoot').innerHTML = g.state === 'ok' && S.statusMap
     ? `<span class="pill p-ok">подобрано ${sc('ok')}</span><span class="pill p-pre">предварительно ${sc('pre')}</span><span class="pill p-none">нет данных ${sc('none')}</span><a data-go="pick">Подбор</a>`
     : g.state === 'ok'
-    ? `<span>Шаблон <b style="color:var(--ink)">${esc(g.template)}</b></span><span>Формат ${esc(g.format || '—')}</span><span>Элементов ${g.counts?.elements ?? '—'} · позиций ${g.counts?.positions ?? '—'}</span>
+    ? `<span>Шаблон <b style="color:var(--ink)">${esc(g.template)}</b></span><span>Формат ${esc(g.format || '—')}${g.rows === 2 ? ', в два ряда' : ''}</span><span>Элементов ${g.counts?.elements ?? '—'} · позиций ${g.counts?.positions ?? '—'}</span>
        <span>Проверки 7.4: <a data-go="check">${bad ? `ошибок ${bad}` : 'пройдены'}</a></span>${g.questionnaires ? `<span>Нет данных подбора: <a data-go="pick">${g.questionnaires} поз.</a></span>` : ''}`
     : '';
 }
@@ -441,6 +442,7 @@ P.object = () => {
   </div></section>
   <section class="card"><h2>Лист схемы <small>основная надпись, ГОСТ Р 21.101 форма 3</small></h2><div class="cb">
   ${fld('Формат', `<select data-s="sheet.format">${opts(FORMATS, sh.format)}</select>`, 'in', 'авто — наименьший по ГОСТ 2.301, куда помещается схема')}
+  ${fld('Раскладка', `<select data-s="sheet.rows">${Object.entries(ROWS).map(([v, l]) => `<option value="${v}"${(sh.rows || 'auto') === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`, 'in', 'два ряда — ГВС под отоплением; авто — строятся оба варианта, берётся обычный для ИТП лист (А2, А2×3, А1), при равенстве — меньший')}
   ${fld('Организация', txt('sheet.org', sh.org))}
   ${fld('Разработал', txt('sheet.dev', sh.dev))}
   ${fld('Проверил', txt('sheet.chk', sh.chk))}
@@ -1215,11 +1217,16 @@ const CMP_ROWS = [['Расход сетевой воды', 'т/ч', 'g_net', 2],
   ['Позиций спецификации', '', 'positions', 0], ['Элементов на схеме', '', 'elements', 0], ['Формат листа', '', 'format'], ['Замечаний расчёта', '', 'warnings', 0],
   ['Ошибок проверок схемы', '', 'checks_failed', 0], ['Опросных листов', '', 'questionnaires', 0]];
 function cmpOptions() {
-  const o = [['gvs', 'Схема ГВС: одноступенчатая или двухступенчатая']];
+  const o = [['rows', 'Раскладка листа: один или два ряда'], ['gvs', 'Схема ГВС: одноступенчатая или двухступенчатая']];
   for (const c of D().circuits) o.push([`hx:${c.id}`, `Резервирование теплообменников ${c.id}`], [`pump:${c.id}`, `Насосы ${c.id}`]);
   return o;
 }
 function cmpVariants(what) {
+  if (what === 'rows') {
+    const cur = String(S.gen.rows || 1);
+    return [['1', 'В один ряд'], ['2', 'В два ряда (ГВС снизу)']].map(([v, l]) => ({label: l, current: v === cur,
+      apply: d => { d.sheet.rows = v; }, accept: () => { D().sheet.rows = v; }}));
+  }
   if (what === 'gvs') {
     const cur = decided('scheme.gvs');
     return ['Одноступенчатая (M20)', 'Двухступенчатая смешанная (M21)'].map(v => ({label: v, current: v === cur,

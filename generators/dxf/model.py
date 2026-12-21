@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
@@ -128,6 +130,7 @@ class Gvs(_Open):
 class Scheme(_Open):
     template: str                       # результат модуля выбора схемы (ТЗ 4)
     sheet_format: str = "auto"          # формат листа по ГОСТ 2.301 («А1», «А2×3» …) или auto
+    rows: Literal["auto", "1", "2"] = "auto"   # модули в один ряд, в два ряда (ГВС снизу) или авто по формату
 
 
 class CalcSettings(_Open):

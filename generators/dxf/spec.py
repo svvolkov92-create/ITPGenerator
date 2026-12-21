@@ -111,7 +111,7 @@ def apply_equipment(d: Drawing, model: ProjectModel) -> None:
 def build_spec(d: Drawing, man: Manifest) -> list[SpecRow]:
     groups: dict[tuple, SpecRow] = {}
     order: list[tuple] = []
-    for ins in sorted(d.inserts, key=lambda i: (i.pl.insert[0], -i.pl.insert[1])):
+    for ins in sorted(d.inserts, key=lambda i: (i.meta.get("row", 1), i.pl.insert[0], -i.pl.insert[1])):
         bd = man.block(ins.block)
         if not bd.counted:
             continue

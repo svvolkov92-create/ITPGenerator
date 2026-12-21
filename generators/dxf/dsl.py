@@ -22,7 +22,7 @@ from .manifest import BlockDef, Manifest
 LINE_PORT_KINDS = ("pipe", "drain")
 
 
-LABEL_WIDTH = 30.0          # мм: надписи у концов трубопроводов переносятся по словам
+LABEL_WIDTH = 24.0          # мм: надписи у концов трубопроводов переносятся по словам
 
 
 def wrap_words(text: str, width: float, height: float) -> list[str]:
