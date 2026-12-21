@@ -114,27 +114,19 @@ async function runGen() {
   if (genAgain) { genAgain = false; runGen(); }
 }
 function setPaneState(st) {
+  pushScheme({kind: 'status', status: st});
   const el = $('#pSt');
   el.className = 'st ' + ({busy: 'busy', stale: 'stale', error: 'err'}[st] || '');
   el.lastChild.textContent = {busy: 'собирается…', stale: 'изменения…', error: 'ошибка'}[st] || el.lastChild.textContent;
 }
-function svgInto(host, zoom) {
-  const g = S.gen;
-  if (g.state === 'ok' && g.svg) {
-    if (host.dataset.svgAt !== String(g.at)) { host.innerHTML = g.svg; host.dataset.svgAt = String(g.at); }
-    const svg = host.querySelector('svg');
-    if (svg) { svg.removeAttribute('height'); svg.style.width = Math.max(200, host.clientWidth * zoom - 2) + 'px'; svg.style.height = 'auto'; }
-    return;
-  }
-  host.dataset.svgAt = '';
-  const [title, ...rest] = (g.msg || 'Запуск модуля схемы…|Первый запуск после установки может занять несколько секунд.').split('|');
-  host.innerHTML = `<div class="vmsg ${g.state === 'error' ? 'err' : ''}"><div><b>${esc(title)}</b>${esc(rest.join(' ')).replace(/\n/g, '<br>')}</div></div>`;
-}
+function svgInto(host, zoom) { SchemeView.draw(host, S.gen, zoom); }
+const genStatusText = g => g.state === 'ok' ? `обновлена · ${fmt(g.ms / 1000, 1)} с` : g.state === 'error' ? 'ошибка' : g.state === 'msg' ? 'нет шаблона' : 'запуск…';
 function drawPane() {
   const g = S.gen;
   const el = $('#pSt');
   el.className = 'st ' + (g.state === 'error' ? 'err' : g.state === 'msg' ? 'stale' : '');
-  el.lastChild.textContent = g.state === 'ok' ? `обновлена · ${fmt(g.ms / 1000, 1)} с` : g.state === 'error' ? 'ошибка' : g.state === 'msg' ? 'нет шаблона' : 'запуск…';
+  el.lastChild.textContent = genStatusText(g);
+  pushScheme();
   svgInto($('#pView'), S.pane.zoom);
   const bad = g.checks.filter(c => !c.ok).length;
   $('#pFoot').innerHTML = g.state === 'ok'
@@ -145,20 +137,47 @@ function drawPane() {
   const full = document.querySelector('.full .view');
   if (full) svgInto(full, S.fullZoom || 1);
 }
-function panZoom(view, getZ, setZ) {
-  let d = null;
-  view.onpointerdown = e => { if (e.button) return; d = {x: e.clientX, y: e.clientY, l: view.scrollLeft, t: view.scrollTop}; view.classList.add('grab'); view.setPointerCapture(e.pointerId); };
-  view.onpointermove = e => { if (d) { view.scrollLeft = d.l - (e.clientX - d.x); view.scrollTop = d.t - (e.clientY - d.y); } };
-  view.onpointerup = view.onpointercancel = () => { d = null; view.classList.remove('grab'); };
-  view.onwheel = e => {
-    if (!e.ctrlKey) return;
-    e.preventDefault();
-    const z0 = getZ(), z = Math.min(8, Math.max(1, z0 * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
-    const r = view.getBoundingClientRect(), fx = (view.scrollLeft + e.clientX - r.left) / z0, fy = (view.scrollTop + e.clientY - r.top) / z0;
-    setZ(z); view.scrollLeft = fx * z - (e.clientX - r.left); view.scrollTop = fy * z - (e.clientY - r.top);
-  };
-}
+const panZoom = SchemeView.panZoom;
 
+/* ---------- схема в отдельном окне ----------
+   Окно схемы только показывает: SVG собирает главное окно и пересылает после каждой сборки.
+   В программе — события Tauri, в режиме разработки (браузер) — BroadcastChannel. */
+const schemeCh = TAURI?.event ? null : new BroadcastChannel('itp-scheme');
+let schemeWin = false;
+function schemePayload() {
+  const g = S.gen, d = D();
+  return {kind: 'gen', gen: {state: g.state, svg: g.svg, msg: g.msg, at: g.at}, statusText: genStatusText(g),
+    title: [d.project.code, d.project.name].filter(Boolean).join(' · '), template: g.template,
+    elements: g.counts?.elements, positions: g.counts?.positions, bad: g.checks.filter(c => !c.ok).length};
+}
+function pushScheme(p) {
+  if (!schemeWin) return;
+  p = p || schemePayload();
+  if (TAURI?.event) TAURI.event.emitTo('scheme', 'scheme:update', p).catch(() => {});
+  else schemeCh.postMessage({type: 'update', payload: p});
+}
+function schemeOpened() {
+  if (!schemeWin) { schemeWin = true; S.pane.beforeWin = S.pane.show; S.pane.show = false; renderChrome(); }
+  pushScheme();
+}
+function schemeClosed() {
+  if (!schemeWin) return;
+  schemeWin = false; S.pane.show = S.pane.beforeWin ?? true; renderChrome(); drawPane();
+}
+async function openSchemeWindow() {
+  if (!TAURI?.webviewWindow) { window.open('scheme.html', 'itp-scheme', 'width=1200,height=800'); return; }
+  const W = TAURI.webviewWindow.WebviewWindow;
+  const w = await W.getByLabel('scheme');
+  if (w) { await w.unminimize(); await w.setFocus(); return; }
+  const nw = new W('scheme', {url: 'scheme.html', title: 'Схема — ИТП-Конструктор', width: 1280, height: 820, minWidth: 600, minHeight: 400, center: true});
+  nw.once('tauri://error', e => toast('Окно схемы не открылось: ' + (e.payload || ''), 6000));
+}
+if (TAURI?.event) {
+  TAURI.event.listen('scheme:hello', schemeOpened);
+  TAURI.event.listen('scheme:bye', schemeClosed);
+} else {
+  schemeCh.onmessage = e => { if (e.data.type === 'hello') schemeOpened(); if (e.data.type === 'bye') schemeClosed(); };
+}
 /* ---------- графики и расчёт (упрощённые формулы, до расчётного ядра) ---------- */
 function netAt(tn) {
   const T = D().tu.table.slice().sort((a, b) => a[0] - b[0]);
@@ -312,7 +331,7 @@ P.check = () => {
 P.scheme = () => {
   const d = decisions();
   return `<div class="ph"><div><h1>Схема ИТП</h1><p>Решения с основаниями. Переопределение требует комментария и сразу перестраивает схему.</p></div>
-  <span class="zoom"><button class="btn sm" data-fz="-1">−</button><button class="btn sm" data-fz="0">Вписать</button><button class="btn sm" data-fz="1">+</button></span></div>
+  <span class="zoom"><button class="btn sm" data-win>Отдельное окно</button><button class="btn sm" data-fz="-1">−</button><button class="btn sm" data-fz="0">Вписать</button><button class="btn sm" data-fz="1">+</button></span></div>
   <section class="card"><h2>Журнал решений</h2><div class="tw"><table><thead><tr><th>Правило</th><th>Решение</th><th>Условие и значения</th><th>Основание</th><th></th></tr></thead><tbody>
   ${d.map(x => { const o = D().dec[x.k]; return `<tr><td class="mono">${x.r}</td><td style="min-width:240px"><b style="font-weight:500">${esc(o ? o.v : x.res)}</b><div class="muted" style="font-size:12.5px">${esc(x.n)}</div>
    ${o ? `<div class="ovr-note">Переопределено — «${esc(o.c)}»</div>` : ''}
@@ -416,7 +435,8 @@ function bindPage() {
     if (!c) { $('#ovC').placeholder = 'Без комментария переопределение не сохраняется'; $('#ovC').style.borderColor = 'var(--err)'; $('#ovC').focus(); return; }
     D().dec[b.dataset.ovs] = {v: $('#ovV').value, c, at: new Date().toLocaleString('ru-RU')}; S.editDec = null; touch(true);
   }; });
-  pg.querySelectorAll('[data-fz]').forEach(b => { b.onclick = () => { const z = +b.dataset.fz; S.fullZoom = z === 0 ? 1 : Math.min(8, Math.max(1, (S.fullZoom || 1) * (z > 0 ? 1.25 : 0.8))); svgInto($('#fView'), S.fullZoom); }; });
+  pg.querySelectorAll('[data-win]').forEach(b => { b.onclick = openSchemeWindow; });
+  pg.querySelectorAll('[data-fz]').forEach(b => { b.onclick = () => { S.fullZoom = SchemeView.step(S.fullZoom || 1, +b.dataset.fz); svgInto($('#fView'), S.fullZoom); }; });
   const ex = $('#bExport'); if (ex) ex.onclick = doExport;
   const rv = $('#bReveal'); if (rv) rv.onclick = () => TAURI.opener.revealItemInDir(S.exportRes.dxf).catch(e => toast(String(e)));
   bindGo(pg);
@@ -482,10 +502,12 @@ document.addEventListener('keydown', e => {
     if (k === 's' || k === 'ы') { e.preventDefault(); saveProject(e.shiftKey); }
     if (k === 'o' || k === 'щ') { e.preventDefault(); openProject(); }
     if (k === 'n' || k === 'т') { e.preventDefault(); newProject(); }
+    if (e.shiftKey && (k === 'w' || k === 'ц')) { e.preventDefault(); openSchemeWindow(); }
   }
 });
 $('#bNew').onclick = newProject; $('#bOpen').onclick = openProject; $('#bSave').onclick = () => saveProject(false);
 $('#bPane').onclick = () => { S.pane.show = !S.pane.show; renderChrome(); drawPane(); };
+$('#bWin').onclick = openSchemeWindow;
 $('#role').onchange = e => { S.role = e.target.value; renderChrome(); };
 $('#bSend').onclick = () => {
   const d = D();
@@ -494,7 +516,7 @@ $('#bSend').onclick = () => {
   else { d.status = 'draft'; d.ver++; d.approvedBy = ''; }
   S.dirty = true; render();
 };
-document.querySelectorAll('[data-zoom]').forEach(b => { b.onclick = () => { const z = +b.dataset.zoom; S.pane.zoom = z === 0 ? 1 : Math.min(8, Math.max(1, S.pane.zoom * (z > 0 ? 1.25 : 0.8))); svgInto($('#pView'), S.pane.zoom); }; });
+document.querySelectorAll('[data-zoom]').forEach(b => { b.onclick = () => { S.pane.zoom = SchemeView.step(S.pane.zoom, +b.dataset.zoom); svgInto($('#pView'), S.pane.zoom); }; });
 panZoom($('#pView'), () => S.pane.zoom, z => { S.pane.zoom = z; svgInto($('#pView'), z); });
 { // высота панели схемы: потянуть за верхний край, запоминается на этом компьютере
   const grip = $('#grip'), pane = $('#pane');
@@ -508,7 +530,11 @@ panZoom($('#pView'), () => S.pane.zoom, z => { S.pane.zoom = z; svgInto($('#pVie
 }
 if (TAURI?.window?.getCurrentWindow) {
   const w = TAURI.window.getCurrentWindow();
-  w.onCloseRequested(async ev => { if (S.dirty && !await confirmDiscard()) ev.preventDefault(); });
+  w.onCloseRequested(async ev => {
+    if (S.dirty && !await confirmDiscard()) { ev.preventDefault(); return; }
+    const sw = await TAURI.webviewWindow.WebviewWindow.getByLabel('scheme');   // окно схемы без главного не нужно
+    if (sw) await sw.destroy();
+  });
 }
 
 async function boot() {

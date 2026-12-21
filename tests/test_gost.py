@@ -70,3 +70,18 @@ def test_line_weights():
     doc = ezdxf.readfile(ROOT / "library" / "ITP_UGO_library.dxf")
     assert doc.layers.get("ITP_UGO").dxf.lineweight == 50
     assert doc.layers.get("ITP_SIGNAL").dxf.lineweight == 25
+
+
+def test_instrument_letters_per_gost_21_208(built):
+    """Прил. Б ГОСТ 21.208: показывающий по месту — G (PG, TG); I — вторичный на щите; датчик давления — PT."""
+    sheet, _ = built
+    tags = {i.attrs.get("TAG") for i in sheet.all.inserts if MAN.block(i.block).pos_inside}
+    assert {"PG", "TG"} <= tags
+    assert not tags & {"PI", "TI", "PE"}
+
+
+def test_every_symbol_has_gost_source():
+    import json
+    blocks = json.loads((ROOT / "library" / "ITP_UGO_manifest.json").read_text(encoding="utf-8"))["blocks"]
+    for b in blocks:
+        assert b["gost_check"]["composition"] and b["gost_check"]["drawing"], b["name"]

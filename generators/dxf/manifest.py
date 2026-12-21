@@ -30,6 +30,7 @@ class BlockDef:
     allowed_rotations: tuple[int, ...]
     mirror_allowed: bool
     spec: dict = field(default_factory=dict)
+    leader_tip: Point | None = None   # точка выноски внутри контура, если центр габарита занят (кран шаровый)
 
     @property
     def tags(self) -> list[str]:
@@ -107,7 +108,8 @@ class Manifest:
                 attributes=tuple(b["attributes"]), bbox=tuple(b["bbox"]),
                 flow_dependent=bool(b["flow_dependent"]), symmetric=bool(b["symmetric"]),
                 allowed_rotations=tuple(int(r) for r in b["allowed_rotations"]),
-                mirror_allowed=bool(b["mirror_allowed"]), spec=b.get("spec") or {})
+                mirror_allowed=bool(b["mirror_allowed"]), spec=b.get("spec") or {},
+                leader_tip=tuple(b["leader_tip"]) if b.get("leader_tip") else None)
 
     def block(self, name: str) -> BlockDef:
         try:

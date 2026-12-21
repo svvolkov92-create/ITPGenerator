@@ -10,7 +10,7 @@ from pathlib import Path
 
 import ezdxf
 
-here = Path(__file__).parent / "out"
+here = Path(__file__).parent
 dxf_path = Path(sys.argv[1]) if len(sys.argv) > 1 else here / "ITP_UGO_library.dxf"
 man_path = Path(sys.argv[2]) if len(sys.argv) > 2 else here / "ITP_UGO_manifest.json"
 

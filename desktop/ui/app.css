@@ -180,6 +180,7 @@ footer span{flex:none}
 .vmsg.err b{color:#c2261d}
 .pf{display:flex;gap:14px;align-items:center;padding:7px 12px;border-top:1px solid var(--ln);font-size:12.5px;color:var(--mut);flex-wrap:wrap}
 .pf a{color:var(--acc-ink);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.sw{display:flex;flex-direction:column;height:100vh;background:var(--sf)}
 .full .view{height:min(72vh,760px);flex:none;border-top:1px solid var(--ln)}
 .toast{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:13.5px;z-index:30;max-width:min(560px,90vw);box-shadow:0 8px 24px rgb(0 0 0/.2)}
 .toast[hidden]{display:none}

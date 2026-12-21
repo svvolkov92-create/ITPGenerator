@@ -128,13 +128,15 @@ class Candidate:
     is_block: bool
 
 
-def _candidates(r: Rect, pos: str, label_inside: bool = False):
+def _candidates(r: Rect, pos: str, label_inside: bool = False, tip_at: Point | None = None):
     """Порядок: короткая вертикальная выноска вверх, геометрия блока ITP_VYNOSKA, затем выше,
     вниз, наклонные и боковые варианты. Остриё — в центре элемента, внутри контура."""
     w = max(8.0, fontmetrics.current().width(pos, TEXT_H) + 4.0)
     cx, cy = round((r.x0 + r.x1) / 2, 3), round((r.y0 + r.y1) / 2, 3)
     # Точка — внутри контура (ГОСТ 2.316); если в контуре надпись, точка уходит под неё.
     tip = (cx, round(r.y0 + min(1.0, (r.y1 - r.y0) * 0.2), 3)) if label_inside else (cx, cy)
+    if tip_at is not None:
+        tip = (round(tip_at[0], 3), round(tip_at[1], 3))
     for h in (4, 6):
         for side in (1, -1):
             yield _make(tip, (cx, r.y1 + h), side, w, False)
@@ -174,9 +176,11 @@ def place_leaders(d: Drawing, man: Manifest, obstacles: Obstacles, warnings: lis
         pos = ins.attrs["POS"]
         chosen = None
         own = r.grow(0.3)
-        label = man.block(ins.block).label_inside
+        bd = man.block(ins.block)
+        label = bd.label_inside
+        tip_at = ins.pl.point(bd.leader_tip) if bd.leader_tip else None
         for may_cross in (False, True):
-            for c in _candidates(r, pos, label):
+            for c in _candidates(r, pos, label, tip_at):
                 if own.overlaps(c.text_rect, 0.0) or own.hits_segment(c.knee, c.shelf_end, 0.0):
                     continue      # полка и номер — вне своего элемента
                 segs = [(_trim(c.tip, c.knee), c.knee), (c.knee, c.shelf_end)]
@@ -186,7 +190,7 @@ def place_leaders(d: Drawing, man: Manifest, obstacles: Obstacles, warnings: lis
             if chosen:
                 break
         if chosen is None:
-            chosen = next(_candidates(r, pos, label))
+            chosen = next(_candidates(r, pos, label, tip_at))
             warnings.append(f"выноска поз. {pos} ({ins.meta.get('key')}) не нашла свободного места")
         _emit(out, chosen, pos, ins)
         obstacles.add_rect(chosen.text_rect.grow(0.4), None)

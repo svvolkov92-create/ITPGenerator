@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Схема — ИТП-Конструктор</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="sw">
+ <div class="ph2">
+  <h2 id="sTitle">Схема</h2><span class="st" id="sSt"><i></i><span>ожидание данных…</span></span>
+  <span style="flex:1"></span>
+  <button class="btn sm" data-z="-1" aria-label="Уменьшить" title="Уменьшить (Ctrl −)">−</button>
+  <button class="btn sm" data-z="0" title="Вписать по ширине (Ctrl 0)">Вписать</button>
+  <button class="btn sm" data-z="1" aria-label="Увеличить" title="Увеличить (Ctrl +)">+</button>
+ </div>
+ <div class="view" id="sView"></div>
+ <div class="pf" id="sFoot"><span>Перетаскивайте схему мышью, Ctrl + колесо — увеличение.</span></div>
+</div>
+<script src="view.js"></script>
+<script src="scheme.js"></script>
+</body>
+</html>

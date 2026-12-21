@@ -493,7 +493,7 @@ $SKPOLY
   9
 $TDCREATE
  40
-2461396.6584953703
+2461396.679872685
   9
 $TDUCREATE
  40
@@ -501,7 +501,7 @@ $TDUCREATE
   9
 $TDUPDATE
  40
-2461396.6584953703
+2461396.679872685
   9
 $TDUUPDATE
  40
@@ -553,7 +553,7 @@ $SPLINESEGS
   9
 $HANDSEED
   5
-402
+403
   9
 $SURFTAB1
  70
@@ -933,11 +933,11 @@ $PSTYLEMODE
   9
 $FINGERPRINTGUID
   2
-{59567582-9798-433E-A1EB-303CCD0AC39B}
+{27137A7B-428B-4A5E-9D11-981480F29F9F}
   9
 $VERSIONGUID
   2
-{EB253A33-BD50-4A25-A1DB-1A56E6E9ACE4}
+{6BA5D3BC-63BF-40C6-8966-5319DB4B661B}
   9
 $EXTNAMES
 290
@@ -1327,9 +1327,9 @@ ISM
   0
 CLASS
   1
-LAYOUT
+ACDBPLACEHOLDER
   2
-AcDbLayout
+AcDbPlaceHolder
   3
 ObjectDBX Classes
  90
@@ -1343,9 +1343,9 @@ ObjectDBX Classes
   0
 CLASS
   1
-ACDBPLACEHOLDER
+LAYOUT
   2
-AcDbPlaceHolder
+AcDbLayout
   3
 ObjectDBX Classes
  90
@@ -2333,7 +2333,7 @@ AcAecLayerStandard
   0
 APPID
   5
-3FF
+400
 330
 3
 100
@@ -2347,7 +2347,7 @@ HATCHBACKGROUNDCOLOR
   0
 APPID
   5
-400
+401
 330
 3
 100
@@ -2607,7 +2607,7 @@ ITP_ZADVIZHKA
   0
 BLOCK_RECORD
   5
-63
+61
 330
 9
 100
@@ -2627,7 +2627,7 @@ ITP_ZATVOR
   0
 BLOCK_RECORD
   5
-74
+6E
 330
 9
 100
@@ -2647,7 +2647,7 @@ ITP_KLAPAN_ZAP
   0
 BLOCK_RECORD
   5
-83
+7B
 330
 9
 100
@@ -2667,7 +2667,7 @@ ITP_KLAPAN_OBR
   0
 BLOCK_RECORD
   5
-91
+89
 330
 9
 100
@@ -2687,7 +2687,7 @@ ITP_KLAPAN_BAL
   0
 BLOCK_RECORD
   5
-A5
+9C
 330
 9
 100
@@ -2707,7 +2707,7 @@ ITP_KLAPAN_REG_M
   0
 BLOCK_RECORD
   5
-B7
+B0
 330
 9
 100
@@ -2727,7 +2727,7 @@ ITP_KLAPAN_3H_M
   0
 BLOCK_RECORD
   5
-CB
+C6
 330
 9
 100
@@ -2747,7 +2747,7 @@ ITP_RDD
   0
 BLOCK_RECORD
   5
-DF
+DC
 330
 9
 100
@@ -2767,7 +2767,7 @@ ITP_KLAPAN_EM
   0
 BLOCK_RECORD
   5
-F0
+ED
 330
 9
 100
@@ -2787,7 +2787,7 @@ ITP_KLAPAN_PRED
   0
 BLOCK_RECORD
   5
-FE
+FB
 330
 9
 100
@@ -2807,7 +2807,7 @@ ITP_FILTR
   0
 BLOCK_RECORD
   5
-10B
+108
 330
 9
 100
@@ -2827,7 +2827,7 @@ ITP_GRYAZEVIK
   0
 BLOCK_RECORD
   5
-119
+116
 330
 9
 100
@@ -2847,7 +2847,7 @@ ITP_VSTAVKA
   0
 BLOCK_RECORD
   5
-128
+124
 330
 9
 100
@@ -2867,7 +2867,7 @@ ITP_PEREHOD
   0
 BLOCK_RECORD
   5
-134
+130
 330
 9
 100
@@ -2887,7 +2887,7 @@ ITP_ZAGLUSHKA
   0
 BLOCK_RECORD
   5
-13F
+13B
 330
 9
 100
@@ -2907,7 +2907,7 @@ ITP_SPUSKNIK
   0
 BLOCK_RECORD
   5
-14E
+14A
 330
 9
 100
@@ -2927,7 +2927,7 @@ ITP_VOZDUHOOTV
   0
 BLOCK_RECORD
   5
-15F
+15B
 330
 9
 100
@@ -2947,7 +2947,7 @@ ITP_VORONKA
   0
 BLOCK_RECORD
   5
-168
+164
 330
 9
 100
@@ -2967,7 +2967,7 @@ ITP_MANOMETR
   0
 BLOCK_RECORD
   5
-178
+176
 330
 9
 100
@@ -2987,7 +2987,7 @@ ITP_TERMOMETR
   0
 BLOCK_RECORD
   5
-184
+182
 330
 9
 100
@@ -3007,7 +3007,7 @@ ITP_DATCHIK
   0
 BLOCK_RECORD
   5
-192
+190
 330
 9
 100
@@ -3047,7 +3047,7 @@ ITP_VODOSCHETCHIK
   0
 BLOCK_RECORD
   5
-1AC
+1AD
 330
 9
 100
@@ -3067,7 +3067,7 @@ ITP_TEPLOVYCH
   0
 BLOCK_RECORD
   5
-1B6
+1B7
 330
 9
 100
@@ -3087,7 +3087,7 @@ ITP_KONTROLLER
   0
 BLOCK_RECORD
   5
-1C0
+1C1
 330
 9
 100
@@ -3107,7 +3107,7 @@ ITP_NASOS
   0
 BLOCK_RECORD
   5
-1D0
+1D2
 330
 9
 100
@@ -3127,7 +3127,7 @@ ITP_TO_PLAST
   0
 BLOCK_RECORD
   5
-1DF
+1E1
 330
 9
 100
@@ -3147,7 +3147,7 @@ ITP_BAK_RASSH
   0
 BLOCK_RECORD
   5
-1EB
+1EC
 330
 9
 100
@@ -3167,7 +3167,7 @@ ITP_UZEL
   0
 BLOCK_RECORD
   5
-1F1
+1F2
 330
 9
 100
@@ -3187,7 +3187,7 @@ ITP_STRELKA
   0
 BLOCK_RECORD
   5
-1F6
+1F7
 330
 9
 100
@@ -3207,7 +3207,7 @@ ITP_MARKA_TRUB
   0
 BLOCK_RECORD
   5
-1FC
+1FD
 330
 9
 100
@@ -3355,11 +3355,11 @@ AcDbPolyline
  10
 0.0
  20
--1.5
+-2.0
  10
 0.0
  20
-1.5
+2.0
  10
 3.0
  20
@@ -3383,11 +3383,11 @@ AcDbPolyline
  10
 6.0
  20
--1.5
+-2.0
  10
 6.0
  20
-1.5
+2.0
  10
 3.0
  20
@@ -3411,7 +3411,7 @@ AcDbCircle
  30
 0.0
  40
-0.8
+0.7
   0
 POINT
   5
@@ -3779,11 +3779,11 @@ AcDbPolyline
  10
 0.0
  20
--1.5
+-2.0
  10
 0.0
  20
-1.5
+2.0
  10
 3.0
  20
@@ -3807,11 +3807,11 @@ AcDbPolyline
  10
 6.0
  20
--1.5
+-2.0
  10
 6.0
  20
-1.5
+2.0
  10
 3.0
  20
@@ -3841,57 +3841,9 @@ AcDbPolyline
  20
 1.5
   0
-LWPOLYLINE
-  5
-59
-330
-53
-100
-AcDbEntity
-  8
-0
-100
-AcDbPolyline
- 90
-2
- 70
-0
- 10
-3.0
- 20
-1.5
- 10
-3.0
- 20
-3.0
-  0
-LWPOLYLINE
-  5
-5A
-330
-53
-100
-AcDbEntity
-  8
-0
-100
-AcDbPolyline
- 90
-2
- 70
-0
- 10
-1.8
- 20
-3.0
- 10
-4.2
- 20
-3.0
-  0
 POINT
   5
-5B
+59
 330
 53
 100
@@ -3919,7 +3871,7 @@ pipe
   0
 POINT
   5
-5C
+5A
 330
 53
 100
@@ -3947,7 +3899,7 @@ pipe
   0
 ATTDEF
   5
-5D
+5B
 330
 53
 100
@@ -3989,7 +3941,7 @@ POS
   0
 ATTDEF
   5
-5E
+5C
 330
 53
 100
@@ -4031,7 +3983,7 @@ MARKA
   0
 ATTDEF
   5
-5F
+5D
 330
 53
 100
@@ -4073,7 +4025,7 @@ KOD_BD
   0
 ATTDEF
   5
-60
+5E
 330
 53
 100
@@ -4115,7 +4067,7 @@ KONTUR
   0
 ATTDEF
   5
-61
+5F
 330
 53
 100
@@ -4157,7 +4109,7 @@ DN
   0
 ATTDEF
   5
-62
+60
 330
 53
 100
@@ -4211,9 +4163,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-64
+62
 330
-63
+61
 100
 AcDbEntity
   8
@@ -4239,9 +4191,9 @@ ITP_ZATVOR
   0
 LWPOLYLINE
   5
-66
+64
 330
-63
+61
 100
 AcDbEntity
   8
@@ -4249,139 +4201,55 @@ AcDbEntity
 100
 AcDbPolyline
  90
-2
+4
  70
-0
+1
  10
 0.0
  20
--1.8
- 10
-0.0
- 20
-1.8
-  0
-LWPOLYLINE
-  5
-67
-330
-63
-100
-AcDbEntity
-  8
-0
-100
-AcDbPolyline
- 90
-2
- 70
-0
+-2.0
  10
 6.0
  20
--1.8
+-2.0
  10
 6.0
  20
-1.8
-  0
-LWPOLYLINE
-  5
-68
-330
-63
-100
-AcDbEntity
-  8
-0
-100
-AcDbPolyline
- 90
-2
- 70
-0
- 10
-0.0
- 20
-0.0
- 10
-1.5
- 20
-0.0
-  0
-LWPOLYLINE
-  5
-69
-330
-63
-100
-AcDbEntity
-  8
-0
-100
-AcDbPolyline
- 90
-2
- 70
-0
- 10
-4.5
- 20
-0.0
- 10
-6.0
- 20
-0.0
-  0
-CIRCLE
-  5
-6A
-330
-63
-100
-AcDbEntity
-  8
-0
-100
-AcDbCircle
- 10
-3.0
- 20
-0.0
- 30
-0.0
- 40
-1.5
-  0
-LWPOLYLINE
-  5
-6B
-330
-63
-100
-AcDbEntity
-  8
-0
-100
-AcDbPolyline
- 90
-2
- 70
-0
- 10
 2.0
- 20
--1.1
  10
-4.0
+0.0
  20
-1.1
+2.0
+  0
+LWPOLYLINE
+  5
+65
+330
+61
+100
+AcDbEntity
+  8
+0
+100
+AcDbPolyline
+ 90
+2
+ 70
+0
+ 10
+1.4
+ 20
+1.5
+ 10
+4.6
+ 20
+-1.5
   0
 POINT
   5
-6C
+66
 330
-63
+61
 100
 AcDbEntity
   8
@@ -4407,9 +4275,9 @@ pipe
   0
 POINT
   5
-6D
+67
 330
-63
+61
 100
 AcDbEntity
   8
@@ -4435,9 +4303,9 @@ pipe
   0
 ATTDEF
   5
-6E
+68
 330
-63
+61
 100
 AcDbEntity
   8
@@ -4477,9 +4345,9 @@ POS
   0
 ATTDEF
   5
-6F
+69
 330
-63
+61
 100
 AcDbEntity
   8
@@ -4519,9 +4387,9 @@ MARKA
   0
 ATTDEF
   5
-70
+6A
 330
-63
+61
 100
 AcDbEntity
   8
@@ -4561,9 +4429,9 @@ KOD_BD
   0
 ATTDEF
   5
-71
+6B
 330
-63
+61
 100
 AcDbEntity
   8
@@ -4603,9 +4471,9 @@ KONTUR
   0
 ATTDEF
   5
-72
+6C
 330
-63
+61
 100
 AcDbEntity
   8
@@ -4645,9 +4513,9 @@ DN
   0
 ATTDEF
   5
-73
+6D
 330
-63
+61
 100
 AcDbEntity
   8
@@ -4687,9 +4555,9 @@ PN
   0
 ENDBLK
   5
-65
-330
 63
+330
+61
 100
 AcDbEntity
   8
@@ -4699,9 +4567,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-75
+6F
 330
-74
+6E
 100
 AcDbEntity
   8
@@ -4727,9 +4595,9 @@ ITP_KLAPAN_ZAP
   0
 LWPOLYLINE
   5
-77
+71
 330
-74
+6E
 100
 AcDbEntity
   8
@@ -4743,11 +4611,11 @@ AcDbPolyline
  10
 0.0
  20
--1.5
+-2.0
  10
 0.0
  20
-1.5
+2.0
  10
 3.0
  20
@@ -4755,9 +4623,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-78
+72
 330
-74
+6E
 100
 AcDbEntity
   8
@@ -4771,99 +4639,21 @@ AcDbPolyline
  10
 6.0
  20
--1.5
+-2.0
  10
 6.0
  20
-1.5
+2.0
  10
 3.0
  20
 0.0
-  0
-CIRCLE
-  5
-79
-330
-74
-100
-AcDbEntity
-  8
-0
-100
-AcDbCircle
- 10
-3.0
- 20
-0.0
- 30
-0.0
- 40
-0.5
-  0
-HATCH
-  5
-7A
-330
-74
-100
-AcDbEntity
-  8
-0
-100
-AcDbHatch
- 10
-0.0
- 20
-0.0
- 30
-0.0
-210
-0.0
-220
-0.0
-230
-1.0
-  2
-SOLID
- 70
-1
- 71
-0
- 91
-1
- 92
-1
- 93
-1
- 72
-2
- 10
-3.0
- 20
-0.0
- 40
-0.5
- 50
-0
- 51
-360
- 73
-1
- 97
-0
- 75
-0
- 76
-1
- 98
-0
   0
 POINT
   5
-7B
+73
 330
-74
+6E
 100
 AcDbEntity
   8
@@ -4889,9 +4679,9 @@ pipe
   0
 POINT
   5
-7C
-330
 74
+330
+6E
 100
 AcDbEntity
   8
@@ -4917,9 +4707,9 @@ pipe
   0
 ATTDEF
   5
-7D
+75
 330
-74
+6E
 100
 AcDbEntity
   8
@@ -4959,9 +4749,9 @@ POS
   0
 ATTDEF
   5
-7E
+76
 330
-74
+6E
 100
 AcDbEntity
   8
@@ -5001,9 +4791,9 @@ MARKA
   0
 ATTDEF
   5
-7F
+77
 330
-74
+6E
 100
 AcDbEntity
   8
@@ -5043,9 +4833,9 @@ KOD_BD
   0
 ATTDEF
   5
-80
+78
 330
-74
+6E
 100
 AcDbEntity
   8
@@ -5085,9 +4875,9 @@ KONTUR
   0
 ATTDEF
   5
-81
+79
 330
-74
+6E
 100
 AcDbEntity
   8
@@ -5127,9 +4917,9 @@ DN
   0
 ATTDEF
   5
-82
+7A
 330
-74
+6E
 100
 AcDbEntity
   8
@@ -5169,9 +4959,9 @@ PN
   0
 ENDBLK
   5
-76
+70
 330
-74
+6E
 100
 AcDbEntity
   8
@@ -5181,9 +4971,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-84
+7C
 330
-83
+7B
 100
 AcDbEntity
   8
@@ -5209,9 +4999,9 @@ ITP_KLAPAN_OBR
   0
 LWPOLYLINE
   5
-86
+7E
 330
-83
+7B
 100
 AcDbEntity
   8
@@ -5225,11 +5015,11 @@ AcDbPolyline
  10
 0.0
  20
--1.5
+-2.0
  10
 0.0
  20
-1.5
+2.0
  10
 3.0
  20
@@ -5237,9 +5027,9 @@ AcDbPolyline
   0
 HATCH
   5
-87
+7F
 330
-83
+7B
 100
 AcDbEntity
   8
@@ -5277,11 +5067,11 @@ SOLID
  10
 6.0
  20
--1.5
+-2.0
  10
 6.0
  20
-1.5
+2.0
  10
 3.0
  20
@@ -5297,9 +5087,9 @@ SOLID
   0
 LWPOLYLINE
   5
-88
+80
 330
-83
+7B
 100
 AcDbEntity
   8
@@ -5313,11 +5103,11 @@ AcDbPolyline
  10
 6.0
  20
--1.5
+-2.0
  10
 6.0
  20
-1.5
+2.0
  10
 3.0
  20
@@ -5325,9 +5115,9 @@ AcDbPolyline
   0
 POINT
   5
-89
+81
 330
-83
+7B
 100
 AcDbEntity
   8
@@ -5353,9 +5143,9 @@ pipe
   0
 POINT
   5
-8A
+82
 330
-83
+7B
 100
 AcDbEntity
   8
@@ -5381,9 +5171,9 @@ pipe
   0
 ATTDEF
   5
-8B
-330
 83
+330
+7B
 100
 AcDbEntity
   8
@@ -5423,9 +5213,9 @@ POS
   0
 ATTDEF
   5
-8C
+84
 330
-83
+7B
 100
 AcDbEntity
   8
@@ -5465,9 +5255,9 @@ MARKA
   0
 ATTDEF
   5
-8D
+85
 330
-83
+7B
 100
 AcDbEntity
   8
@@ -5507,9 +5297,9 @@ KOD_BD
   0
 ATTDEF
   5
-8E
+86
 330
-83
+7B
 100
 AcDbEntity
   8
@@ -5549,9 +5339,9 @@ KONTUR
   0
 ATTDEF
   5
-8F
+87
 330
-83
+7B
 100
 AcDbEntity
   8
@@ -5591,9 +5381,9 @@ DN
   0
 ATTDEF
   5
-90
+88
 330
-83
+7B
 100
 AcDbEntity
   8
@@ -5633,9 +5423,9 @@ PN
   0
 ENDBLK
   5
-85
+7D
 330
-83
+7B
 100
 AcDbEntity
   8
@@ -5645,9 +5435,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-92
+8A
 330
-91
+89
 100
 AcDbEntity
   8
@@ -5673,9 +5463,9 @@ ITP_KLAPAN_BAL
   0
 LWPOLYLINE
   5
-94
+8C
 330
-91
+89
 100
 AcDbEntity
   8
@@ -5689,121 +5479,73 @@ AcDbPolyline
  10
 0.0
  20
--1.5
+-2.0
  10
 0.0
- 20
-1.5
- 10
-3.0
- 20
-0.0
-  0
-LWPOLYLINE
-  5
-95
-330
-91
-100
-AcDbEntity
-  8
-0
-100
-AcDbPolyline
- 90
-3
- 70
-1
- 10
-6.0
- 20
--1.5
- 10
-6.0
- 20
-1.5
- 10
-3.0
- 20
-0.0
-  0
-LWPOLYLINE
-  5
-96
-330
-91
-100
-AcDbEntity
-  8
-0
-100
-AcDbPolyline
- 90
-2
- 70
-0
- 10
-3.0
- 20
-0.0
- 10
-3.0
- 20
-3.0
-  0
-LWPOLYLINE
-  5
-97
-330
-91
-100
-AcDbEntity
-  8
-0
-100
-AcDbPolyline
- 90
-2
- 70
-0
- 10
-1.8
- 20
-3.0
- 10
-4.2
- 20
-3.0
-  0
-LWPOLYLINE
-  5
-98
-330
-91
-100
-AcDbEntity
-  8
-0
-100
-AcDbPolyline
- 90
-2
- 70
-0
- 10
-0.6
- 20
--2.4
- 10
-5.2
  20
 2.0
+ 10
+3.0
+ 20
+0.0
+  0
+LWPOLYLINE
+  5
+8D
+330
+89
+100
+AcDbEntity
+  8
+0
+100
+AcDbPolyline
+ 90
+3
+ 70
+1
+ 10
+6.0
+ 20
+-2.0
+ 10
+6.0
+ 20
+2.0
+ 10
+3.0
+ 20
+0.0
+  0
+LWPOLYLINE
+  5
+8E
+330
+89
+100
+AcDbEntity
+  8
+0
+100
+AcDbPolyline
+ 90
+2
+ 70
+0
+ 10
+3.0
+ 20
+0.0
+ 10
+3.0
+ 20
+4.0
   0
 HATCH
   5
-99
+8F
 330
-91
+89
 100
 AcDbEntity
   8
@@ -5839,15 +5581,15 @@ SOLID
  93
 3
  10
-5.6
+3.0
  20
-2.4
+0.0
  10
-4.4
+2.6
  20
-2.0
+1.2
  10
-5.2
+3.4
  20
 1.2
  97
@@ -5861,9 +5603,9 @@ SOLID
   0
 LWPOLYLINE
   5
-9A
+90
 330
-91
+89
 100
 AcDbEntity
   8
@@ -5875,23 +5617,47 @@ AcDbPolyline
  70
 1
  10
-5.6
+3.0
  20
-2.4
+0.0
  10
-4.4
+2.6
  20
-2.0
+1.2
  10
-5.2
+3.4
  20
 1.2
   0
+LWPOLYLINE
+  5
+91
+330
+89
+100
+AcDbEntity
+  8
+0
+100
+AcDbPolyline
+ 90
+2
+ 70
+0
+ 10
+1.8
+ 20
+4.0
+ 10
+4.2
+ 20
+4.0
+  0
 POINT
   5
-9B
+92
 330
-91
+89
 100
 AcDbEntity
   8
@@ -5917,9 +5683,9 @@ pipe
   0
 POINT
   5
-9C
+93
 330
-91
+89
 100
 AcDbEntity
   8
@@ -5945,9 +5711,9 @@ pipe
   0
 ATTDEF
   5
-9D
+94
 330
-91
+89
 100
 AcDbEntity
   8
@@ -5987,9 +5753,9 @@ POS
   0
 ATTDEF
   5
-9E
+95
 330
-91
+89
 100
 AcDbEntity
   8
@@ -6029,9 +5795,9 @@ MARKA
   0
 ATTDEF
   5
-9F
+96
 330
-91
+89
 100
 AcDbEntity
   8
@@ -6071,9 +5837,9 @@ KOD_BD
   0
 ATTDEF
   5
-A0
+97
 330
-91
+89
 100
 AcDbEntity
   8
@@ -6113,9 +5879,9 @@ KONTUR
   0
 ATTDEF
   5
-A1
+98
 330
-91
+89
 100
 AcDbEntity
   8
@@ -6155,9 +5921,9 @@ DN
   0
 ATTDEF
   5
-A2
+99
 330
-91
+89
 100
 AcDbEntity
   8
@@ -6197,9 +5963,9 @@ PN
   0
 ATTDEF
   5
-A3
+9A
 330
-91
+89
 100
 AcDbEntity
   8
@@ -6239,9 +6005,9 @@ KVS
   0
 ATTDEF
   5
-A4
+9B
 330
-91
+89
 100
 AcDbEntity
   8
@@ -6281,9 +6047,9 @@ NASTR
   0
 ENDBLK
   5
-93
+8B
 330
-91
+89
 100
 AcDbEntity
   8
@@ -6293,9 +6059,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-A6
+9D
 330
-A5
+9C
 100
 AcDbEntity
   8
@@ -6321,9 +6087,9 @@ ITP_KLAPAN_REG_M
   0
 LWPOLYLINE
   5
-A8
+9F
 330
-A5
+9C
 100
 AcDbEntity
   8
@@ -6337,11 +6103,11 @@ AcDbPolyline
  10
 0.0
  20
--1.5
+-2.0
  10
 0.0
  20
-1.5
+2.0
  10
 3.0
  20
@@ -6349,9 +6115,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-A9
+A0
 330
-A5
+9C
 100
 AcDbEntity
   8
@@ -6365,11 +6131,11 @@ AcDbPolyline
  10
 6.0
  20
--1.5
+-2.0
  10
 6.0
  20
-1.5
+2.0
  10
 3.0
  20
@@ -6377,9 +6143,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-AA
+A1
 330
-A5
+9C
 100
 AcDbEntity
   8
@@ -6397,13 +6163,101 @@ AcDbPolyline
  10
 3.0
  20
-3.5
+3.0
+  0
+HATCH
+  5
+A2
+330
+9C
+100
+AcDbEntity
+  8
+0
+100
+AcDbHatch
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+210
+0.0
+220
+0.0
+230
+1.0
+  2
+SOLID
+ 70
+1
+ 71
+0
+ 91
+1
+ 92
+3
+ 72
+0
+ 73
+1
+ 93
+3
+ 10
+3.0
+ 20
+0.0
+ 10
+2.6
+ 20
+1.2
+ 10
+3.4
+ 20
+1.2
+ 97
+0
+ 75
+0
+ 76
+1
+ 98
+0
+  0
+LWPOLYLINE
+  5
+A3
+330
+9C
+100
+AcDbEntity
+  8
+0
+100
+AcDbPolyline
+ 90
+3
+ 70
+1
+ 10
+3.0
+ 20
+0.0
+ 10
+2.6
+ 20
+1.2
+ 10
+3.4
+ 20
+1.2
   0
 CIRCLE
   5
-AB
+A4
 330
-A5
+9C
 100
 AcDbEntity
   8
@@ -6417,13 +6271,13 @@ AcDbCircle
  30
 0.0
  40
-2.0
+2.5
   0
 TEXT
   5
-AC
-330
 A5
+330
+9C
 100
 AcDbEntity
   8
@@ -6457,9 +6311,9 @@ AcDbText
   0
 POINT
   5
-AD
+A6
 330
-A5
+9C
 100
 AcDbEntity
   8
@@ -6485,9 +6339,9 @@ pipe
   0
 POINT
   5
-AE
+A7
 330
-A5
+9C
 100
 AcDbEntity
   8
@@ -6513,9 +6367,9 @@ pipe
   0
 POINT
   5
-AF
+A8
 330
-A5
+9C
 100
 AcDbEntity
   8
@@ -6525,7 +6379,7 @@ AcDbPoint
  10
 3.0
  20
-7.5
+8.0
  30
 0.0
 1001
@@ -6541,9 +6395,9 @@ signal
   0
 ATTDEF
   5
-B0
+A9
 330
-A5
+9C
 100
 AcDbEntity
   8
@@ -6583,9 +6437,9 @@ POS
   0
 ATTDEF
   5
-B1
+AA
 330
-A5
+9C
 100
 AcDbEntity
   8
@@ -6625,9 +6479,9 @@ MARKA
   0
 ATTDEF
   5
-B2
+AB
 330
-A5
+9C
 100
 AcDbEntity
   8
@@ -6667,9 +6521,9 @@ KOD_BD
   0
 ATTDEF
   5
-B3
+AC
 330
-A5
+9C
 100
 AcDbEntity
   8
@@ -6709,9 +6563,9 @@ KONTUR
   0
 ATTDEF
   5
-B4
+AD
 330
-A5
+9C
 100
 AcDbEntity
   8
@@ -6751,9 +6605,9 @@ DN
   0
 ATTDEF
   5
-B5
+AE
 330
-A5
+9C
 100
 AcDbEntity
   8
@@ -6793,9 +6647,9 @@ PN
   0
 ATTDEF
   5
-B6
+AF
 330
-A5
+9C
 100
 AcDbEntity
   8
@@ -6835,9 +6689,9 @@ KVS
   0
 ENDBLK
   5
-A7
+9E
 330
-A5
+9C
 100
 AcDbEntity
   8
@@ -6847,9 +6701,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-B8
+B1
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -6875,9 +6729,9 @@ ITP_KLAPAN_3H_M
   0
 LWPOLYLINE
   5
-BA
+B3
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -6891,11 +6745,11 @@ AcDbPolyline
  10
 0.0
  20
--1.5
+-2.0
  10
 0.0
  20
-1.5
+2.0
  10
 3.0
  20
@@ -6903,9 +6757,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-BB
+B4
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -6919,11 +6773,11 @@ AcDbPolyline
  10
 6.0
  20
--1.5
+-2.0
  10
 6.0
  20
-1.5
+2.0
  10
 3.0
  20
@@ -6931,9 +6785,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-BC
+B5
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -6945,11 +6799,11 @@ AcDbPolyline
  70
 1
  10
-1.5
+1.0
  20
 -3.0
  10
-4.5
+5.0
  20
 -3.0
  10
@@ -6959,9 +6813,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-BD
+B6
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -6979,13 +6833,101 @@ AcDbPolyline
  10
 3.0
  20
-3.5
+3.0
+  0
+HATCH
+  5
+B7
+330
+B0
+100
+AcDbEntity
+  8
+0
+100
+AcDbHatch
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+210
+0.0
+220
+0.0
+230
+1.0
+  2
+SOLID
+ 70
+1
+ 71
+0
+ 91
+1
+ 92
+3
+ 72
+0
+ 73
+1
+ 93
+3
+ 10
+3.0
+ 20
+0.0
+ 10
+2.6
+ 20
+1.2
+ 10
+3.4
+ 20
+1.2
+ 97
+0
+ 75
+0
+ 76
+1
+ 98
+0
+  0
+LWPOLYLINE
+  5
+B8
+330
+B0
+100
+AcDbEntity
+  8
+0
+100
+AcDbPolyline
+ 90
+3
+ 70
+1
+ 10
+3.0
+ 20
+0.0
+ 10
+2.6
+ 20
+1.2
+ 10
+3.4
+ 20
+1.2
   0
 CIRCLE
   5
-BE
+B9
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -6999,13 +6941,13 @@ AcDbCircle
  30
 0.0
  40
-2.0
+2.5
   0
 TEXT
   5
-BF
+BA
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -7039,9 +6981,9 @@ AcDbText
   0
 POINT
   5
-C0
+BB
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -7067,9 +7009,9 @@ pipe
   0
 POINT
   5
-C1
+BC
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -7095,9 +7037,9 @@ pipe
   0
 POINT
   5
-C2
+BD
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -7123,9 +7065,9 @@ pipe
   0
 POINT
   5
-C3
+BE
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -7135,7 +7077,7 @@ AcDbPoint
  10
 3.0
  20
-7.5
+8.0
  30
 0.0
 1001
@@ -7151,9 +7093,9 @@ signal
   0
 ATTDEF
   5
-C4
+BF
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -7193,9 +7135,9 @@ POS
   0
 ATTDEF
   5
-C5
+C0
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -7235,9 +7177,9 @@ MARKA
   0
 ATTDEF
   5
-C6
+C1
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -7277,9 +7219,9 @@ KOD_BD
   0
 ATTDEF
   5
-C7
+C2
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -7319,9 +7261,9 @@ KONTUR
   0
 ATTDEF
   5
-C8
+C3
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -7361,9 +7303,9 @@ DN
   0
 ATTDEF
   5
-C9
+C4
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -7403,9 +7345,9 @@ PN
   0
 ATTDEF
   5
-CA
+C5
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -7445,9 +7387,9 @@ KVS
   0
 ENDBLK
   5
-B9
+B2
 330
-B7
+B0
 100
 AcDbEntity
   8
@@ -7457,9 +7399,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-CC
+C7
 330
-CB
+C6
 100
 AcDbEntity
   8
@@ -7485,9 +7427,9 @@ ITP_RDD
   0
 LWPOLYLINE
   5
-CE
+C9
 330
-CB
+C6
 100
 AcDbEntity
   8
@@ -7501,49 +7443,151 @@ AcDbPolyline
  10
 0.0
  20
--1.5
+-2.0
  10
 0.0
  20
-1.5
+2.0
  10
 3.0
  20
 0.0
+  0
+LWPOLYLINE
+  5
+CA
+330
+C6
+100
+AcDbEntity
+  8
+0
+100
+AcDbPolyline
+ 90
+3
+ 70
+1
+ 10
+6.0
+ 20
+-2.0
+ 10
+6.0
+ 20
+2.0
+ 10
+3.0
+ 20
+0.0
+  0
+LWPOLYLINE
+  5
+CB
+330
+C6
+100
+AcDbEntity
+  8
+0
+100
+AcDbPolyline
+ 90
+2
+ 70
+0
+ 10
+3.0
+ 20
+0.0
+ 10
+3.0
+ 20
+3.5
+  0
+ELLIPSE
+  5
+CC
+330
+C6
+100
+AcDbEntity
+  8
+0
+100
+AcDbEllipse
+ 10
+3.0
+ 20
+5.0
+ 30
+0.0
+ 11
+1.8
+ 21
+0.0
+ 31
+0.0
+ 40
+0.8333333333333333
+ 41
+0.0
+ 42
+6.283185307179586
+  0
+LWPOLYLINE
+  5
+CD
+330
+C6
+100
+AcDbEntity
+  8
+0
+100
+AcDbPolyline
+ 90
+2
+ 70
+0
+ 10
+1.2
+ 20
+5.0
+ 10
+4.8
+ 20
+5.0
+  0
+LWPOLYLINE
+  5
+CE
+330
+C6
+100
+AcDbEntity
+  8
+0
+100
+AcDbPolyline
+ 90
+2
+ 70
+0
+ 10
+0.0
+ 20
+5.9
+ 10
+1.53
+ 20
+5.9
   0
 LWPOLYLINE
   5
 CF
 330
-CB
-100
-AcDbEntity
-  8
-0
-100
-AcDbPolyline
- 90
-3
- 70
-1
- 10
-6.0
- 20
--1.5
- 10
-6.0
- 20
-1.5
- 10
-3.0
- 20
-0.0
-  0
-LWPOLYLINE
-  5
-D0
-330
-CB
+C6
 100
 AcDbEntity
   8
@@ -7555,69 +7599,19 @@ AcDbPolyline
  70
 0
  10
-3.0
+4.47
  20
-0.0
- 10
-3.0
- 20
-3.0
-  0
-LWPOLYLINE
-  5
-D1
-330
-CB
-100
-AcDbEntity
-  8
-0
-100
-AcDbPolyline
- 90
-2
- 70
-0
- 10
-0.0
- 20
-3.0
+4.1
  10
 6.0
  20
-3.0
-  0
-ARC
-  5
-D2
-330
-CB
-100
-AcDbEntity
-  8
-0
-100
-AcDbCircle
- 10
-3.0
- 20
-3.0
- 30
-0.0
- 40
-3.0
-100
-AcDbArc
- 50
-0.0
- 51
-180.0
+4.1
   0
 POINT
   5
-D3
+D0
 330
-CB
+C6
 100
 AcDbEntity
   8
@@ -7643,9 +7637,9 @@ pipe
   0
 POINT
   5
-D4
+D1
 330
-CB
+C6
 100
 AcDbEntity
   8
@@ -7671,9 +7665,9 @@ pipe
   0
 POINT
   5
-D5
+D2
 330
-CB
+C6
 100
 AcDbEntity
   8
@@ -7683,7 +7677,7 @@ AcDbPoint
  10
 0.0
  20
-3.0
+5.9
  30
 0.0
 1001
@@ -7699,9 +7693,9 @@ impulse
   0
 POINT
   5
-D6
+D3
 330
-CB
+C6
 100
 AcDbEntity
   8
@@ -7711,7 +7705,7 @@ AcDbPoint
  10
 6.0
  20
-3.0
+4.1
  30
 0.0
 1001
@@ -7727,9 +7721,9 @@ impulse
   0
 ATTDEF
   5
-D7
+D4
 330
-CB
+C6
 100
 AcDbEntity
   8
@@ -7769,9 +7763,9 @@ POS
   0
 ATTDEF
   5
-D8
+D5
 330
-CB
+C6
 100
 AcDbEntity
   8
@@ -7811,9 +7805,9 @@ MARKA
   0
 ATTDEF
   5
-D9
+D6
 330
-CB
+C6
 100
 AcDbEntity
   8
@@ -7853,9 +7847,9 @@ KOD_BD
   0
 ATTDEF
   5
-DA
+D7
 330
-CB
+C6
 100
 AcDbEntity
   8
@@ -7895,9 +7889,9 @@ KONTUR
   0
 ATTDEF
   5
-DB
+D8
 330
-CB
+C6
 100
 AcDbEntity
   8
@@ -7937,9 +7931,9 @@ DN
   0
 ATTDEF
   5
-DC
+D9
 330
-CB
+C6
 100
 AcDbEntity
   8
@@ -7979,9 +7973,9 @@ PN
   0
 ATTDEF
   5
-DD
+DA
 330
-CB
+C6
 100
 AcDbEntity
   8
@@ -8021,9 +8015,9 @@ KVS
   0
 ATTDEF
   5
-DE
+DB
 330
-CB
+C6
 100
 AcDbEntity
   8
@@ -8063,9 +8057,9 @@ DP_SET
   0
 ENDBLK
   5
-CD
+C8
 330
-CB
+C6
 100
 AcDbEntity
   8
@@ -8075,9 +8069,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-E0
+DD
 330
-DF
+DC
 100
 AcDbEntity
   8
@@ -8103,9 +8097,9 @@ ITP_KLAPAN_EM
   0
 LWPOLYLINE
   5
-E2
-330
 DF
+330
+DC
 100
 AcDbEntity
   8
@@ -8119,11 +8113,11 @@ AcDbPolyline
  10
 0.0
  20
--1.5
+-2.0
  10
 0.0
  20
-1.5
+2.0
  10
 3.0
  20
@@ -8131,9 +8125,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-E3
+E0
 330
-DF
+DC
 100
 AcDbEntity
   8
@@ -8147,11 +8141,11 @@ AcDbPolyline
  10
 6.0
  20
--1.5
+-2.0
  10
 6.0
  20
-1.5
+2.0
  10
 3.0
  20
@@ -8159,9 +8153,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-E4
+E1
 330
-DF
+DC
 100
 AcDbEntity
   8
@@ -8183,9 +8177,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-E5
+E2
 330
-DF
+DC
 100
 AcDbEntity
   8
@@ -8197,51 +8191,63 @@ AcDbPolyline
  70
 1
  10
-1.5
+1.0
  20
 3.0
  10
-4.5
+5.0
  20
 3.0
  10
-4.5
+5.0
  20
-6.0
+7.0
  10
-1.5
+1.0
  20
-6.0
+7.0
   0
-LWPOLYLINE
+TEXT
   5
-E6
+E3
 330
-DF
+DC
 100
 AcDbEntity
   8
 0
 100
-AcDbPolyline
- 90
-2
- 70
-0
+AcDbText
  10
-1.5
- 20
 3.0
- 10
-4.5
  20
-6.0
+5.0
+ 30
+0.0
+ 40
+2.5
+  1
+S
+  7
+ITP_GOST
+ 72
+1
+ 11
+3.0
+ 21
+5.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
   0
 POINT
   5
-E7
+E4
 330
-DF
+DC
 100
 AcDbEntity
   8
@@ -8267,9 +8273,9 @@ pipe
   0
 POINT
   5
-E8
+E5
 330
-DF
+DC
 100
 AcDbEntity
   8
@@ -8295,9 +8301,9 @@ pipe
   0
 POINT
   5
-E9
+E6
 330
-DF
+DC
 100
 AcDbEntity
   8
@@ -8307,7 +8313,7 @@ AcDbPoint
  10
 3.0
  20
-6.0
+7.0
  30
 0.0
 1001
@@ -8323,9 +8329,9 @@ signal
   0
 ATTDEF
   5
-EA
+E7
 330
-DF
+DC
 100
 AcDbEntity
   8
@@ -8365,9 +8371,9 @@ POS
   0
 ATTDEF
   5
-EB
+E8
 330
-DF
+DC
 100
 AcDbEntity
   8
@@ -8407,9 +8413,9 @@ MARKA
   0
 ATTDEF
   5
-EC
+E9
 330
-DF
+DC
 100
 AcDbEntity
   8
@@ -8449,9 +8455,9 @@ KOD_BD
   0
 ATTDEF
   5
-ED
+EA
 330
-DF
+DC
 100
 AcDbEntity
   8
@@ -8491,9 +8497,9 @@ KONTUR
   0
 ATTDEF
   5
-EE
+EB
 330
-DF
+DC
 100
 AcDbEntity
   8
@@ -8533,9 +8539,9 @@ DN
   0
 ATTDEF
   5
-EF
+EC
 330
-DF
+DC
 100
 AcDbEntity
   8
@@ -8575,9 +8581,9 @@ PN
   0
 ENDBLK
   5
-E1
+DE
 330
-DF
+DC
 100
 AcDbEntity
   8
@@ -8587,9 +8593,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-F1
+EE
 330
-F0
+ED
 100
 AcDbEntity
   8
@@ -8615,9 +8621,9 @@ ITP_KLAPAN_PRED
   0
 LWPOLYLINE
   5
-F3
-330
 F0
+330
+ED
 100
 AcDbEntity
   8
@@ -8629,11 +8635,11 @@ AcDbPolyline
  70
 1
  10
--1.5
+-2.0
  20
 0.0
  10
-1.5
+2.0
  20
 0.0
  10
@@ -8643,9 +8649,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-F4
+F1
 330
-F0
+ED
 100
 AcDbEntity
   8
@@ -8659,11 +8665,11 @@ AcDbPolyline
  10
 3.0
  20
-1.5
+1.0
  10
 3.0
  20
-4.5
+5.0
  10
 0.0
  20
@@ -8671,9 +8677,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-F5
+F2
 330
-F0
+ED
 100
 AcDbEntity
   8
@@ -8719,9 +8725,9 @@ AcDbPolyline
   0
 POINT
   5
-F6
+F3
 330
-F0
+ED
 100
 AcDbEntity
   8
@@ -8747,9 +8753,9 @@ pipe
   0
 POINT
   5
-F7
+F4
 330
-F0
+ED
 100
 AcDbEntity
   8
@@ -8775,9 +8781,9 @@ drain
   0
 ATTDEF
   5
-F8
+F5
 330
-F0
+ED
 100
 AcDbEntity
   8
@@ -8817,9 +8823,9 @@ POS
   0
 ATTDEF
   5
-F9
+F6
 330
-F0
+ED
 100
 AcDbEntity
   8
@@ -8859,9 +8865,9 @@ MARKA
   0
 ATTDEF
   5
-FA
+F7
 330
-F0
+ED
 100
 AcDbEntity
   8
@@ -8901,9 +8907,9 @@ KOD_BD
   0
 ATTDEF
   5
-FB
+F8
 330
-F0
+ED
 100
 AcDbEntity
   8
@@ -8943,9 +8949,9 @@ KONTUR
   0
 ATTDEF
   5
-FC
+F9
 330
-F0
+ED
 100
 AcDbEntity
   8
@@ -8985,9 +8991,9 @@ DN
   0
 ATTDEF
   5
-FD
+FA
 330
-F0
+ED
 100
 AcDbEntity
   8
@@ -9027,9 +9033,9 @@ PSET
   0
 ENDBLK
   5
-F2
+EF
 330
-F0
+ED
 100
 AcDbEntity
   8
@@ -9039,9 +9045,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-FF
+FC
 330
-FE
+FB
 100
 AcDbEntity
   8
@@ -9067,9 +9073,9 @@ ITP_FILTR
   0
 LWPOLYLINE
   5
-101
-330
 FE
+330
+FB
 100
 AcDbEntity
   8
@@ -9085,23 +9091,23 @@ AcDbPolyline
  20
 0.0
  10
-4.0
+3.0
  20
-2.5
+3.0
  10
-8.0
+6.0
  20
 0.0
  10
-4.0
+3.0
  20
--2.5
+-3.0
   0
 LWPOLYLINE
   5
-102
+FF
 330
-FE
+FB
 100
 AcDbEntity
   8
@@ -9115,19 +9121,19 @@ AcDbPolyline
  70
 0
  10
-4.0
+3.0
  20
--2.5
+-2.4
  10
-4.0
+3.0
  20
-2.5
+2.4
   0
 POINT
   5
-103
+100
 330
-FE
+FB
 100
 AcDbEntity
   8
@@ -9153,9 +9159,9 @@ pipe
   0
 POINT
   5
-104
+101
 330
-FE
+FB
 100
 AcDbEntity
   8
@@ -9163,7 +9169,7 @@ ITP_PORT
 100
 AcDbPoint
  10
-8.0
+6.0
  20
 0.0
  30
@@ -9181,9 +9187,9 @@ pipe
   0
 ATTDEF
   5
-105
+102
 330
-FE
+FB
 100
 AcDbEntity
   8
@@ -9223,9 +9229,9 @@ POS
   0
 ATTDEF
   5
-106
+103
 330
-FE
+FB
 100
 AcDbEntity
   8
@@ -9265,9 +9271,9 @@ MARKA
   0
 ATTDEF
   5
-107
+104
 330
-FE
+FB
 100
 AcDbEntity
   8
@@ -9307,9 +9313,9 @@ KOD_BD
   0
 ATTDEF
   5
-108
+105
 330
-FE
+FB
 100
 AcDbEntity
   8
@@ -9349,9 +9355,9 @@ KONTUR
   0
 ATTDEF
   5
-109
+106
 330
-FE
+FB
 100
 AcDbEntity
   8
@@ -9391,9 +9397,9 @@ DN
   0
 ATTDEF
   5
-10A
+107
 330
-FE
+FB
 100
 AcDbEntity
   8
@@ -9433,9 +9439,9 @@ PN
   0
 ENDBLK
   5
-100
+FD
 330
-FE
+FB
 100
 AcDbEntity
   8
@@ -9445,9 +9451,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-10C
+109
 330
-10B
+108
 100
 AcDbEntity
   8
@@ -9473,9 +9479,9 @@ ITP_GRYAZEVIK
   0
 LWPOLYLINE
   5
-10E
-330
 10B
+330
+108
 100
 AcDbEntity
   8
@@ -9505,9 +9511,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-10F
+10C
 330
-10B
+108
 100
 AcDbEntity
   8
@@ -9531,9 +9537,9 @@ AcDbPolyline
   0
 POINT
   5
-110
+10D
 330
-10B
+108
 100
 AcDbEntity
   8
@@ -9559,9 +9565,9 @@ pipe
   0
 POINT
   5
-111
+10E
 330
-10B
+108
 100
 AcDbEntity
   8
@@ -9587,9 +9593,9 @@ pipe
   0
 POINT
   5
-112
+10F
 330
-10B
+108
 100
 AcDbEntity
   8
@@ -9615,9 +9621,9 @@ drain
   0
 ATTDEF
   5
-113
+110
 330
-10B
+108
 100
 AcDbEntity
   8
@@ -9657,9 +9663,9 @@ POS
   0
 ATTDEF
   5
-114
+111
 330
-10B
+108
 100
 AcDbEntity
   8
@@ -9699,9 +9705,9 @@ MARKA
   0
 ATTDEF
   5
-115
+112
 330
-10B
+108
 100
 AcDbEntity
   8
@@ -9741,9 +9747,9 @@ KOD_BD
   0
 ATTDEF
   5
-116
+113
 330
-10B
+108
 100
 AcDbEntity
   8
@@ -9783,9 +9789,9 @@ KONTUR
   0
 ATTDEF
   5
-117
+114
 330
-10B
+108
 100
 AcDbEntity
   8
@@ -9825,9 +9831,9 @@ DN
   0
 ATTDEF
   5
-118
+115
 330
-10B
+108
 100
 AcDbEntity
   8
@@ -9867,9 +9873,9 @@ PN
   0
 ENDBLK
   5
-10D
+10A
 330
-10B
+108
 100
 AcDbEntity
   8
@@ -9879,9 +9885,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-11A
+117
 330
-119
+116
 100
 AcDbEntity
   8
@@ -9907,9 +9913,9 @@ ITP_VSTAVKA
   0
 LWPOLYLINE
   5
-11C
-330
 119
+330
+116
 100
 AcDbEntity
   8
@@ -9923,17 +9929,17 @@ AcDbPolyline
  10
 0.0
  20
--2.0
- 10
 0.0
+ 10
+2.1
  20
-2.0
+0.0
   0
 LWPOLYLINE
   5
-11D
+11A
 330
-119
+116
 100
 AcDbEntity
   8
@@ -9945,19 +9951,19 @@ AcDbPolyline
  70
 0
  10
-6.0
+3.9
  20
--2.0
+0.0
  10
 6.0
  20
-2.0
+0.0
   0
 LWPOLYLINE
   5
-11E
+11B
 330
-119
+116
 100
 AcDbEntity
   8
@@ -9965,87 +9971,35 @@ AcDbEntity
 100
 AcDbPolyline
  90
-7
+5
  70
 0
  10
-0.0
+1.8
  20
-1.5
+-1.8
  10
-1.0
+2.4
  20
-2.2
- 10
-2.0
- 20
-1.5
+1.8
  10
 3.0
  20
-2.2
+-1.8
  10
-4.0
+3.6
  20
-1.5
+1.8
  10
-5.0
+4.2
  20
-2.2
- 10
-6.0
- 20
-1.5
-  0
-LWPOLYLINE
-  5
-11F
-330
-119
-100
-AcDbEntity
-  8
-0
-100
-AcDbPolyline
- 90
-7
- 70
-0
- 10
-0.0
- 20
--1.5
- 10
-1.0
- 20
--2.2
- 10
-2.0
- 20
--1.5
- 10
-3.0
- 20
--2.2
- 10
-4.0
- 20
--1.5
- 10
-5.0
- 20
--2.2
- 10
-6.0
- 20
--1.5
+-1.8
   0
 POINT
   5
-120
+11C
 330
-119
+116
 100
 AcDbEntity
   8
@@ -10071,9 +10025,9 @@ pipe
   0
 POINT
   5
-121
+11D
 330
-119
+116
 100
 AcDbEntity
   8
@@ -10099,9 +10053,9 @@ pipe
   0
 ATTDEF
   5
-122
+11E
 330
-119
+116
 100
 AcDbEntity
   8
@@ -10141,9 +10095,9 @@ POS
   0
 ATTDEF
   5
-123
+11F
 330
-119
+116
 100
 AcDbEntity
   8
@@ -10183,9 +10137,9 @@ MARKA
   0
 ATTDEF
   5
-124
+120
 330
-119
+116
 100
 AcDbEntity
   8
@@ -10225,9 +10179,9 @@ KOD_BD
   0
 ATTDEF
   5
-125
+121
 330
-119
+116
 100
 AcDbEntity
   8
@@ -10267,9 +10221,9 @@ KONTUR
   0
 ATTDEF
   5
-126
+122
 330
-119
+116
 100
 AcDbEntity
   8
@@ -10309,9 +10263,9 @@ DN
   0
 ATTDEF
   5
-127
+123
 330
-119
+116
 100
 AcDbEntity
   8
@@ -10351,9 +10305,9 @@ PN
   0
 ENDBLK
   5
-11B
+118
 330
-119
+116
 100
 AcDbEntity
   8
@@ -10363,9 +10317,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-129
+125
 330
-128
+124
 100
 AcDbEntity
   8
@@ -10391,9 +10345,9 @@ ITP_PEREHOD
   0
 LWPOLYLINE
   5
-12B
+127
 330
-128
+124
 100
 AcDbEntity
   8
@@ -10423,9 +10377,9 @@ AcDbPolyline
   0
 POINT
   5
-12C
-330
 128
+330
+124
 100
 AcDbEntity
   8
@@ -10451,9 +10405,9 @@ pipe
   0
 POINT
   5
-12D
+129
 330
-128
+124
 100
 AcDbEntity
   8
@@ -10479,9 +10433,9 @@ pipe
   0
 ATTDEF
   5
-12E
+12A
 330
-128
+124
 100
 AcDbEntity
   8
@@ -10521,9 +10475,9 @@ POS
   0
 ATTDEF
   5
-12F
+12B
 330
-128
+124
 100
 AcDbEntity
   8
@@ -10563,9 +10517,9 @@ MARKA
   0
 ATTDEF
   5
-130
+12C
 330
-128
+124
 100
 AcDbEntity
   8
@@ -10605,9 +10559,9 @@ KOD_BD
   0
 ATTDEF
   5
-131
+12D
 330
-128
+124
 100
 AcDbEntity
   8
@@ -10647,9 +10601,9 @@ KONTUR
   0
 ATTDEF
   5
-132
+12E
 330
-128
+124
 100
 AcDbEntity
   8
@@ -10689,9 +10643,9 @@ DN
   0
 ATTDEF
   5
-133
+12F
 330
-128
+124
 100
 AcDbEntity
   8
@@ -10731,9 +10685,9 @@ DN2
   0
 ENDBLK
   5
-12A
+126
 330
-128
+124
 100
 AcDbEntity
   8
@@ -10743,9 +10697,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-135
+131
 330
-134
+130
 100
 AcDbEntity
   8
@@ -10771,9 +10725,9 @@ ITP_ZAGLUSHKA
   0
 LWPOLYLINE
   5
-137
+133
 330
-134
+130
 100
 AcDbEntity
   8
@@ -10795,9 +10749,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-138
-330
 134
+330
+130
 100
 AcDbEntity
   8
@@ -10827,9 +10781,9 @@ AcDbPolyline
   0
 POINT
   5
-139
+135
 330
-134
+130
 100
 AcDbEntity
   8
@@ -10855,9 +10809,9 @@ pipe
   0
 ATTDEF
   5
-13A
+136
 330
-134
+130
 100
 AcDbEntity
   8
@@ -10897,9 +10851,9 @@ POS
   0
 ATTDEF
   5
-13B
+137
 330
-134
+130
 100
 AcDbEntity
   8
@@ -10939,9 +10893,9 @@ MARKA
   0
 ATTDEF
   5
-13C
+138
 330
-134
+130
 100
 AcDbEntity
   8
@@ -10981,9 +10935,9 @@ KOD_BD
   0
 ATTDEF
   5
-13D
+139
 330
-134
+130
 100
 AcDbEntity
   8
@@ -11023,9 +10977,9 @@ KONTUR
   0
 ATTDEF
   5
-13E
+13A
 330
-134
+130
 100
 AcDbEntity
   8
@@ -11065,9 +11019,9 @@ DN
   0
 ENDBLK
   5
-136
+132
 330
-134
+130
 100
 AcDbEntity
   8
@@ -11077,9 +11031,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-140
+13C
 330
-13F
+13B
 100
 AcDbEntity
   8
@@ -11105,9 +11059,9 @@ ITP_SPUSKNIK
   0
 LWPOLYLINE
   5
-142
+13E
 330
-13F
+13B
 100
 AcDbEntity
   8
@@ -11129,9 +11083,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-143
-330
 13F
+330
+13B
 100
 AcDbEntity
   8
@@ -11143,11 +11097,11 @@ AcDbPolyline
  70
 1
  10
--1.5
+-2.0
  20
 -2.0
  10
-1.5
+2.0
  20
 -2.0
  10
@@ -11157,9 +11111,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-144
+140
 330
-13F
+13B
 100
 AcDbEntity
   8
@@ -11171,11 +11125,11 @@ AcDbPolyline
  70
 1
  10
--1.5
+-2.0
  20
 -8.0
  10
-1.5
+2.0
  20
 -8.0
  10
@@ -11185,9 +11139,9 @@ AcDbPolyline
   0
 CIRCLE
   5
-145
+141
 330
-13F
+13B
 100
 AcDbEntity
   8
@@ -11201,13 +11155,13 @@ AcDbCircle
  30
 0.0
  40
-0.8
+0.7
   0
 LWPOLYLINE
   5
-146
+142
 330
-13F
+13B
 100
 AcDbEntity
   8
@@ -11229,9 +11183,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-147
+143
 330
-13F
+13B
 100
 AcDbEntity
   8
@@ -11261,9 +11215,9 @@ AcDbPolyline
   0
 POINT
   5
-148
+144
 330
-13F
+13B
 100
 AcDbEntity
   8
@@ -11289,9 +11243,9 @@ pipe
   0
 ATTDEF
   5
-149
+145
 330
-13F
+13B
 100
 AcDbEntity
   8
@@ -11331,9 +11285,9 @@ POS
   0
 ATTDEF
   5
-14A
+146
 330
-13F
+13B
 100
 AcDbEntity
   8
@@ -11373,9 +11327,9 @@ MARKA
   0
 ATTDEF
   5
-14B
+147
 330
-13F
+13B
 100
 AcDbEntity
   8
@@ -11415,9 +11369,9 @@ KOD_BD
   0
 ATTDEF
   5
-14C
+148
 330
-13F
+13B
 100
 AcDbEntity
   8
@@ -11457,9 +11411,9 @@ KONTUR
   0
 ATTDEF
   5
-14D
+149
 330
-13F
+13B
 100
 AcDbEntity
   8
@@ -11499,9 +11453,9 @@ DN
   0
 ENDBLK
   5
-141
+13D
 330
-13F
+13B
 100
 AcDbEntity
   8
@@ -11511,9 +11465,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-14F
+14B
 330
-14E
+14A
 100
 AcDbEntity
   8
@@ -11539,9 +11493,9 @@ ITP_VOZDUHOOTV
   0
 LWPOLYLINE
   5
-151
+14D
 330
-14E
+14A
 100
 AcDbEntity
   8
@@ -11563,9 +11517,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-152
-330
 14E
+330
+14A
 100
 AcDbEntity
   8
@@ -11577,11 +11531,11 @@ AcDbPolyline
  70
 1
  10
-1.5
+2.0
  20
 1.0
  10
--1.5
+-2.0
  20
 1.0
  10
@@ -11591,9 +11545,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-153
+14F
 330
-14E
+14A
 100
 AcDbEntity
   8
@@ -11605,11 +11559,11 @@ AcDbPolyline
  70
 1
  10
-1.5
+2.0
  20
 7.0
  10
--1.5
+-2.0
  20
 7.0
  10
@@ -11619,9 +11573,9 @@ AcDbPolyline
   0
 CIRCLE
   5
-154
+150
 330
-14E
+14A
 100
 AcDbEntity
   8
@@ -11635,45 +11589,13 @@ AcDbCircle
  30
 0.0
  40
-0.8
+0.7
   0
 LWPOLYLINE
   5
-155
+151
 330
-14E
-100
-AcDbEntity
-  8
-0
-100
-AcDbPolyline
- 90
-4
- 70
-1
- 10
--1.5
- 20
-7.0
- 10
-1.5
- 20
-7.0
- 10
-1.5
- 20
-10.0
- 10
--1.5
- 20
-10.0
-  0
-LWPOLYLINE
-  5
-156
-330
-14E
+14A
 100
 AcDbEntity
   8
@@ -11687,77 +11609,73 @@ AcDbPolyline
  10
 0.0
  20
-10.0
+7.0
  10
 0.0
  20
-12.0
+8.0
   0
-HATCH
+LWPOLYLINE
   5
-157
+152
 330
-14E
+14A
 100
 AcDbEntity
   8
 0
 100
-AcDbHatch
- 10
-0.0
- 20
-0.0
- 30
-0.0
-210
-0.0
-220
-0.0
-230
-1.0
-  2
-SOLID
+AcDbPolyline
+ 90
+4
  70
 1
- 71
-0
- 91
-1
- 92
-3
- 72
-0
- 73
-1
- 93
-3
  10
--0.8
+-1.2
  20
-11.2
+8.0
  10
-0.8
+1.2
  20
-11.2
+8.0
  10
-0.0
+1.2
  20
-12.6
- 97
-0
- 75
-0
- 76
-1
- 98
-0
+11.5
+ 10
+-1.2
+ 20
+11.5
   0
 LWPOLYLINE
   5
-158
+153
 330
-14E
+14A
+100
+AcDbEntity
+  8
+0
+100
+AcDbPolyline
+ 90
+2
+ 70
+0
+ 10
+0.0
+ 20
+11.5
+ 10
+0.0
+ 20
+12.2
+  0
+LWPOLYLINE
+  5
+154
+330
+14A
 100
 AcDbEntity
   8
@@ -11769,23 +11687,23 @@ AcDbPolyline
  70
 1
  10
--0.8
+-1.4
  20
-11.2
+12.2
  10
-0.8
+1.4
  20
-11.2
+12.2
  10
 0.0
  20
-12.6
+14.2
   0
 POINT
   5
-159
+155
 330
-14E
+14A
 100
 AcDbEntity
   8
@@ -11811,9 +11729,9 @@ pipe
   0
 ATTDEF
   5
-15A
+156
 330
-14E
+14A
 100
 AcDbEntity
   8
@@ -11853,9 +11771,9 @@ POS
   0
 ATTDEF
   5
-15B
+157
 330
-14E
+14A
 100
 AcDbEntity
   8
@@ -11895,9 +11813,9 @@ MARKA
   0
 ATTDEF
   5
-15C
+158
 330
-14E
+14A
 100
 AcDbEntity
   8
@@ -11937,9 +11855,9 @@ KOD_BD
   0
 ATTDEF
   5
-15D
+159
 330
-14E
+14A
 100
 AcDbEntity
   8
@@ -11979,9 +11897,9 @@ KONTUR
   0
 ATTDEF
   5
-15E
+15A
 330
-14E
+14A
 100
 AcDbEntity
   8
@@ -12021,9 +11939,9 @@ DN
   0
 ENDBLK
   5
-150
+14C
 330
-14E
+14A
 100
 AcDbEntity
   8
@@ -12033,9 +11951,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-160
+15C
 330
-15F
+15B
 100
 AcDbEntity
   8
@@ -12061,9 +11979,9 @@ ITP_VORONKA
   0
 LWPOLYLINE
   5
-162
+15E
 330
-15F
+15B
 100
 AcDbEntity
   8
@@ -12089,9 +12007,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-163
-330
 15F
+330
+15B
 100
 AcDbEntity
   8
@@ -12113,9 +12031,9 @@ AcDbPolyline
   0
 POINT
   5
-164
+160
 330
-15F
+15B
 100
 AcDbEntity
   8
@@ -12141,9 +12059,9 @@ drain
   0
 POINT
   5
-165
+161
 330
-15F
+15B
 100
 AcDbEntity
   8
@@ -12169,9 +12087,9 @@ drain
   0
 ATTDEF
   5
-166
+162
 330
-15F
+15B
 100
 AcDbEntity
   8
@@ -12211,9 +12129,9 @@ POS
   0
 ATTDEF
   5
-167
+163
 330
-15F
+15B
 100
 AcDbEntity
   8
@@ -12253,9 +12171,9 @@ KONTUR
   0
 ENDBLK
   5
-161
+15D
 330
-15F
+15B
 100
 AcDbEntity
   8
@@ -12265,9 +12183,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-169
+165
 330
-168
+164
 100
 AcDbEntity
   8
@@ -12289,13 +12207,13 @@ ITP_MANOMETR
   1
 
   4
-Манометр показывающий по месту (PI) с краном трёхходовым
+Манометр показывающий по месту (PG) с краном трёхходовым
   0
 LWPOLYLINE
   5
-16B
+167
 330
-168
+164
 100
 AcDbEntity
   8
@@ -12317,9 +12235,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-16C
-330
 168
+330
+164
 100
 AcDbEntity
   8
@@ -12345,9 +12263,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-16D
+169
 330
-168
+164
 100
 AcDbEntity
   8
@@ -12373,9 +12291,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-16E
+16A
 330
-168
+164
 100
 AcDbEntity
   8
@@ -12399,11 +12317,89 @@ AcDbPolyline
  20
 2.7
   0
+CIRCLE
+  5
+16B
+330
+164
+100
+AcDbEntity
+  8
+0
+100
+AcDbCircle
+ 10
+0.0
+ 20
+2.7
+ 30
+0.0
+ 40
+0.35
+  0
+HATCH
+  5
+16C
+330
+164
+100
+AcDbEntity
+  8
+0
+100
+AcDbHatch
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+210
+0.0
+220
+0.0
+230
+1.0
+  2
+SOLID
+ 70
+1
+ 71
+0
+ 91
+1
+ 92
+1
+ 93
+1
+ 72
+2
+ 10
+0.0
+ 20
+2.7
+ 40
+0.35
+ 50
+0
+ 51
+360
+ 73
+1
+ 97
+0
+ 75
+0
+ 76
+1
+ 98
+0
+  0
 LWPOLYLINE
   5
-16F
+16D
 330
-168
+164
 100
 AcDbEntity
   8
@@ -12425,9 +12421,9 @@ AcDbPolyline
   0
 CIRCLE
   5
-170
+16E
 330
-168
+164
 100
 AcDbEntity
   8
@@ -12445,9 +12441,9 @@ AcDbCircle
   0
 ATTDEF
   5
-171
+16F
 330
-168
+164
 100
 AcDbEntity
   8
@@ -12463,7 +12459,7 @@ AcDbText
  40
 2.5
   1
-PI
+PG
   7
 ITP_GOST
  72
@@ -12487,9 +12483,9 @@ TAG
   0
 ATTDEF
   5
-172
+170
 330
-168
+164
 100
 AcDbEntity
   8
@@ -12529,9 +12525,9 @@ POS
   0
 ATTDEF
   5
-173
+171
 330
-168
+164
 100
 AcDbEntity
   8
@@ -12571,9 +12567,9 @@ MARKA
   0
 ATTDEF
   5
-174
+172
 330
-168
+164
 100
 AcDbEntity
   8
@@ -12613,9 +12609,9 @@ KOD_BD
   0
 ATTDEF
   5
-175
+173
 330
-168
+164
 100
 AcDbEntity
   8
@@ -12655,9 +12651,9 @@ KONTUR
   0
 POINT
   5
-176
+174
 330
-168
+164
 100
 AcDbEntity
   8
@@ -12683,9 +12679,9 @@ pipe
   0
 ATTDEF
   5
-177
+175
 330
-168
+164
 100
 AcDbEntity
   8
@@ -12725,9 +12721,9 @@ DIAP
   0
 ENDBLK
   5
-16A
+166
 330
-168
+164
 100
 AcDbEntity
   8
@@ -12737,9 +12733,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-179
+177
 330
-178
+176
 100
 AcDbEntity
   8
@@ -12761,13 +12757,13 @@ ITP_TERMOMETR
   1
 
   4
-Термометр показывающий по месту (TI)
+Термометр показывающий по месту (TG)
   0
 LWPOLYLINE
   5
-17B
+179
 330
-178
+176
 100
 AcDbEntity
   8
@@ -12789,9 +12785,9 @@ AcDbPolyline
   0
 CIRCLE
   5
-17C
+17A
 330
-178
+176
 100
 AcDbEntity
   8
@@ -12809,9 +12805,9 @@ AcDbCircle
   0
 ATTDEF
   5
-17D
+17B
 330
-178
+176
 100
 AcDbEntity
   8
@@ -12827,7 +12823,7 @@ AcDbText
  40
 2.5
   1
-TI
+TG
   7
 ITP_GOST
  72
@@ -12851,9 +12847,9 @@ TAG
   0
 ATTDEF
   5
-17E
+17C
 330
-178
+176
 100
 AcDbEntity
   8
@@ -12893,9 +12889,9 @@ POS
   0
 ATTDEF
   5
-17F
+17D
 330
-178
+176
 100
 AcDbEntity
   8
@@ -12935,9 +12931,9 @@ MARKA
   0
 ATTDEF
   5
-180
+17E
 330
-178
+176
 100
 AcDbEntity
   8
@@ -12977,9 +12973,9 @@ KOD_BD
   0
 ATTDEF
   5
-181
+17F
 330
-178
+176
 100
 AcDbEntity
   8
@@ -13019,9 +13015,9 @@ KONTUR
   0
 POINT
   5
-182
+180
 330
-178
+176
 100
 AcDbEntity
   8
@@ -13047,9 +13043,9 @@ pipe
   0
 ATTDEF
   5
-183
+181
 330
-178
+176
 100
 AcDbEntity
   8
@@ -13089,9 +13085,9 @@ DIAP
   0
 ENDBLK
   5
-17A
-330
 178
+330
+176
 100
 AcDbEntity
   8
@@ -13101,9 +13097,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-185
+183
 330
-184
+182
 100
 AcDbEntity
   8
@@ -13129,9 +13125,9 @@ ITP_DATCHIK
   0
 LWPOLYLINE
   5
-187
+185
 330
-184
+182
 100
 AcDbEntity
   8
@@ -13153,9 +13149,9 @@ AcDbPolyline
   0
 CIRCLE
   5
-188
+186
 330
-184
+182
 100
 AcDbEntity
   8
@@ -13173,9 +13169,9 @@ AcDbCircle
   0
 ATTDEF
   5
-189
+187
 330
-184
+182
 100
 AcDbEntity
   8
@@ -13215,9 +13211,9 @@ TAG
   0
 ATTDEF
   5
-18A
+188
 330
-184
+182
 100
 AcDbEntity
   8
@@ -13257,9 +13253,9 @@ POS
   0
 ATTDEF
   5
-18B
+189
 330
-184
+182
 100
 AcDbEntity
   8
@@ -13299,9 +13295,9 @@ MARKA
   0
 ATTDEF
   5
-18C
+18A
 330
-184
+182
 100
 AcDbEntity
   8
@@ -13341,9 +13337,9 @@ KOD_BD
   0
 ATTDEF
   5
-18D
+18B
 330
-184
+182
 100
 AcDbEntity
   8
@@ -13383,9 +13379,9 @@ KONTUR
   0
 POINT
   5
-18E
+18C
 330
-184
+182
 100
 AcDbEntity
   8
@@ -13411,9 +13407,9 @@ process
   0
 POINT
   5
-18F
+18D
 330
-184
+182
 100
 AcDbEntity
   8
@@ -13439,9 +13435,9 @@ signal
   0
 ATTDEF
   5
-190
+18E
 330
-184
+182
 100
 AcDbEntity
   8
@@ -13481,9 +13477,9 @@ NAIM
   0
 ATTDEF
   5
-191
+18F
 330
-184
+182
 100
 AcDbEntity
   8
@@ -13523,9 +13519,9 @@ DIAP
   0
 ENDBLK
   5
-186
-330
 184
+330
+182
 100
 AcDbEntity
   8
@@ -13535,9 +13531,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-193
+191
 330
-192
+190
 100
 AcDbEntity
   8
@@ -13561,11 +13557,31 @@ ITP_RASHODOMER
   4
 Преобразователь расхода (расходомер)
   0
+CIRCLE
+  5
+193
+330
+190
+100
+AcDbEntity
+  8
+0
+100
+AcDbCircle
+ 10
+3.0
+ 20
+0.0
+ 30
+0.0
+ 40
+3.0
+  0
 LWPOLYLINE
   5
-195
+194
 330
-192
+190
 100
 AcDbEntity
   8
@@ -13573,31 +13589,47 @@ AcDbEntity
 100
 AcDbPolyline
  90
-4
+2
  70
-1
+0
  10
 0.0
  20
--3.0
+0.0
  10
-8.0
+4.720729309053139
  20
--3.0
- 10
-8.0
- 20
-3.0
+2.4574561328669753
+  0
+LWPOLYLINE
+  5
+195
+330
+190
+100
+AcDbEntity
+  8
+0
+100
+AcDbPolyline
+ 90
+2
+ 70
+0
  10
 0.0
  20
-3.0
+0.0
+ 10
+4.720729309053139
+ 20
+-2.4574561328669753
   0
 ATTDEF
   5
 196
 330
-192
+190
 100
 AcDbEntity
   8
@@ -13605,7 +13637,7 @@ AcDbEntity
 100
 AcDbText
  10
-4.0
+3.0
  20
 0.0
  30
@@ -13619,7 +13651,7 @@ ITP_GOST
  72
 1
  11
-4.0
+3.0
  21
 0.0
  31
@@ -13627,11 +13659,11 @@ ITP_GOST
 100
 AcDbAttributeDefinition
   3
-Буквенное обозначение
+Буквенное обозначение (ГОСТ 21.208)
   2
 TAG
  70
-0
+1
  74
 2
   0
@@ -13639,7 +13671,7 @@ POINT
   5
 197
 330
-192
+190
 100
 AcDbEntity
   8
@@ -13667,7 +13699,7 @@ POINT
   5
 198
 330
-192
+190
 100
 AcDbEntity
   8
@@ -13675,7 +13707,7 @@ ITP_PORT
 100
 AcDbPoint
  10
-8.0
+6.0
  20
 0.0
  30
@@ -13695,7 +13727,7 @@ POINT
   5
 199
 330
-192
+190
 100
 AcDbEntity
   8
@@ -13703,7 +13735,7 @@ ITP_PORT
 100
 AcDbPoint
  10
-4.0
+3.0
  20
 3.0
  30
@@ -13723,7 +13755,7 @@ ATTDEF
   5
 19A
 330
-192
+190
 100
 AcDbEntity
   8
@@ -13765,7 +13797,7 @@ ATTDEF
   5
 19B
 330
-192
+190
 100
 AcDbEntity
   8
@@ -13807,7 +13839,7 @@ ATTDEF
   5
 19C
 330
-192
+190
 100
 AcDbEntity
   8
@@ -13849,7 +13881,7 @@ ATTDEF
   5
 19D
 330
-192
+190
 100
 AcDbEntity
   8
@@ -13891,7 +13923,7 @@ ATTDEF
   5
 19E
 330
-192
+190
 100
 AcDbEntity
   8
@@ -13931,9 +13963,9 @@ DN
   0
 ENDBLK
   5
-194
-330
 192
+330
+190
 100
 AcDbEntity
   8
@@ -14001,7 +14033,7 @@ AcDbPolyline
  20
 2.0
   0
-CIRCLE
+HATCH
   5
 1A3
 330
@@ -14011,19 +14043,87 @@ AcDbEntity
   8
 0
 100
-AcDbCircle
+AcDbHatch
  10
-3.0
+0.0
  20
 0.0
  30
 0.0
- 40
-1.3
+210
+0.0
+220
+0.0
+230
+1.0
+  2
+SOLID
+ 70
+1
+ 71
+0
+ 91
+1
+ 92
+3
+ 72
+0
+ 73
+1
+ 93
+3
+ 10
+0.4
+ 20
+-2.0
+ 10
+6.0
+ 20
+-2.0
+ 10
+6.0
+ 20
+1.7
+ 97
+0
+ 75
+0
+ 76
+1
+ 98
+0
+  0
+LWPOLYLINE
+  5
+1A4
+330
+19F
+100
+AcDbEntity
+  8
+0
+100
+AcDbPolyline
+ 90
+3
+ 70
+1
+ 10
+0.4
+ 20
+-2.0
+ 10
+6.0
+ 20
+-2.0
+ 10
+6.0
+ 20
+1.7
   0
 POINT
   5
-1A4
+1A5
 330
 19F
 100
@@ -14051,7 +14151,7 @@ pipe
   0
 POINT
   5
-1A5
+1A6
 330
 19F
 100
@@ -14079,7 +14179,7 @@ pipe
   0
 POINT
   5
-1A6
+1A7
 330
 19F
 100
@@ -14107,7 +14207,7 @@ signal
   0
 ATTDEF
   5
-1A7
+1A8
 330
 19F
 100
@@ -14149,7 +14249,7 @@ POS
   0
 ATTDEF
   5
-1A8
+1A9
 330
 19F
 100
@@ -14191,7 +14291,7 @@ MARKA
   0
 ATTDEF
   5
-1A9
+1AA
 330
 19F
 100
@@ -14233,7 +14333,7 @@ KOD_BD
   0
 ATTDEF
   5
-1AA
+1AB
 330
 19F
 100
@@ -14275,7 +14375,7 @@ KONTUR
   0
 ATTDEF
   5
-1AB
+1AC
 330
 19F
 100
@@ -14329,9 +14429,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-1AD
+1AE
 330
-1AC
+1AD
 100
 AcDbEntity
   8
@@ -14357,9 +14457,9 @@ ITP_TEPLOVYCH
   0
 LWPOLYLINE
   5
-1AF
+1B0
 330
-1AC
+1AD
 100
 AcDbEntity
   8
@@ -14389,9 +14489,9 @@ AcDbPolyline
   0
 ATTDEF
   5
-1B0
+1B1
 330
-1AC
+1AD
 100
 AcDbEntity
   8
@@ -14431,9 +14531,9 @@ TAG
   0
 POINT
   5
-1B1
+1B2
 330
-1AC
+1AD
 100
 AcDbEntity
   8
@@ -14459,9 +14559,9 @@ signal
   0
 ATTDEF
   5
-1B2
+1B3
 330
-1AC
+1AD
 100
 AcDbEntity
   8
@@ -14501,9 +14601,9 @@ POS
   0
 ATTDEF
   5
-1B3
+1B4
 330
-1AC
+1AD
 100
 AcDbEntity
   8
@@ -14543,9 +14643,9 @@ MARKA
   0
 ATTDEF
   5
-1B4
+1B5
 330
-1AC
+1AD
 100
 AcDbEntity
   8
@@ -14585,9 +14685,9 @@ KOD_BD
   0
 ATTDEF
   5
-1B5
+1B6
 330
-1AC
+1AD
 100
 AcDbEntity
   8
@@ -14627,9 +14727,9 @@ KONTUR
   0
 ENDBLK
   5
-1AE
+1AF
 330
-1AC
+1AD
 100
 AcDbEntity
   8
@@ -14639,9 +14739,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-1B7
+1B8
 330
-1B6
+1B7
 100
 AcDbEntity
   8
@@ -14667,9 +14767,9 @@ ITP_KONTROLLER
   0
 LWPOLYLINE
   5
-1B9
+1BA
 330
-1B6
+1B7
 100
 AcDbEntity
   8
@@ -14699,9 +14799,9 @@ AcDbPolyline
   0
 ATTDEF
   5
-1BA
+1BB
 330
-1B6
+1B7
 100
 AcDbEntity
   8
@@ -14741,9 +14841,9 @@ TAG
   0
 POINT
   5
-1BB
+1BC
 330
-1B6
+1B7
 100
 AcDbEntity
   8
@@ -14769,9 +14869,9 @@ signal
   0
 ATTDEF
   5
-1BC
+1BD
 330
-1B6
+1B7
 100
 AcDbEntity
   8
@@ -14811,9 +14911,9 @@ POS
   0
 ATTDEF
   5
-1BD
+1BE
 330
-1B6
+1B7
 100
 AcDbEntity
   8
@@ -14853,9 +14953,9 @@ MARKA
   0
 ATTDEF
   5
-1BE
+1BF
 330
-1B6
+1B7
 100
 AcDbEntity
   8
@@ -14895,9 +14995,9 @@ KOD_BD
   0
 ATTDEF
   5
-1BF
+1C0
 330
-1B6
+1B7
 100
 AcDbEntity
   8
@@ -14937,9 +15037,9 @@ KONTUR
   0
 ENDBLK
   5
-1B8
+1B9
 330
-1B6
+1B7
 100
 AcDbEntity
   8
@@ -14949,9 +15049,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-1C1
+1C2
 330
-1C0
+1C1
 100
 AcDbEntity
   8
@@ -14977,9 +15077,9 @@ ITP_NASOS
   0
 CIRCLE
   5
-1C3
+1C4
 330
-1C0
+1C1
 100
 AcDbEntity
   8
@@ -14995,11 +15095,71 @@ AcDbCircle
  40
 4.0
   0
+HATCH
+  5
+1C5
+330
+1C1
+100
+AcDbEntity
+  8
+0
+100
+AcDbHatch
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+210
+0.0
+220
+0.0
+230
+1.0
+  2
+SOLID
+ 70
+1
+ 71
+0
+ 91
+1
+ 92
+3
+ 72
+0
+ 73
+1
+ 93
+3
+ 10
+8.0
+ 20
+0.0
+ 10
+5.6
+ 20
+1.35
+ 10
+5.6
+ 20
+-1.35
+ 97
+0
+ 75
+0
+ 76
+1
+ 98
+0
+  0
 LWPOLYLINE
   5
-1C4
+1C6
 330
-1C0
+1C1
 100
 AcDbEntity
   8
@@ -15009,25 +15169,25 @@ AcDbPolyline
  90
 3
  70
-0
- 10
-2.000000000000001
- 20
-3.464101615137755
+1
  10
 8.0
  20
 0.0
  10
-1.9999999999999982
+5.6
  20
--3.4641016151377535
+1.35
+ 10
+5.6
+ 20
+-1.35
   0
 POINT
   5
-1C5
+1C7
 330
-1C0
+1C1
 100
 AcDbEntity
   8
@@ -15053,9 +15213,9 @@ pipe
   0
 POINT
   5
-1C6
+1C8
 330
-1C0
+1C1
 100
 AcDbEntity
   8
@@ -15081,9 +15241,9 @@ pipe
   0
 POINT
   5
-1C7
+1C9
 330
-1C0
+1C1
 100
 AcDbEntity
   8
@@ -15109,9 +15269,9 @@ signal
   0
 ATTDEF
   5
-1C8
+1CA
 330
-1C0
+1C1
 100
 AcDbEntity
   8
@@ -15151,9 +15311,9 @@ POS
   0
 ATTDEF
   5
-1C9
+1CB
 330
-1C0
+1C1
 100
 AcDbEntity
   8
@@ -15193,9 +15353,9 @@ MARKA
   0
 ATTDEF
   5
-1CA
+1CC
 330
-1C0
+1C1
 100
 AcDbEntity
   8
@@ -15235,9 +15395,9 @@ KOD_BD
   0
 ATTDEF
   5
-1CB
+1CD
 330
-1C0
+1C1
 100
 AcDbEntity
   8
@@ -15277,9 +15437,9 @@ KONTUR
   0
 ATTDEF
   5
-1CC
+1CE
 330
-1C0
+1C1
 100
 AcDbEntity
   8
@@ -15319,9 +15479,9 @@ DN
   0
 ATTDEF
   5
-1CD
+1CF
 330
-1C0
+1C1
 100
 AcDbEntity
   8
@@ -15361,9 +15521,9 @@ G
   0
 ATTDEF
   5
-1CE
+1D0
 330
-1C0
+1C1
 100
 AcDbEntity
   8
@@ -15403,9 +15563,9 @@ H
   0
 ATTDEF
   5
-1CF
+1D1
 330
-1C0
+1C1
 100
 AcDbEntity
   8
@@ -15445,9 +15605,9 @@ N
   0
 ENDBLK
   5
-1C2
+1C3
 330
-1C0
+1C1
 100
 AcDbEntity
   8
@@ -15457,9 +15617,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-1D1
+1D3
 330
-1D0
+1D2
 100
 AcDbEntity
   8
@@ -15485,9 +15645,9 @@ ITP_TO_PLAST
   0
 LWPOLYLINE
   5
-1D3
+1D5
 330
-1D0
+1D2
 100
 AcDbEntity
   8
@@ -15517,9 +15677,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-1D4
+1D6
 330
-1D0
+1D2
 100
 AcDbEntity
   8
@@ -15597,9 +15757,9 @@ AcDbPolyline
   0
 POINT
   5
-1D5
+1D7
 330
-1D0
+1D2
 100
 AcDbEntity
   8
@@ -15625,9 +15785,9 @@ pipe
   0
 POINT
   5
-1D6
+1D8
 330
-1D0
+1D2
 100
 AcDbEntity
   8
@@ -15653,9 +15813,9 @@ pipe
   0
 POINT
   5
-1D7
+1D9
 330
-1D0
+1D2
 100
 AcDbEntity
   8
@@ -15681,9 +15841,9 @@ pipe
   0
 POINT
   5
-1D8
+1DA
 330
-1D0
+1D2
 100
 AcDbEntity
   8
@@ -15709,9 +15869,9 @@ pipe
   0
 ATTDEF
   5
-1D9
+1DB
 330
-1D0
+1D2
 100
 AcDbEntity
   8
@@ -15751,9 +15911,9 @@ POS
   0
 ATTDEF
   5
-1DA
+1DC
 330
-1D0
+1D2
 100
 AcDbEntity
   8
@@ -15793,9 +15953,9 @@ MARKA
   0
 ATTDEF
   5
-1DB
+1DD
 330
-1D0
+1D2
 100
 AcDbEntity
   8
@@ -15835,9 +15995,9 @@ KOD_BD
   0
 ATTDEF
   5
-1DC
+1DE
 330
-1D0
+1D2
 100
 AcDbEntity
   8
@@ -15877,9 +16037,9 @@ KONTUR
   0
 ATTDEF
   5
-1DD
+1DF
 330
-1D0
+1D2
 100
 AcDbEntity
   8
@@ -15919,9 +16079,9 @@ Q
   0
 ATTDEF
   5
-1DE
+1E0
 330
-1D0
+1D2
 100
 AcDbEntity
   8
@@ -15961,9 +16121,9 @@ F
   0
 ENDBLK
   5
-1D2
+1D4
 330
-1D0
+1D2
 100
 AcDbEntity
   8
@@ -15973,9 +16133,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-1E0
+1E2
 330
-1DF
+1E1
 100
 AcDbEntity
   8
@@ -16001,9 +16161,9 @@ ITP_BAK_RASSH
   0
 LWPOLYLINE
   5
-1E2
+1E4
 330
-1DF
+1E1
 100
 AcDbEntity
   8
@@ -16025,9 +16185,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-1E3
+1E5
 330
-1DF
+1E1
 100
 AcDbEntity
   8
@@ -16039,55 +16199,31 @@ AcDbPolyline
  70
 1
  10
--4.0
+-3.4
  20
-6.0
+2.0
+ 10
+3.4
+ 20
+2.0
  42
-1.0
+0.28
  10
-4.0
+3.4
  20
-6.0
+7.0
  10
-4.0
+-3.4
  20
-12.0
+7.0
  42
-1.0
- 10
--4.0
- 20
-12.0
-  0
-LWPOLYLINE
-  5
-1E4
-330
-1DF
-100
-AcDbEntity
-  8
-0
-100
-AcDbPolyline
- 90
-2
- 70
-0
- 10
--4.0
- 20
-9.0
- 10
-4.0
- 20
-9.0
+0.28
   0
 POINT
   5
-1E5
+1E6
 330
-1DF
+1E1
 100
 AcDbEntity
   8
@@ -16113,9 +16249,9 @@ pipe
   0
 ATTDEF
   5
-1E6
+1E7
 330
-1DF
+1E1
 100
 AcDbEntity
   8
@@ -16125,7 +16261,7 @@ AcDbText
  10
 0.0
  20
-9.0
+4.5
  30
 0.0
  40
@@ -16139,7 +16275,7 @@ ITP_GOST
  11
 0.0
  21
-9.0
+4.5
  31
 0.0
 100
@@ -16155,9 +16291,9 @@ POS
   0
 ATTDEF
   5
-1E7
+1E8
 330
-1DF
+1E1
 100
 AcDbEntity
   8
@@ -16167,7 +16303,7 @@ AcDbText
  10
 0.0
  20
-9.0
+4.5
  30
 0.0
  40
@@ -16181,7 +16317,7 @@ ITP_GOST
  11
 0.0
  21
-9.0
+4.5
  31
 0.0
 100
@@ -16197,9 +16333,9 @@ MARKA
   0
 ATTDEF
   5
-1E8
+1E9
 330
-1DF
+1E1
 100
 AcDbEntity
   8
@@ -16209,7 +16345,7 @@ AcDbText
  10
 0.0
  20
-9.0
+4.5
  30
 0.0
  40
@@ -16223,7 +16359,7 @@ ITP_GOST
  11
 0.0
  21
-9.0
+4.5
  31
 0.0
 100
@@ -16239,9 +16375,9 @@ KOD_BD
   0
 ATTDEF
   5
-1E9
+1EA
 330
-1DF
+1E1
 100
 AcDbEntity
   8
@@ -16251,7 +16387,7 @@ AcDbText
  10
 0.0
  20
-9.0
+4.5
  30
 0.0
  40
@@ -16265,7 +16401,7 @@ ITP_GOST
  11
 0.0
  21
-9.0
+4.5
  31
 0.0
 100
@@ -16281,9 +16417,9 @@ KONTUR
   0
 ATTDEF
   5
-1EA
+1EB
 330
-1DF
+1E1
 100
 AcDbEntity
   8
@@ -16293,7 +16429,7 @@ AcDbText
  10
 0.0
  20
-9.0
+4.5
  30
 0.0
  40
@@ -16307,7 +16443,7 @@ ITP_GOST
  11
 0.0
  21
-9.0
+4.5
  31
 0.0
 100
@@ -16323,9 +16459,9 @@ V
   0
 ENDBLK
   5
-1E1
+1E3
 330
-1DF
+1E1
 100
 AcDbEntity
   8
@@ -16335,9 +16471,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-1EC
+1ED
 330
-1EB
+1EC
 100
 AcDbEntity
   8
@@ -16363,9 +16499,9 @@ ITP_UZEL
   0
 CIRCLE
   5
-1EE
+1EF
 330
-1EB
+1EC
 100
 AcDbEntity
   8
@@ -16383,9 +16519,9 @@ AcDbCircle
   0
 HATCH
   5
-1EF
+1F0
 330
-1EB
+1EC
 100
 AcDbEntity
   8
@@ -16441,9 +16577,9 @@ SOLID
   0
 POINT
   5
-1F0
+1F1
 330
-1EB
+1EC
 100
 AcDbEntity
   8
@@ -16469,9 +16605,9 @@ junction
   0
 ENDBLK
   5
-1ED
+1EE
 330
-1EB
+1EC
 100
 AcDbEntity
   8
@@ -16481,9 +16617,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-1F2
+1F3
 330
-1F1
+1F2
 100
 AcDbEntity
   8
@@ -16509,9 +16645,9 @@ ITP_STRELKA
   0
 HATCH
   5
-1F4
+1F5
 330
-1F1
+1F2
 100
 AcDbEntity
   8
@@ -16551,13 +16687,13 @@ SOLID
  20
 0.0
  10
--3.0
+-2.4
  20
-0.8
+1.6
  10
--3.0
+-2.4
  20
--0.8
+-1.6
  97
 0
  75
@@ -16569,9 +16705,9 @@ SOLID
   0
 LWPOLYLINE
   5
-1F5
+1F6
 330
-1F1
+1F2
 100
 AcDbEntity
   8
@@ -16587,19 +16723,19 @@ AcDbPolyline
  20
 0.0
  10
--3.0
+-2.4
  20
-0.8
+1.6
  10
--3.0
+-2.4
  20
--0.8
+-1.6
   0
 ENDBLK
   5
-1F3
+1F4
 330
-1F1
+1F2
 100
 AcDbEntity
   8
@@ -16609,9 +16745,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-1F7
+1F8
 330
-1F6
+1F7
 100
 AcDbEntity
   8
@@ -16637,9 +16773,9 @@ ITP_MARKA_TRUB
   0
 ATTDEF
   5
-1F9
+1FA
 330
-1F6
+1F7
 100
 AcDbEntity
   8
@@ -16679,9 +16815,9 @@ CODE
   0
 POINT
   5
-1FA
+1FB
 330
-1F6
+1F7
 100
 AcDbEntity
   8
@@ -16707,9 +16843,9 @@ pipe
   0
 POINT
   5
-1FB
+1FC
 330
-1F6
+1F7
 100
 AcDbEntity
   8
@@ -16735,9 +16871,9 @@ pipe
   0
 ENDBLK
   5
-1F8
+1F9
 330
-1F6
+1F7
 100
 AcDbEntity
   8
@@ -16747,9 +16883,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-1FD
+1FE
 330
-1FC
+1FD
 100
 AcDbEntity
   8
@@ -16775,9 +16911,9 @@ ITP_VYNOSKA
   0
 CIRCLE
   5
-1FF
+200
 330
-1FC
+1FD
 100
 AcDbEntity
   8
@@ -16795,9 +16931,9 @@ AcDbCircle
   0
 HATCH
   5
-200
+201
 330
-1FC
+1FD
 100
 AcDbEntity
   8
@@ -16853,9 +16989,9 @@ SOLID
   0
 LWPOLYLINE
   5
-201
+202
 330
-1FC
+1FD
 100
 AcDbEntity
   8
@@ -16877,9 +17013,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-202
+203
 330
-1FC
+1FD
 100
 AcDbEntity
   8
@@ -16901,9 +17037,9 @@ AcDbPolyline
   0
 ATTDEF
   5
-203
+204
 330
-1FC
+1FD
 100
 AcDbEntity
   8
@@ -16943,9 +17079,9 @@ POS
   0
 ENDBLK
   5
-1FE
+1FF
 330
-1FC
+1FD
 100
 AcDbEntity
   8
@@ -16961,7 +17097,7 @@ ENTITIES
   0
 TEXT
   5
-204
+205
 330
 17
 100
@@ -16979,7 +17115,7 @@ AcDbText
  40
 5.0
   1
-Условные обозначения схемы ИТП — библиотека ITP_UGO, версия 0.2.0
+Условные обозначения схемы ИТП — библиотека ITP_UGO, версия 0.3.0
   7
 ITP_GOST
  11
@@ -16995,7 +17131,7 @@ AcDbText
   0
 TEXT
   5
-205
+206
 330
 17
 100
@@ -17013,7 +17149,7 @@ AcDbText
  40
 2.5
   1
-Состав сверен по тексту ГОСТ 21.205-2016, 21.206-2012, 21.208-2013; начертания с пометкой «сверить» — по рисункам стандартов.
+Начертания сверены по рисункам ГОСТ 21.205-2016 и ГОСТ 21.208-2013; элементы, которых нет в ГОСТ, — начертание мастерской.
   7
 ITP_GOST
  11
@@ -17029,7 +17165,7 @@ AcDbText
   0
 LINE
   5
-206
+207
 330
 17
 100
@@ -17053,7 +17189,7 @@ AcDbLine
   0
 TEXT
   5
-207
+208
 330
 17
 100
@@ -17089,7 +17225,7 @@ AcDbText
   0
 TEXT
   5
-208
+209
 330
 17
 100
@@ -17125,7 +17261,7 @@ AcDbText
   0
 TEXT
   5
-209
+20A
 330
 17
 100
@@ -17161,7 +17297,7 @@ AcDbText
   0
 TEXT
   5
-20A
+20B
 330
 17
 100
@@ -17197,7 +17333,7 @@ AcDbText
   0
 LINE
   5
-20B
+20C
 330
 17
 100
@@ -17221,7 +17357,7 @@ AcDbLine
   0
 TEXT
   5
-20C
+20D
 330
 17
 100
@@ -17255,7 +17391,7 @@ AcDbText
   0
 LINE
   5
-20D
+20E
 330
 17
 100
@@ -17279,7 +17415,7 @@ AcDbLine
   0
 INSERT
   5
-20E
+20F
 330
 17
 100
@@ -17298,46 +17434,6 @@ ITP_KRAN_SHAR
 -21.0
  30
 0.0
-  0
-ATTRIB
-  5
-210
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-27.0
- 20
--21.0
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-27.0
- 21
--21.0
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -17373,7 +17469,7 @@ ITP_GOST
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -17413,7 +17509,7 @@ ITP_GOST
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -17453,7 +17549,7 @@ ITP_GOST
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -17493,7 +17589,7 @@ ITP_GOST
 100
 AcDbAttribute
   2
-DN
+KONTUR
  70
 1
  74
@@ -17533,6 +17629,46 @@ ITP_GOST
 100
 AcDbAttribute
   2
+DN
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+216
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+27.0
+ 20
+-21.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+27.0
+ 21
+-21.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
 PN
  70
 1
@@ -17541,9 +17677,9 @@ PN
   0
 SEQEND
   5
-20F
+210
 330
-20E
+20F
 100
 AcDbEntity
   8
@@ -17551,7 +17687,7 @@ ITP_UGO
   0
 TEXT
   5
-216
+217
 330
 17
 100
@@ -17587,7 +17723,7 @@ AcDbText
   0
 TEXT
   5
-217
+218
 330
 17
 100
@@ -17621,7 +17757,7 @@ AcDbText
   0
 TEXT
   5
-218
+219
 330
 17
 100
@@ -17655,7 +17791,7 @@ AcDbText
   0
 LINE
   5
-219
+21A
 330
 17
 100
@@ -17679,7 +17815,7 @@ AcDbLine
   0
 INSERT
   5
-21A
+21B
 330
 17
 100
@@ -17695,49 +17831,9 @@ ITP_ZADVIZHKA
  10
 27.0
  20
--32.0
+-31.0
  30
 0.0
-  0
-ATTRIB
-  5
-21C
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-27.0
- 20
--32.0
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-27.0
- 21
--32.0
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -17753,7 +17849,7 @@ AcDbText
  10
 27.0
  20
--32.0
+-31.0
  30
 0.0
  40
@@ -17767,13 +17863,13 @@ ITP_GOST
  11
 27.0
  21
--32.0
+-31.0
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -17793,7 +17889,7 @@ AcDbText
  10
 27.0
  20
--32.0
+-31.0
  30
 0.0
  40
@@ -17807,13 +17903,13 @@ ITP_GOST
  11
 27.0
  21
--32.0
+-31.0
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -17833,7 +17929,7 @@ AcDbText
  10
 27.0
  20
--32.0
+-31.0
  30
 0.0
  40
@@ -17847,13 +17943,13 @@ ITP_GOST
  11
 27.0
  21
--32.0
+-31.0
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -17873,7 +17969,7 @@ AcDbText
  10
 27.0
  20
--32.0
+-31.0
  30
 0.0
  40
@@ -17887,13 +17983,13 @@ ITP_GOST
  11
 27.0
  21
--32.0
+-31.0
  31
 0.0
 100
 AcDbAttribute
   2
-DN
+KONTUR
  70
 1
  74
@@ -17913,7 +18009,7 @@ AcDbText
  10
 27.0
  20
--32.0
+-31.0
  30
 0.0
  40
@@ -17927,7 +18023,47 @@ ITP_GOST
  11
 27.0
  21
--32.0
+-31.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
+DN
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+222
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+27.0
+ 20
+-31.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+27.0
+ 21
+-31.0
  31
 0.0
 100
@@ -17941,49 +18077,13 @@ PN
   0
 SEQEND
   5
-21B
+21C
 330
-21A
+21B
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-222
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-5.0
- 20
--31.25
- 30
-0.0
- 40
-2.5
-  1
-2
-  7
-ITP_GOST
- 72
-1
- 11
-5.0
- 21
--31.25
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -17997,21 +18097,23 @@ ITP_TEXT
 100
 AcDbText
  10
-52.0
+5.0
  20
--31.25
+-31.0
  30
 0.0
  40
 2.5
   1
-Задвижка
+2
   7
 ITP_GOST
+ 72
+1
  11
-52.0
+5.0
  21
--31.25
+-31.0
  31
 0.0
 100
@@ -18031,9 +18133,43 @@ ITP_TEXT
 100
 AcDbText
  10
+52.0
+ 20
+-31.0
+ 30
+0.0
+ 40
+2.5
+  1
+Задвижка
+  7
+ITP_GOST
+ 11
+52.0
+ 21
+-31.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+225
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 130.0
  20
--31.25
+-31.0
  30
 0.0
  40
@@ -18045,7 +18181,7 @@ ITP_GOST
  11
 130.0
  21
--31.25
+-31.0
  31
 0.0
 100
@@ -18055,7 +18191,7 @@ AcDbText
   0
 LINE
   5
-225
+226
 330
 17
 100
@@ -18067,19 +18203,19 @@ AcDbLine
  10
 0.0
  20
--36.5
+-36.0
  30
 0.0
  11
 170.0
  21
--36.5
+-36.0
  31
 0.0
   0
 INSERT
   5
-226
+227
 330
 17
 100
@@ -18095,49 +18231,9 @@ ITP_ZATVOR
  10
 27.0
  20
--41.5
+-41.0
  30
 0.0
-  0
-ATTRIB
-  5
-228
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-27.0
- 20
--41.5
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-27.0
- 21
--41.5
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -18153,7 +18249,7 @@ AcDbText
  10
 27.0
  20
--41.5
+-41.0
  30
 0.0
  40
@@ -18167,13 +18263,13 @@ ITP_GOST
  11
 27.0
  21
--41.5
+-41.0
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -18193,7 +18289,7 @@ AcDbText
  10
 27.0
  20
--41.5
+-41.0
  30
 0.0
  40
@@ -18207,13 +18303,13 @@ ITP_GOST
  11
 27.0
  21
--41.5
+-41.0
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -18233,7 +18329,7 @@ AcDbText
  10
 27.0
  20
--41.5
+-41.0
  30
 0.0
  40
@@ -18247,13 +18343,13 @@ ITP_GOST
  11
 27.0
  21
--41.5
+-41.0
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -18273,7 +18369,7 @@ AcDbText
  10
 27.0
  20
--41.5
+-41.0
  30
 0.0
  40
@@ -18287,13 +18383,13 @@ ITP_GOST
  11
 27.0
  21
--41.5
+-41.0
  31
 0.0
 100
 AcDbAttribute
   2
-DN
+KONTUR
  70
 1
  74
@@ -18313,7 +18409,7 @@ AcDbText
  10
 27.0
  20
--41.5
+-41.0
  30
 0.0
  40
@@ -18327,7 +18423,47 @@ ITP_GOST
  11
 27.0
  21
--41.5
+-41.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
+DN
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+22E
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+27.0
+ 20
+-41.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+27.0
+ 21
+-41.0
  31
 0.0
 100
@@ -18341,49 +18477,13 @@ PN
   0
 SEQEND
   5
-227
+228
 330
-226
+227
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-22E
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-5.0
- 20
--41.5
- 30
-0.0
- 40
-2.5
-  1
-3
-  7
-ITP_GOST
- 72
-1
- 11
-5.0
- 21
--41.5
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -18397,21 +18497,23 @@ ITP_TEXT
 100
 AcDbText
  10
-52.0
+5.0
  20
--41.5
+-41.0
  30
 0.0
  40
 2.5
   1
-Затвор дисковый поворотный
+3
   7
 ITP_GOST
+ 72
+1
  11
-52.0
+5.0
  21
--41.5
+-41.0
  31
 0.0
 100
@@ -18431,9 +18533,43 @@ ITP_TEXT
 100
 AcDbText
  10
+52.0
+ 20
+-41.0
+ 30
+0.0
+ 40
+2.5
+  1
+Затвор дисковый поворотный
+  7
+ITP_GOST
+ 11
+52.0
+ 21
+-41.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+231
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 130.0
  20
--41.5
+-41.0
  30
 0.0
  40
@@ -18445,7 +18581,7 @@ ITP_GOST
  11
 130.0
  21
--41.5
+-41.0
  31
 0.0
 100
@@ -18455,7 +18591,7 @@ AcDbText
   0
 LINE
   5
-231
+232
 330
 17
 100
@@ -18467,19 +18603,19 @@ AcDbLine
  10
 0.0
  20
--46.5
+-46.0
  30
 0.0
  11
 170.0
  21
--46.5
+-46.0
  31
 0.0
   0
 INSERT
   5
-232
+233
 330
 17
 100
@@ -18495,49 +18631,9 @@ ITP_KLAPAN_ZAP
  10
 27.0
  20
--51.5
+-51.0
  30
 0.0
-  0
-ATTRIB
-  5
-234
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-27.0
- 20
--51.5
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-27.0
- 21
--51.5
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -18553,7 +18649,7 @@ AcDbText
  10
 27.0
  20
--51.5
+-51.0
  30
 0.0
  40
@@ -18567,13 +18663,13 @@ ITP_GOST
  11
 27.0
  21
--51.5
+-51.0
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -18593,7 +18689,7 @@ AcDbText
  10
 27.0
  20
--51.5
+-51.0
  30
 0.0
  40
@@ -18607,13 +18703,13 @@ ITP_GOST
  11
 27.0
  21
--51.5
+-51.0
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -18633,7 +18729,7 @@ AcDbText
  10
 27.0
  20
--51.5
+-51.0
  30
 0.0
  40
@@ -18647,13 +18743,13 @@ ITP_GOST
  11
 27.0
  21
--51.5
+-51.0
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -18673,7 +18769,7 @@ AcDbText
  10
 27.0
  20
--51.5
+-51.0
  30
 0.0
  40
@@ -18687,13 +18783,13 @@ ITP_GOST
  11
 27.0
  21
--51.5
+-51.0
  31
 0.0
 100
 AcDbAttribute
   2
-DN
+KONTUR
  70
 1
  74
@@ -18713,7 +18809,7 @@ AcDbText
  10
 27.0
  20
--51.5
+-51.0
  30
 0.0
  40
@@ -18727,7 +18823,47 @@ ITP_GOST
  11
 27.0
  21
--51.5
+-51.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
+DN
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+23A
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+27.0
+ 20
+-51.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+27.0
+ 21
+-51.0
  31
 0.0
 100
@@ -18741,49 +18877,13 @@ PN
   0
 SEQEND
   5
-233
+234
 330
-232
+233
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-23A
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-5.0
- 20
--51.5
- 30
-0.0
- 40
-2.5
-  1
-4
-  7
-ITP_GOST
- 72
-1
- 11
-5.0
- 21
--51.5
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -18797,21 +18897,23 @@ ITP_TEXT
 100
 AcDbText
  10
-52.0
+5.0
  20
--51.5
+-51.0
  30
 0.0
  40
 2.5
   1
-Клапан (вентиль) запорный проходной
+4
   7
 ITP_GOST
+ 72
+1
  11
-52.0
+5.0
  21
--51.5
+-51.0
  31
 0.0
 100
@@ -18831,9 +18933,43 @@ ITP_TEXT
 100
 AcDbText
  10
+52.0
+ 20
+-51.0
+ 30
+0.0
+ 40
+2.5
+  1
+Клапан (вентиль) запорный проходной
+  7
+ITP_GOST
+ 11
+52.0
+ 21
+-51.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+23D
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 130.0
  20
--51.5
+-51.0
  30
 0.0
  40
@@ -18845,7 +18981,7 @@ ITP_GOST
  11
 130.0
  21
--51.5
+-51.0
  31
 0.0
 100
@@ -18855,7 +18991,7 @@ AcDbText
   0
 LINE
   5
-23D
+23E
 330
 17
 100
@@ -18867,19 +19003,19 @@ AcDbLine
  10
 0.0
  20
--56.5
+-56.0
  30
 0.0
  11
 170.0
  21
--56.5
+-56.0
  31
 0.0
   0
 INSERT
   5
-23E
+23F
 330
 17
 100
@@ -18895,49 +19031,9 @@ ITP_KLAPAN_OBR
  10
 27.0
  20
--61.5
+-61.0
  30
 0.0
-  0
-ATTRIB
-  5
-240
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-27.0
- 20
--61.5
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-27.0
- 21
--61.5
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -18953,7 +19049,7 @@ AcDbText
  10
 27.0
  20
--61.5
+-61.0
  30
 0.0
  40
@@ -18967,13 +19063,13 @@ ITP_GOST
  11
 27.0
  21
--61.5
+-61.0
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -18993,7 +19089,7 @@ AcDbText
  10
 27.0
  20
--61.5
+-61.0
  30
 0.0
  40
@@ -19007,13 +19103,13 @@ ITP_GOST
  11
 27.0
  21
--61.5
+-61.0
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -19033,7 +19129,7 @@ AcDbText
  10
 27.0
  20
--61.5
+-61.0
  30
 0.0
  40
@@ -19047,13 +19143,13 @@ ITP_GOST
  11
 27.0
  21
--61.5
+-61.0
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -19073,7 +19169,7 @@ AcDbText
  10
 27.0
  20
--61.5
+-61.0
  30
 0.0
  40
@@ -19087,13 +19183,13 @@ ITP_GOST
  11
 27.0
  21
--61.5
+-61.0
  31
 0.0
 100
 AcDbAttribute
   2
-DN
+KONTUR
  70
 1
  74
@@ -19113,7 +19209,7 @@ AcDbText
  10
 27.0
  20
--61.5
+-61.0
  30
 0.0
  40
@@ -19127,7 +19223,47 @@ ITP_GOST
  11
 27.0
  21
--61.5
+-61.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
+DN
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+246
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+27.0
+ 20
+-61.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+27.0
+ 21
+-61.0
  31
 0.0
 100
@@ -19141,49 +19277,13 @@ PN
   0
 SEQEND
   5
-23F
+240
 330
-23E
+23F
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-246
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-5.0
- 20
--61.5
- 30
-0.0
- 40
-2.5
-  1
-5
-  7
-ITP_GOST
- 72
-1
- 11
-5.0
- 21
--61.5
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -19197,21 +19297,23 @@ ITP_TEXT
 100
 AcDbText
  10
-52.0
+5.0
  20
--61.5
+-61.0
  30
 0.0
  40
 2.5
   1
-Клапан обратный
+5
   7
 ITP_GOST
+ 72
+1
  11
-52.0
+5.0
  21
--61.5
+-61.0
  31
 0.0
 100
@@ -19231,9 +19333,43 @@ ITP_TEXT
 100
 AcDbText
  10
+52.0
+ 20
+-61.0
+ 30
+0.0
+ 40
+2.5
+  1
+Клапан обратный
+  7
+ITP_GOST
+ 11
+52.0
+ 21
+-61.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+249
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 130.0
  20
--61.5
+-61.0
  30
 0.0
  40
@@ -19245,7 +19381,7 @@ ITP_GOST
  11
 130.0
  21
--61.5
+-61.0
  31
 0.0
 100
@@ -19255,7 +19391,7 @@ AcDbText
   0
 LINE
   5
-249
+24A
 330
 17
 100
@@ -19267,19 +19403,19 @@ AcDbLine
  10
 0.0
  20
--66.5
+-66.0
  30
 0.0
  11
 170.0
  21
--66.5
+-66.0
  31
 0.0
   0
 INSERT
   5
-24A
+24B
 330
 17
 100
@@ -19295,49 +19431,9 @@ ITP_KLAPAN_BAL
  10
 27.0
  20
--72.5
+-73.0
  30
 0.0
-  0
-ATTRIB
-  5
-24C
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-27.0
- 20
--72.5
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-27.0
- 21
--72.5
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -19353,7 +19449,7 @@ AcDbText
  10
 27.0
  20
--72.5
+-73.0
  30
 0.0
  40
@@ -19367,13 +19463,13 @@ ITP_GOST
  11
 27.0
  21
--72.5
+-73.0
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -19393,7 +19489,7 @@ AcDbText
  10
 27.0
  20
--72.5
+-73.0
  30
 0.0
  40
@@ -19407,13 +19503,13 @@ ITP_GOST
  11
 27.0
  21
--72.5
+-73.0
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -19433,7 +19529,7 @@ AcDbText
  10
 27.0
  20
--72.5
+-73.0
  30
 0.0
  40
@@ -19447,13 +19543,13 @@ ITP_GOST
  11
 27.0
  21
--72.5
+-73.0
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -19473,7 +19569,7 @@ AcDbText
  10
 27.0
  20
--72.5
+-73.0
  30
 0.0
  40
@@ -19487,13 +19583,13 @@ ITP_GOST
  11
 27.0
  21
--72.5
+-73.0
  31
 0.0
 100
 AcDbAttribute
   2
-DN
+KONTUR
  70
 1
  74
@@ -19513,7 +19609,7 @@ AcDbText
  10
 27.0
  20
--72.5
+-73.0
  30
 0.0
  40
@@ -19527,13 +19623,13 @@ ITP_GOST
  11
 27.0
  21
--72.5
+-73.0
  31
 0.0
 100
 AcDbAttribute
   2
-PN
+DN
  70
 1
  74
@@ -19553,7 +19649,7 @@ AcDbText
  10
 27.0
  20
--72.5
+-73.0
  30
 0.0
  40
@@ -19567,13 +19663,13 @@ ITP_GOST
  11
 27.0
  21
--72.5
+-73.0
  31
 0.0
 100
 AcDbAttribute
   2
-KVS
+PN
  70
 1
  74
@@ -19593,7 +19689,7 @@ AcDbText
  10
 27.0
  20
--72.5
+-73.0
  30
 0.0
  40
@@ -19607,7 +19703,47 @@ ITP_GOST
  11
 27.0
  21
--72.5
+-73.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
+KVS
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+254
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+27.0
+ 20
+-73.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+27.0
+ 21
+-73.0
  31
 0.0
 100
@@ -19621,49 +19757,13 @@ NASTR
   0
 SEQEND
   5
-24B
+24C
 330
-24A
+24B
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-254
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-5.0
- 20
--72.2
- 30
-0.0
- 40
-2.5
-  1
-6
-  7
-ITP_GOST
- 72
-1
- 11
-5.0
- 21
--72.2
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -19677,21 +19777,23 @@ ITP_TEXT
 100
 AcDbText
  10
-52.0
+5.0
  20
--72.2
+-72.0
  30
 0.0
  40
 2.5
   1
-Клапан балансировочный ручной
+6
   7
 ITP_GOST
+ 72
+1
  11
-52.0
+5.0
  21
--72.2
+-72.0
  31
 0.0
 100
@@ -19711,9 +19813,43 @@ ITP_TEXT
 100
 AcDbText
  10
+52.0
+ 20
+-72.0
+ 30
+0.0
+ 40
+2.5
+  1
+Клапан балансировочный ручной
+  7
+ITP_GOST
+ 11
+52.0
+ 21
+-72.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+257
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 130.0
  20
--72.2
+-72.0
  30
 0.0
  40
@@ -19725,7 +19861,7 @@ ITP_GOST
  11
 130.0
  21
--72.2
+-72.0
  31
 0.0
 100
@@ -19735,7 +19871,7 @@ AcDbText
   0
 LINE
   5
-257
+258
 330
 17
 100
@@ -19747,19 +19883,19 @@ AcDbLine
  10
 0.0
  20
--77.9
+-78.0
  30
 0.0
  11
 170.0
  21
--77.9
+-78.0
  31
 0.0
   0
 INSERT
   5
-258
+259
 330
 17
 100
@@ -19775,49 +19911,9 @@ ITP_KLAPAN_REG_M
  10
 27.0
  20
--88.4
+-89.0
  30
 0.0
-  0
-ATTRIB
-  5
-25A
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-27.0
- 20
--88.4
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-27.0
- 21
--88.4
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -19833,7 +19929,7 @@ AcDbText
  10
 27.0
  20
--88.4
+-89.0
  30
 0.0
  40
@@ -19847,13 +19943,13 @@ ITP_GOST
  11
 27.0
  21
--88.4
+-89.0
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -19873,7 +19969,7 @@ AcDbText
  10
 27.0
  20
--88.4
+-89.0
  30
 0.0
  40
@@ -19887,13 +19983,13 @@ ITP_GOST
  11
 27.0
  21
--88.4
+-89.0
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -19913,7 +20009,7 @@ AcDbText
  10
 27.0
  20
--88.4
+-89.0
  30
 0.0
  40
@@ -19927,13 +20023,13 @@ ITP_GOST
  11
 27.0
  21
--88.4
+-89.0
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -19953,7 +20049,7 @@ AcDbText
  10
 27.0
  20
--88.4
+-89.0
  30
 0.0
  40
@@ -19967,13 +20063,13 @@ ITP_GOST
  11
 27.0
  21
--88.4
+-89.0
  31
 0.0
 100
 AcDbAttribute
   2
-DN
+KONTUR
  70
 1
  74
@@ -19993,7 +20089,7 @@ AcDbText
  10
 27.0
  20
--88.4
+-89.0
  30
 0.0
  40
@@ -20007,13 +20103,13 @@ ITP_GOST
  11
 27.0
  21
--88.4
+-89.0
  31
 0.0
 100
 AcDbAttribute
   2
-PN
+DN
  70
 1
  74
@@ -20033,7 +20129,7 @@ AcDbText
  10
 27.0
  20
--88.4
+-89.0
  30
 0.0
  40
@@ -20047,7 +20143,47 @@ ITP_GOST
  11
 27.0
  21
--88.4
+-89.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
+PN
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+261
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+27.0
+ 20
+-89.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+27.0
+ 21
+-89.0
  31
 0.0
 100
@@ -20061,49 +20197,13 @@ KVS
   0
 SEQEND
   5
-259
+25A
 330
-258
+259
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-261
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-5.0
- 20
--85.4
- 30
-0.0
- 40
-2.5
-  1
-7
-  7
-ITP_GOST
- 72
-1
- 11
-5.0
- 21
--85.4
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -20117,21 +20217,23 @@ ITP_TEXT
 100
 AcDbText
  10
-52.0
+5.0
  20
--83.4
+-86.0
  30
 0.0
  40
 2.5
   1
-Клапан регулирующий двухходовой с
+7
   7
 ITP_GOST
+ 72
+1
  11
-52.0
+5.0
  21
--83.4
+-86.0
  31
 0.0
 100
@@ -20153,19 +20255,19 @@ AcDbText
  10
 52.0
  20
--87.4
+-84.0
  30
 0.0
  40
 2.5
   1
-электроприводом
+Клапан регулирующий двухходовой с
   7
 ITP_GOST
  11
 52.0
  21
--87.4
+-84.0
  31
 0.0
 100
@@ -20185,9 +20287,43 @@ ITP_TEXT
 100
 AcDbText
  10
+52.0
+ 20
+-88.0
+ 30
+0.0
+ 40
+2.5
+  1
+электроприводом
+  7
+ITP_GOST
+ 11
+52.0
+ 21
+-88.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+265
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 130.0
  20
--85.4
+-86.0
  30
 0.0
  40
@@ -20199,7 +20335,7 @@ ITP_GOST
  11
 130.0
  21
--85.4
+-86.0
  31
 0.0
 100
@@ -20209,7 +20345,7 @@ AcDbText
   0
 LINE
   5
-265
+266
 330
 17
 100
@@ -20221,19 +20357,19 @@ AcDbLine
  10
 0.0
  20
--92.9
+-94.0
  30
 0.0
  11
 170.0
  21
--92.9
+-94.0
  31
 0.0
   0
 INSERT
   5
-266
+267
 330
 17
 100
@@ -20249,49 +20385,9 @@ ITP_KLAPAN_3H_M
  10
 27.0
  20
--103.4
+-105.0
  30
 0.0
-  0
-ATTRIB
-  5
-268
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-27.0
- 20
--103.4
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-27.0
- 21
--103.4
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -20307,7 +20403,7 @@ AcDbText
  10
 27.0
  20
--103.4
+-105.0
  30
 0.0
  40
@@ -20321,13 +20417,13 @@ ITP_GOST
  11
 27.0
  21
--103.4
+-105.0
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -20347,7 +20443,7 @@ AcDbText
  10
 27.0
  20
--103.4
+-105.0
  30
 0.0
  40
@@ -20361,13 +20457,13 @@ ITP_GOST
  11
 27.0
  21
--103.4
+-105.0
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -20387,7 +20483,7 @@ AcDbText
  10
 27.0
  20
--103.4
+-105.0
  30
 0.0
  40
@@ -20401,13 +20497,13 @@ ITP_GOST
  11
 27.0
  21
--103.4
+-105.0
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -20427,7 +20523,7 @@ AcDbText
  10
 27.0
  20
--103.4
+-105.0
  30
 0.0
  40
@@ -20441,13 +20537,13 @@ ITP_GOST
  11
 27.0
  21
--103.4
+-105.0
  31
 0.0
 100
 AcDbAttribute
   2
-DN
+KONTUR
  70
 1
  74
@@ -20467,7 +20563,7 @@ AcDbText
  10
 27.0
  20
--103.4
+-105.0
  30
 0.0
  40
@@ -20481,13 +20577,13 @@ ITP_GOST
  11
 27.0
  21
--103.4
+-105.0
  31
 0.0
 100
 AcDbAttribute
   2
-PN
+DN
  70
 1
  74
@@ -20507,7 +20603,7 @@ AcDbText
  10
 27.0
  20
--103.4
+-105.0
  30
 0.0
  40
@@ -20521,7 +20617,47 @@ ITP_GOST
  11
 27.0
  21
--103.4
+-105.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
+PN
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+26F
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+27.0
+ 20
+-105.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+27.0
+ 21
+-105.0
  31
 0.0
 100
@@ -20535,49 +20671,13 @@ KVS
   0
 SEQEND
   5
-267
+268
 330
-266
+267
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-26F
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-5.0
- 20
--101.15
- 30
-0.0
- 40
-2.5
-  1
-8
-  7
-ITP_GOST
- 72
-1
- 11
-5.0
- 21
--101.15
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -20591,21 +20691,23 @@ ITP_TEXT
 100
 AcDbText
  10
-52.0
+5.0
  20
--99.15
+-102.5
  30
 0.0
  40
 2.5
   1
-Клапан регулирующий трёхходовой с
+8
   7
 ITP_GOST
+ 72
+1
  11
-52.0
+5.0
  21
--99.15
+-102.5
  31
 0.0
 100
@@ -20627,19 +20729,19 @@ AcDbText
  10
 52.0
  20
--103.15
+-100.5
  30
 0.0
  40
 2.5
   1
-электроприводом
+Клапан регулирующий трёхходовой с
   7
 ITP_GOST
  11
 52.0
  21
--103.15
+-100.5
  31
 0.0
 100
@@ -20659,9 +20761,43 @@ ITP_TEXT
 100
 AcDbText
  10
+52.0
+ 20
+-104.5
+ 30
+0.0
+ 40
+2.5
+  1
+электроприводом
+  7
+ITP_GOST
+ 11
+52.0
+ 21
+-104.5
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+273
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 130.0
  20
--101.15
+-102.5
  30
 0.0
  40
@@ -20673,7 +20809,7 @@ ITP_GOST
  11
 130.0
  21
--101.15
+-102.5
  31
 0.0
 100
@@ -20683,7 +20819,7 @@ AcDbText
   0
 LINE
   5
-273
+274
 330
 17
 100
@@ -20695,19 +20831,19 @@ AcDbLine
  10
 0.0
  20
--109.4
+-111.0
  30
 0.0
  11
 170.0
  21
--109.4
+-111.0
  31
 0.0
   0
 INSERT
   5
-274
+275
 330
 17
 100
@@ -20723,49 +20859,9 @@ ITP_RDD
  10
 27.0
  20
--118.4
+-120.5
  30
 0.0
-  0
-ATTRIB
-  5
-276
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-27.0
- 20
--118.4
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-27.0
- 21
--118.4
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -20781,7 +20877,7 @@ AcDbText
  10
 27.0
  20
--118.4
+-120.5
  30
 0.0
  40
@@ -20795,13 +20891,13 @@ ITP_GOST
  11
 27.0
  21
--118.4
+-120.5
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -20821,7 +20917,7 @@ AcDbText
  10
 27.0
  20
--118.4
+-120.5
  30
 0.0
  40
@@ -20835,13 +20931,13 @@ ITP_GOST
  11
 27.0
  21
--118.4
+-120.5
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -20861,7 +20957,7 @@ AcDbText
  10
 27.0
  20
--118.4
+-120.5
  30
 0.0
  40
@@ -20875,13 +20971,13 @@ ITP_GOST
  11
 27.0
  21
--118.4
+-120.5
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -20901,7 +20997,7 @@ AcDbText
  10
 27.0
  20
--118.4
+-120.5
  30
 0.0
  40
@@ -20915,13 +21011,13 @@ ITP_GOST
  11
 27.0
  21
--118.4
+-120.5
  31
 0.0
 100
 AcDbAttribute
   2
-DN
+KONTUR
  70
 1
  74
@@ -20941,7 +21037,7 @@ AcDbText
  10
 27.0
  20
--118.4
+-120.5
  30
 0.0
  40
@@ -20955,13 +21051,13 @@ ITP_GOST
  11
 27.0
  21
--118.4
+-120.5
  31
 0.0
 100
 AcDbAttribute
   2
-PN
+DN
  70
 1
  74
@@ -20981,7 +21077,7 @@ AcDbText
  10
 27.0
  20
--118.4
+-120.5
  30
 0.0
  40
@@ -20995,13 +21091,13 @@ ITP_GOST
  11
 27.0
  21
--118.4
+-120.5
  31
 0.0
 100
 AcDbAttribute
   2
-KVS
+PN
  70
 1
  74
@@ -21021,7 +21117,7 @@ AcDbText
  10
 27.0
  20
--118.4
+-120.5
  30
 0.0
  40
@@ -21035,7 +21131,47 @@ ITP_GOST
  11
 27.0
  21
--118.4
+-120.5
+ 31
+0.0
+100
+AcDbAttribute
+  2
+KVS
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+27E
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+27.0
+ 20
+-120.5
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+27.0
+ 21
+-120.5
  31
 0.0
 100
@@ -21049,49 +21185,13 @@ DP_SET
   0
 SEQEND
   5
-275
+276
 330
-274
+275
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-27E
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-5.0
- 20
--116.15
- 30
-0.0
- 40
-2.5
-  1
-9
-  7
-ITP_GOST
- 72
-1
- 11
-5.0
- 21
--116.15
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -21105,21 +21205,23 @@ ITP_TEXT
 100
 AcDbText
  10
-52.0
+5.0
  20
--114.15
+-118.25
  30
 0.0
  40
 2.5
   1
-Регулятор перепада давления прямого
+9
   7
 ITP_GOST
+ 72
+1
  11
-52.0
+5.0
  21
--114.15
+-118.25
  31
 0.0
 100
@@ -21141,19 +21243,19 @@ AcDbText
  10
 52.0
  20
--118.15
+-116.25
  30
 0.0
  40
 2.5
   1
-действия
+Регулятор перепада давления прямого
   7
 ITP_GOST
  11
 52.0
  21
--118.15
+-116.25
  31
 0.0
 100
@@ -21173,9 +21275,43 @@ ITP_TEXT
 100
 AcDbText
  10
+52.0
+ 20
+-120.25
+ 30
+0.0
+ 40
+2.5
+  1
+действия
+  7
+ITP_GOST
+ 11
+52.0
+ 21
+-120.25
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+282
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 130.0
  20
--116.15
+-118.25
  30
 0.0
  40
@@ -21187,7 +21323,7 @@ ITP_GOST
  11
 130.0
  21
--116.15
+-118.25
  31
 0.0
 100
@@ -21197,7 +21333,7 @@ AcDbText
   0
 LINE
   5
-282
+283
 330
 17
 100
@@ -21209,19 +21345,19 @@ AcDbLine
  10
 0.0
  20
--122.9
+-125.5
  30
 0.0
  11
 170.0
  21
--122.9
+-125.5
  31
 0.0
   0
 INSERT
   5
-283
+284
 330
 17
 100
@@ -21237,49 +21373,9 @@ ITP_KLAPAN_EM
  10
 27.0
  20
--131.9
+-135.5
  30
 0.0
-  0
-ATTRIB
-  5
-285
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-27.0
- 20
--131.9
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-27.0
- 21
--131.9
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -21295,7 +21391,7 @@ AcDbText
  10
 27.0
  20
--131.9
+-135.5
  30
 0.0
  40
@@ -21309,13 +21405,13 @@ ITP_GOST
  11
 27.0
  21
--131.9
+-135.5
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -21335,7 +21431,7 @@ AcDbText
  10
 27.0
  20
--131.9
+-135.5
  30
 0.0
  40
@@ -21349,13 +21445,13 @@ ITP_GOST
  11
 27.0
  21
--131.9
+-135.5
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -21375,7 +21471,7 @@ AcDbText
  10
 27.0
  20
--131.9
+-135.5
  30
 0.0
  40
@@ -21389,13 +21485,13 @@ ITP_GOST
  11
 27.0
  21
--131.9
+-135.5
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -21415,7 +21511,7 @@ AcDbText
  10
 27.0
  20
--131.9
+-135.5
  30
 0.0
  40
@@ -21429,13 +21525,13 @@ ITP_GOST
  11
 27.0
  21
--131.9
+-135.5
  31
 0.0
 100
 AcDbAttribute
   2
-DN
+KONTUR
  70
 1
  74
@@ -21455,7 +21551,7 @@ AcDbText
  10
 27.0
  20
--131.9
+-135.5
  30
 0.0
  40
@@ -21469,7 +21565,47 @@ ITP_GOST
  11
 27.0
  21
--131.9
+-135.5
+ 31
+0.0
+100
+AcDbAttribute
+  2
+DN
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+28B
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+27.0
+ 20
+-135.5
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+27.0
+ 21
+-135.5
  31
 0.0
 100
@@ -21483,49 +21619,13 @@ PN
   0
 SEQEND
   5
-284
+285
 330
-283
+284
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-28B
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-5.0
- 20
--129.65
- 30
-0.0
- 40
-2.5
-  1
-10
-  7
-ITP_GOST
- 72
-1
- 11
-5.0
- 21
--129.65
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -21539,21 +21639,23 @@ ITP_TEXT
 100
 AcDbText
  10
-52.0
+5.0
  20
--127.65
+-133.0
  30
 0.0
  40
 2.5
   1
-Клапан электромагнитный
+10
   7
 ITP_GOST
+ 72
+1
  11
-52.0
+5.0
  21
--127.65
+-133.0
  31
 0.0
 100
@@ -21575,19 +21677,19 @@ AcDbText
  10
 52.0
  20
--131.65
+-131.0
  30
 0.0
  40
 2.5
   1
-(соленоидный)
+Клапан электромагнитный
   7
 ITP_GOST
  11
 52.0
  21
--131.65
+-131.0
  31
 0.0
 100
@@ -21607,9 +21709,43 @@ ITP_TEXT
 100
 AcDbText
  10
+52.0
+ 20
+-135.0
+ 30
+0.0
+ 40
+2.5
+  1
+(соленоидный)
+  7
+ITP_GOST
+ 11
+52.0
+ 21
+-135.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+28F
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 130.0
  20
--129.65
+-133.0
  30
 0.0
  40
@@ -21621,7 +21757,7 @@ ITP_GOST
  11
 130.0
  21
--129.65
+-133.0
  31
 0.0
 100
@@ -21631,7 +21767,7 @@ AcDbText
   0
 LINE
   5
-28F
+290
 330
 17
 100
@@ -21643,19 +21779,19 @@ AcDbLine
  10
 0.0
  20
--136.4
+-140.5
  30
 0.0
  11
 170.0
  21
--136.4
+-140.5
  31
 0.0
   0
 INSERT
   5
-290
+291
 330
 17
 100
@@ -21669,51 +21805,11 @@ AcDbBlockReference
   2
 ITP_KLAPAN_PRED
  10
-29.25
+29.5
  20
--147.4
+-151.5
  30
 0.0
-  0
-ATTRIB
-  5
-292
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-29.25
- 20
--147.4
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-29.25
- 21
--147.4
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -21727,9 +21823,9 @@ AcDbEntity
 100
 AcDbText
  10
-29.25
+29.5
  20
--147.4
+-151.5
  30
 0.0
  40
@@ -21741,15 +21837,15 @@ ITP_GOST
  72
 1
  11
-29.25
+29.5
  21
--147.4
+-151.5
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -21767,9 +21863,9 @@ AcDbEntity
 100
 AcDbText
  10
-29.25
+29.5
  20
--147.4
+-151.5
  30
 0.0
  40
@@ -21781,15 +21877,15 @@ ITP_GOST
  72
 1
  11
-29.25
+29.5
  21
--147.4
+-151.5
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -21807,9 +21903,9 @@ AcDbEntity
 100
 AcDbText
  10
-29.25
+29.5
  20
--147.4
+-151.5
  30
 0.0
  40
@@ -21821,15 +21917,15 @@ ITP_GOST
  72
 1
  11
-29.25
+29.5
  21
--147.4
+-151.5
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -21847,9 +21943,9 @@ AcDbEntity
 100
 AcDbText
  10
-29.25
+29.5
  20
--147.4
+-151.5
  30
 0.0
  40
@@ -21861,15 +21957,15 @@ ITP_GOST
  72
 1
  11
-29.25
+29.5
  21
--147.4
+-151.5
  31
 0.0
 100
 AcDbAttribute
   2
-DN
+KONTUR
  70
 1
  74
@@ -21887,9 +21983,9 @@ AcDbEntity
 100
 AcDbText
  10
-29.25
+29.5
  20
--147.4
+-151.5
  30
 0.0
  40
@@ -21901,9 +21997,49 @@ ITP_GOST
  72
 1
  11
-29.25
+29.5
  21
--147.4
+-151.5
+ 31
+0.0
+100
+AcDbAttribute
+  2
+DN
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+298
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+29.5
+ 20
+-151.5
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+29.5
+ 21
+-151.5
  31
 0.0
 100
@@ -21917,49 +22053,13 @@ PSET
   0
 SEQEND
   5
-291
+292
 330
-290
+291
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-298
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-5.0
- 20
--143.4
- 30
-0.0
- 40
-2.5
-  1
-11
-  7
-ITP_GOST
- 72
-1
- 11
-5.0
- 21
--143.4
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -21973,21 +22073,23 @@ ITP_TEXT
 100
 AcDbText
  10
-52.0
+5.0
  20
--141.4
+-147.5
  30
 0.0
  40
 2.5
   1
-Клапан предохранительный пружинный
+11
   7
 ITP_GOST
+ 72
+1
  11
-52.0
+5.0
  21
--141.4
+-147.5
  31
 0.0
 100
@@ -22009,19 +22111,19 @@ AcDbText
  10
 52.0
  20
--145.4
+-145.5
  30
 0.0
  40
 2.5
   1
-угловой
+Клапан предохранительный пружинный
   7
 ITP_GOST
  11
 52.0
  21
--145.4
+-145.5
  31
 0.0
 100
@@ -22041,9 +22143,43 @@ ITP_TEXT
 100
 AcDbText
  10
+52.0
+ 20
+-149.5
+ 30
+0.0
+ 40
+2.5
+  1
+угловой
+  7
+ITP_GOST
+ 11
+52.0
+ 21
+-149.5
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+29C
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 130.0
  20
--143.4
+-147.5
  30
 0.0
  40
@@ -22055,7 +22191,7 @@ ITP_GOST
  11
 130.0
  21
--143.4
+-147.5
  31
 0.0
 100
@@ -22065,7 +22201,7 @@ AcDbText
   0
 LINE
   5
-29C
+29D
 330
 17
 100
@@ -22077,19 +22213,19 @@ AcDbLine
  10
 0.0
  20
--150.4
+-154.5
  30
 0.0
  11
 170.0
  21
--150.4
+-154.5
  31
 0.0
   0
 INSERT
   5
-29D
+29E
 330
 17
 100
@@ -22103,51 +22239,11 @@ AcDbBlockReference
   2
 ITP_FILTR
  10
-26.0
+27.0
  20
--155.9
+-160.5
  30
 0.0
-  0
-ATTRIB
-  5
-29F
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-26.0
- 20
--155.9
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-26.0
- 21
--155.9
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -22161,9 +22257,9 @@ AcDbEntity
 100
 AcDbText
  10
-26.0
+27.0
  20
--155.9
+-160.5
  30
 0.0
  40
@@ -22175,15 +22271,15 @@ ITP_GOST
  72
 1
  11
-26.0
+27.0
  21
--155.9
+-160.5
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -22201,9 +22297,9 @@ AcDbEntity
 100
 AcDbText
  10
-26.0
+27.0
  20
--155.9
+-160.5
  30
 0.0
  40
@@ -22215,15 +22311,15 @@ ITP_GOST
  72
 1
  11
-26.0
+27.0
  21
--155.9
+-160.5
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -22241,9 +22337,9 @@ AcDbEntity
 100
 AcDbText
  10
-26.0
+27.0
  20
--155.9
+-160.5
  30
 0.0
  40
@@ -22255,15 +22351,15 @@ ITP_GOST
  72
 1
  11
-26.0
+27.0
  21
--155.9
+-160.5
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -22281,9 +22377,9 @@ AcDbEntity
 100
 AcDbText
  10
-26.0
+27.0
  20
--155.9
+-160.5
  30
 0.0
  40
@@ -22295,15 +22391,15 @@ ITP_GOST
  72
 1
  11
-26.0
+27.0
  21
--155.9
+-160.5
  31
 0.0
 100
 AcDbAttribute
   2
-DN
+KONTUR
  70
 1
  74
@@ -22321,9 +22417,9 @@ AcDbEntity
 100
 AcDbText
  10
-26.0
+27.0
  20
--155.9
+-160.5
  30
 0.0
  40
@@ -22335,9 +22431,49 @@ ITP_GOST
  72
 1
  11
-26.0
+27.0
  21
--155.9
+-160.5
+ 31
+0.0
+100
+AcDbAttribute
+  2
+DN
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+2A5
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+27.0
+ 20
+-160.5
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+27.0
+ 21
+-160.5
  31
 0.0
 100
@@ -22351,49 +22487,13 @@ PN
   0
 SEQEND
   5
-29E
+29F
 330
-29D
+29E
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-2A5
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-5.0
- 20
--155.9
- 30
-0.0
- 40
-2.5
-  1
-12
-  7
-ITP_GOST
- 72
-1
- 11
-5.0
- 21
--155.9
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -22407,21 +22507,23 @@ ITP_TEXT
 100
 AcDbText
  10
-52.0
+5.0
  20
--155.9
+-160.5
  30
 0.0
  40
 2.5
   1
-Фильтр сетчатый
+12
   7
 ITP_GOST
+ 72
+1
  11
-52.0
+5.0
  21
--155.9
+-160.5
  31
 0.0
 100
@@ -22441,9 +22543,43 @@ ITP_TEXT
 100
 AcDbText
  10
+52.0
+ 20
+-160.5
+ 30
+0.0
+ 40
+2.5
+  1
+Фильтр сетчатый
+  7
+ITP_GOST
+ 11
+52.0
+ 21
+-160.5
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+2A8
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 130.0
  20
--155.9
+-160.5
  30
 0.0
  40
@@ -22455,7 +22591,7 @@ ITP_GOST
  11
 130.0
  21
--155.9
+-160.5
  31
 0.0
 100
@@ -22465,7 +22601,7 @@ AcDbText
   0
 LINE
   5
-2A8
+2A9
 330
 17
 100
@@ -22477,19 +22613,19 @@ AcDbLine
  10
 0.0
  20
--161.4
+-166.5
  30
 0.0
  11
 170.0
  21
--161.4
+-166.5
  31
 0.0
   0
 INSERT
   5
-2A9
+2AA
 330
 17
 100
@@ -22505,49 +22641,9 @@ ITP_GRYAZEVIK
  10
 26.0
  20
--168.4
+-173.5
  30
 0.0
-  0
-ATTRIB
-  5
-2AB
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-26.0
- 20
--168.4
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-26.0
- 21
--168.4
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -22563,7 +22659,7 @@ AcDbText
  10
 26.0
  20
--168.4
+-173.5
  30
 0.0
  40
@@ -22577,13 +22673,13 @@ ITP_GOST
  11
 26.0
  21
--168.4
+-173.5
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -22603,7 +22699,7 @@ AcDbText
  10
 26.0
  20
--168.4
+-173.5
  30
 0.0
  40
@@ -22617,13 +22713,13 @@ ITP_GOST
  11
 26.0
  21
--168.4
+-173.5
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -22643,7 +22739,7 @@ AcDbText
  10
 26.0
  20
--168.4
+-173.5
  30
 0.0
  40
@@ -22657,13 +22753,13 @@ ITP_GOST
  11
 26.0
  21
--168.4
+-173.5
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -22683,7 +22779,7 @@ AcDbText
  10
 26.0
  20
--168.4
+-173.5
  30
 0.0
  40
@@ -22697,13 +22793,13 @@ ITP_GOST
  11
 26.0
  21
--168.4
+-173.5
  31
 0.0
 100
 AcDbAttribute
   2
-DN
+KONTUR
  70
 1
  74
@@ -22723,7 +22819,7 @@ AcDbText
  10
 26.0
  20
--168.4
+-173.5
  30
 0.0
  40
@@ -22737,7 +22833,47 @@ ITP_GOST
  11
 26.0
  21
--168.4
+-173.5
+ 31
+0.0
+100
+AcDbAttribute
+  2
+DN
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+2B1
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+26.0
+ 20
+-173.5
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+26.0
+ 21
+-173.5
  31
 0.0
 100
@@ -22751,49 +22887,13 @@ PN
   0
 SEQEND
   5
-2AA
+2AB
 330
-2A9
+2AA
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-2B1
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-5.0
- 20
--169.4
- 30
-0.0
- 40
-2.5
-  1
-13
-  7
-ITP_GOST
- 72
-1
- 11
-5.0
- 21
--169.4
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -22807,21 +22907,23 @@ ITP_TEXT
 100
 AcDbText
  10
-52.0
+5.0
  20
--169.4
+-174.5
  30
 0.0
  40
 2.5
   1
-Грязевик
+13
   7
 ITP_GOST
+ 72
+1
  11
-52.0
+5.0
  21
--169.4
+-174.5
  31
 0.0
 100
@@ -22841,9 +22943,43 @@ ITP_TEXT
 100
 AcDbText
  10
+52.0
+ 20
+-174.5
+ 30
+0.0
+ 40
+2.5
+  1
+Грязевик
+  7
+ITP_GOST
+ 11
+52.0
+ 21
+-174.5
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+2B4
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 130.0
  20
--169.4
+-174.5
  30
 0.0
  40
@@ -22855,7 +22991,7 @@ ITP_GOST
  11
 130.0
  21
--169.4
+-174.5
  31
 0.0
 100
@@ -22865,7 +23001,7 @@ AcDbText
   0
 LINE
   5
-2B4
+2B5
 330
 17
 100
@@ -22877,19 +23013,19 @@ AcDbLine
  10
 0.0
  20
--177.4
+-182.5
  30
 0.0
  11
 170.0
  21
--177.4
+-182.5
  31
 0.0
   0
 INSERT
   5
-2B5
+2B6
 330
 17
 100
@@ -22905,49 +23041,9 @@ ITP_VSTAVKA
  10
 27.0
  20
--182.6
+-187.5
  30
 0.0
-  0
-ATTRIB
-  5
-2B7
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-27.0
- 20
--182.6
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-27.0
- 21
--182.6
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -22963,7 +23059,7 @@ AcDbText
  10
 27.0
  20
--182.6
+-187.5
  30
 0.0
  40
@@ -22977,13 +23073,13 @@ ITP_GOST
  11
 27.0
  21
--182.6
+-187.5
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -23003,7 +23099,7 @@ AcDbText
  10
 27.0
  20
--182.6
+-187.5
  30
 0.0
  40
@@ -23017,13 +23113,13 @@ ITP_GOST
  11
 27.0
  21
--182.6
+-187.5
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -23043,7 +23139,7 @@ AcDbText
  10
 27.0
  20
--182.6
+-187.5
  30
 0.0
  40
@@ -23057,13 +23153,13 @@ ITP_GOST
  11
 27.0
  21
--182.6
+-187.5
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -23083,7 +23179,7 @@ AcDbText
  10
 27.0
  20
--182.6
+-187.5
  30
 0.0
  40
@@ -23097,13 +23193,13 @@ ITP_GOST
  11
 27.0
  21
--182.6
+-187.5
  31
 0.0
 100
 AcDbAttribute
   2
-DN
+KONTUR
  70
 1
  74
@@ -23123,7 +23219,7 @@ AcDbText
  10
 27.0
  20
--182.6
+-187.5
  30
 0.0
  40
@@ -23137,7 +23233,47 @@ ITP_GOST
  11
 27.0
  21
--182.6
+-187.5
+ 31
+0.0
+100
+AcDbAttribute
+  2
+DN
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+2BD
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+27.0
+ 20
+-187.5
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+27.0
+ 21
+-187.5
  31
 0.0
 100
@@ -23151,49 +23287,13 @@ PN
   0
 SEQEND
   5
-2B6
+2B7
 330
-2B5
+2B6
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-2BD
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-5.0
- 20
--182.6
- 30
-0.0
- 40
-2.5
-  1
-14
-  7
-ITP_GOST
- 72
-1
- 11
-5.0
- 21
--182.6
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -23207,21 +23307,23 @@ ITP_TEXT
 100
 AcDbText
  10
-52.0
+5.0
  20
--182.6
+-187.5
  30
 0.0
  40
 2.5
   1
-Вставка гибкая (виброкомпенсатор)
+14
   7
 ITP_GOST
+ 72
+1
  11
-52.0
+5.0
  21
--182.6
+-187.5
  31
 0.0
 100
@@ -23241,9 +23343,43 @@ ITP_TEXT
 100
 AcDbText
  10
+52.0
+ 20
+-187.5
+ 30
+0.0
+ 40
+2.5
+  1
+Вставка гибкая (виброкомпенсатор)
+  7
+ITP_GOST
+ 11
+52.0
+ 21
+-187.5
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+2C0
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 130.0
  20
--182.6
+-187.5
  30
 0.0
  40
@@ -23255,7 +23391,7 @@ ITP_GOST
  11
 130.0
  21
--182.6
+-187.5
  31
 0.0
 100
@@ -23265,7 +23401,7 @@ AcDbText
   0
 LINE
   5
-2C0
+2C1
 330
 17
 100
@@ -23277,19 +23413,19 @@ AcDbLine
  10
 0.0
  20
--187.8
+-192.5
  30
 0.0
  11
 170.0
  21
--187.8
+-192.5
  31
 0.0
   0
 INSERT
   5
-2C1
+2C2
 330
 17
 100
@@ -23305,49 +23441,9 @@ ITP_PEREHOD
  10
 28.0
  20
--192.8
+-197.5
  30
 0.0
-  0
-ATTRIB
-  5
-2C3
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-28.0
- 20
--192.8
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-28.0
- 21
--192.8
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -23363,7 +23459,7 @@ AcDbText
  10
 28.0
  20
--192.8
+-197.5
  30
 0.0
  40
@@ -23377,13 +23473,13 @@ ITP_GOST
  11
 28.0
  21
--192.8
+-197.5
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -23403,7 +23499,7 @@ AcDbText
  10
 28.0
  20
--192.8
+-197.5
  30
 0.0
  40
@@ -23417,13 +23513,13 @@ ITP_GOST
  11
 28.0
  21
--192.8
+-197.5
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -23443,7 +23539,7 @@ AcDbText
  10
 28.0
  20
--192.8
+-197.5
  30
 0.0
  40
@@ -23457,13 +23553,13 @@ ITP_GOST
  11
 28.0
  21
--192.8
+-197.5
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -23483,7 +23579,7 @@ AcDbText
  10
 28.0
  20
--192.8
+-197.5
  30
 0.0
  40
@@ -23497,13 +23593,13 @@ ITP_GOST
  11
 28.0
  21
--192.8
+-197.5
  31
 0.0
 100
 AcDbAttribute
   2
-DN
+KONTUR
  70
 1
  74
@@ -23523,7 +23619,7 @@ AcDbText
  10
 28.0
  20
--192.8
+-197.5
  30
 0.0
  40
@@ -23537,7 +23633,47 @@ ITP_GOST
  11
 28.0
  21
--192.8
+-197.5
+ 31
+0.0
+100
+AcDbAttribute
+  2
+DN
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+2C9
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+28.0
+ 20
+-197.5
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+28.0
+ 21
+-197.5
  31
 0.0
 100
@@ -23551,49 +23687,13 @@ DN2
   0
 SEQEND
   5
-2C2
+2C3
 330
-2C1
+2C2
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-2C9
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-5.0
- 20
--192.8
- 30
-0.0
- 40
-2.5
-  1
-15
-  7
-ITP_GOST
- 72
-1
- 11
-5.0
- 21
--192.8
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -23607,21 +23707,23 @@ ITP_TEXT
 100
 AcDbText
  10
-52.0
+5.0
  20
--192.8
+-197.5
  30
 0.0
  40
 2.5
   1
-Переход концентрический
+15
   7
 ITP_GOST
+ 72
+1
  11
-52.0
+5.0
  21
--192.8
+-197.5
  31
 0.0
 100
@@ -23641,9 +23743,43 @@ ITP_TEXT
 100
 AcDbText
  10
+52.0
+ 20
+-197.5
+ 30
+0.0
+ 40
+2.5
+  1
+Переход концентрический
+  7
+ITP_GOST
+ 11
+52.0
+ 21
+-197.5
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+2CC
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 130.0
  20
--192.8
+-197.5
  30
 0.0
  40
@@ -23655,7 +23791,7 @@ ITP_GOST
  11
 130.0
  21
--192.8
+-197.5
  31
 0.0
 100
@@ -23665,7 +23801,7 @@ AcDbText
   0
 LINE
   5
-2CC
+2CD
 330
 17
 100
@@ -23677,19 +23813,19 @@ AcDbLine
  10
 0.0
  20
--197.8
+-202.5
  30
 0.0
  11
 170.0
  21
--197.8
+-202.5
  31
 0.0
   0
 INSERT
   5
-2CD
+2CE
 330
 17
 100
@@ -23705,49 +23841,9 @@ ITP_ZAGLUSHKA
  10
 29.3
  20
--202.8
+-207.5
  30
 0.0
-  0
-ATTRIB
-  5
-2CF
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-29.3
- 20
--202.8
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-29.3
- 21
--202.8
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -23763,7 +23859,7 @@ AcDbText
  10
 29.3
  20
--202.8
+-207.5
  30
 0.0
  40
@@ -23777,13 +23873,13 @@ ITP_GOST
  11
 29.3
  21
--202.8
+-207.5
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -23803,7 +23899,7 @@ AcDbText
  10
 29.3
  20
--202.8
+-207.5
  30
 0.0
  40
@@ -23817,13 +23913,13 @@ ITP_GOST
  11
 29.3
  21
--202.8
+-207.5
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -23843,7 +23939,7 @@ AcDbText
  10
 29.3
  20
--202.8
+-207.5
  30
 0.0
  40
@@ -23857,13 +23953,13 @@ ITP_GOST
  11
 29.3
  21
--202.8
+-207.5
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -23883,7 +23979,7 @@ AcDbText
  10
 29.3
  20
--202.8
+-207.5
  30
 0.0
  40
@@ -23897,7 +23993,47 @@ ITP_GOST
  11
 29.3
  21
--202.8
+-207.5
+ 31
+0.0
+100
+AcDbAttribute
+  2
+KONTUR
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+2D4
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+29.3
+ 20
+-207.5
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+29.3
+ 21
+-207.5
  31
 0.0
 100
@@ -23911,49 +24047,13 @@ DN
   0
 SEQEND
   5
-2CE
+2CF
 330
-2CD
+2CE
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-2D4
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-5.0
- 20
--202.8
- 30
-0.0
- 40
-2.5
-  1
-16
-  7
-ITP_GOST
- 72
-1
- 11
-5.0
- 21
--202.8
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -23967,21 +24067,23 @@ ITP_TEXT
 100
 AcDbText
  10
-52.0
+5.0
  20
--202.8
+-207.5
  30
 0.0
  40
 2.5
   1
-Заглушка
+16
   7
 ITP_GOST
+ 72
+1
  11
-52.0
+5.0
  21
--202.8
+-207.5
  31
 0.0
 100
@@ -24001,9 +24103,43 @@ ITP_TEXT
 100
 AcDbText
  10
+52.0
+ 20
+-207.5
+ 30
+0.0
+ 40
+2.5
+  1
+Заглушка
+  7
+ITP_GOST
+ 11
+52.0
+ 21
+-207.5
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+2D7
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 130.0
  20
--202.8
+-207.5
  30
 0.0
  40
@@ -24015,7 +24151,7 @@ ITP_GOST
  11
 130.0
  21
--202.8
+-207.5
  31
 0.0
 100
@@ -24025,7 +24161,7 @@ AcDbText
   0
 LINE
   5
-2D7
+2D8
 330
 17
 100
@@ -24037,39 +24173,41 @@ AcDbLine
  10
 0.0
  20
--207.8
+-212.5
  30
 0.0
  11
 170.0
  21
--207.8
+-212.5
  31
 0.0
   0
-INSERT
+LINE
   5
-2D8
+2D9
 330
 17
 100
 AcDbEntity
   8
-ITP_UGO
+ITP_LEGEND
 100
-AcDbBlockReference
- 66
-1
-  2
-ITP_SPUSKNIK
+AcDbLine
  10
-30.0
+0.0
  20
--210.8
+0.0
  30
 0.0
+ 11
+0.0
+ 21
+-212.5
+ 31
+0.0
   0
-ATTRIB
+LINE
   5
 2DA
 330
@@ -24077,39 +24215,23 @@ ATTRIB
 100
 AcDbEntity
   8
-0
+ITP_LEGEND
 100
-AcDbText
+AcDbLine
  10
-30.0
+10.0
  20
--210.8
+0.0
  30
 0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
  11
-30.0
+10.0
  21
--210.8
+-212.5
  31
 0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
-ATTRIB
+LINE
   5
 2DB
 330
@@ -24117,39 +24239,23 @@ ATTRIB
 100
 AcDbEntity
   8
-0
+ITP_LEGEND
 100
-AcDbText
+AcDbLine
  10
-30.0
+50.0
  20
--210.8
+0.0
  30
 0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
  11
-30.0
+50.0
  21
--210.8
+-212.5
  31
 0.0
-100
-AcDbAttribute
-  2
-MARKA
- 70
-1
- 74
-2
   0
-ATTRIB
+LINE
   5
 2DC
 330
@@ -24157,39 +24263,23 @@ ATTRIB
 100
 AcDbEntity
   8
-0
+ITP_LEGEND
 100
-AcDbText
+AcDbLine
  10
-30.0
+128.0
  20
--210.8
+0.0
  30
 0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
  11
-30.0
+128.0
  21
--210.8
+-212.5
  31
 0.0
-100
-AcDbAttribute
-  2
-KOD_BD
- 70
-1
- 74
-2
   0
-ATTRIB
+LINE
   5
 2DD
 330
@@ -24197,339 +24287,25 @@ ATTRIB
 100
 AcDbEntity
   8
-0
+ITP_LEGEND
 100
-AcDbText
+AcDbLine
  10
-30.0
+170.0
  20
--210.8
+0.0
  30
 0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
  11
-30.0
+170.0
  21
--210.8
+-212.5
  31
 0.0
-100
-AcDbAttribute
-  2
-KONTUR
- 70
-1
- 74
-2
   0
-ATTRIB
+LINE
   5
 2DE
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-30.0
- 20
--210.8
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-30.0
- 21
--210.8
- 31
-0.0
-100
-AcDbAttribute
-  2
-DN
- 70
-1
- 74
-2
-  0
-SEQEND
-  5
-2D9
-330
-2D8
-100
-AcDbEntity
-  8
-ITP_UGO
-  0
-TEXT
-  5
-2DF
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-5.0
- 20
--215.60000000000002
- 30
-0.0
- 40
-2.5
-  1
-17
-  7
-ITP_GOST
- 72
-1
- 11
-5.0
- 21
--215.60000000000002
- 31
-0.0
-100
-AcDbText
- 73
-2
-  0
-TEXT
-  5
-2E0
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-52.0
- 20
--215.60000000000002
- 30
-0.0
- 40
-2.5
-  1
-Спускник (кран шаровой с заглушкой)
-  7
-ITP_GOST
- 11
-52.0
- 21
--215.60000000000002
- 31
-0.0
-100
-AcDbText
- 73
-2
-  0
-TEXT
-  5
-2E1
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-130.0
- 20
--215.60000000000002
- 30
-0.0
- 40
-2.5
-  1
-ITP_SPUSKNIK
-  7
-ITP_GOST
- 11
-130.0
- 21
--215.60000000000002
- 31
-0.0
-100
-AcDbText
- 73
-2
-  0
-LINE
-  5
-2E2
-330
-17
-100
-AcDbEntity
-  8
-ITP_LEGEND
-100
-AcDbLine
- 10
-0.0
- 20
--223.4
- 30
-0.0
- 11
-170.0
- 21
--223.4
- 31
-0.0
-  0
-LINE
-  5
-2E3
-330
-17
-100
-AcDbEntity
-  8
-ITP_LEGEND
-100
-AcDbLine
- 10
-0.0
- 20
-0.0
- 30
-0.0
- 11
-0.0
- 21
--223.4
- 31
-0.0
-  0
-LINE
-  5
-2E4
-330
-17
-100
-AcDbEntity
-  8
-ITP_LEGEND
-100
-AcDbLine
- 10
-10.0
- 20
-0.0
- 30
-0.0
- 11
-10.0
- 21
--223.4
- 31
-0.0
-  0
-LINE
-  5
-2E5
-330
-17
-100
-AcDbEntity
-  8
-ITP_LEGEND
-100
-AcDbLine
- 10
-50.0
- 20
-0.0
- 30
-0.0
- 11
-50.0
- 21
--223.4
- 31
-0.0
-  0
-LINE
-  5
-2E6
-330
-17
-100
-AcDbEntity
-  8
-ITP_LEGEND
-100
-AcDbLine
- 10
-128.0
- 20
-0.0
- 30
-0.0
- 11
-128.0
- 21
--223.4
- 31
-0.0
-  0
-LINE
-  5
-2E7
-330
-17
-100
-AcDbEntity
-  8
-ITP_LEGEND
-100
-AcDbLine
- 10
-170.0
- 20
-0.0
- 30
-0.0
- 11
-170.0
- 21
--223.4
- 31
-0.0
-  0
-LINE
-  5
-2E8
 330
 17
 100
@@ -24553,7 +24329,7 @@ AcDbLine
   0
 TEXT
   5
-2E9
+2DF
 330
 17
 100
@@ -24589,7 +24365,7 @@ AcDbText
   0
 TEXT
   5
-2EA
+2E0
 330
 17
 100
@@ -24625,7 +24401,7 @@ AcDbText
   0
 TEXT
   5
-2EB
+2E1
 330
 17
 100
@@ -24661,7 +24437,7 @@ AcDbText
   0
 TEXT
   5
-2EC
+2E2
 330
 17
 100
@@ -24697,7 +24473,7 @@ AcDbText
   0
 LINE
   5
-2ED
+2E3
 330
 17
 100
@@ -24721,7 +24497,367 @@ AcDbLine
   0
 INSERT
   5
+2E4
+330
+17
+100
+AcDbEntity
+  8
+ITP_UGO
+100
+AcDbBlockReference
+ 66
+1
+  2
+ITP_SPUSKNIK
+ 10
+214.0
+ 20
+-11.0
+ 30
+0.0
+  0
+ATTRIB
+  5
+2E6
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+214.0
+ 20
+-11.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+214.0
+ 21
+-11.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
+POS
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+2E7
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+214.0
+ 20
+-11.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+214.0
+ 21
+-11.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
+MARKA
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+2E8
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+214.0
+ 20
+-11.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+214.0
+ 21
+-11.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
+KOD_BD
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+2E9
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+214.0
+ 20
+-11.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+214.0
+ 21
+-11.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
+KONTUR
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+2EA
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+214.0
+ 20
+-11.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+214.0
+ 21
+-11.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
+DN
+ 70
+1
+ 74
+2
+  0
+SEQEND
+  5
+2E5
+330
+2E4
+100
+AcDbEntity
+  8
+ITP_UGO
+  0
+TEXT
+  5
+2EB
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
+189.0
+ 20
+-15.8
+ 30
+0.0
+ 40
+2.5
+  1
+17
+  7
+ITP_GOST
+ 72
+1
+ 11
+189.0
+ 21
+-15.8
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+2EC
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
+236.0
+ 20
+-15.8
+ 30
+0.0
+ 40
+2.5
+  1
+Спускник (кран шаровой с заглушкой)
+  7
+ITP_GOST
+ 11
+236.0
+ 21
+-15.8
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+2ED
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
+314.0
+ 20
+-15.8
+ 30
+0.0
+ 40
+2.5
+  1
+ITP_SPUSKNIK
+  7
+ITP_GOST
+ 11
+314.0
+ 21
+-15.8
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+LINE
+  5
 2EE
+330
+17
+100
+AcDbEntity
+  8
+ITP_LEGEND
+100
+AcDbLine
+ 10
+184.0
+ 20
+-23.6
+ 30
+0.0
+ 11
+354.0
+ 21
+-23.6
+ 31
+0.0
+  0
+INSERT
+  5
+2EF
 330
 17
 100
@@ -24737,49 +24873,9 @@ ITP_VOZDUHOOTV
  10
 214.0
  20
--23.6
+-40.800000000000004
  30
 0.0
-  0
-ATTRIB
-  5
-2F0
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-214.0
- 20
--23.6
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-214.0
- 21
--23.6
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -24795,7 +24891,7 @@ AcDbText
  10
 214.0
  20
--23.6
+-40.800000000000004
  30
 0.0
  40
@@ -24809,13 +24905,13 @@ ITP_GOST
  11
 214.0
  21
--23.6
+-40.800000000000004
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -24835,7 +24931,7 @@ AcDbText
  10
 214.0
  20
--23.6
+-40.800000000000004
  30
 0.0
  40
@@ -24849,13 +24945,13 @@ ITP_GOST
  11
 214.0
  21
--23.6
+-40.800000000000004
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -24875,7 +24971,7 @@ AcDbText
  10
 214.0
  20
--23.6
+-40.800000000000004
  30
 0.0
  40
@@ -24889,13 +24985,13 @@ ITP_GOST
  11
 214.0
  21
--23.6
+-40.800000000000004
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -24915,7 +25011,7 @@ AcDbText
  10
 214.0
  20
--23.6
+-40.800000000000004
  30
 0.0
  40
@@ -24929,7 +25025,47 @@ ITP_GOST
  11
 214.0
  21
--23.6
+-40.800000000000004
+ 31
+0.0
+100
+AcDbAttribute
+  2
+KONTUR
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+2F5
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+214.0
+ 20
+-40.800000000000004
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+214.0
+ 21
+-40.800000000000004
  31
 0.0
 100
@@ -24943,49 +25079,13 @@ DN
   0
 SEQEND
   5
-2EF
+2F0
 330
-2EE
+2EF
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-2F5
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-189.0
- 20
--17.3
- 30
-0.0
- 40
-2.5
-  1
-18
-  7
-ITP_GOST
- 72
-1
- 11
-189.0
- 21
--17.3
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -24999,21 +25099,23 @@ ITP_TEXT
 100
 AcDbText
  10
-236.0
+189.0
  20
--15.3
+-33.7
  30
 0.0
  40
 2.5
   1
-Воздухоотводчик автоматический с
+18
   7
 ITP_GOST
+ 72
+1
  11
-236.0
+189.0
  21
--15.3
+-33.7
  31
 0.0
 100
@@ -25035,19 +25137,19 @@ AcDbText
  10
 236.0
  20
--19.3
+-31.700000000000003
  30
 0.0
  40
 2.5
   1
-запорным краном
+Воздухоотводчик автоматический с
   7
 ITP_GOST
  11
 236.0
  21
--19.3
+-31.700000000000003
  31
 0.0
 100
@@ -25067,9 +25169,43 @@ ITP_TEXT
 100
 AcDbText
  10
+236.0
+ 20
+-35.7
+ 30
+0.0
+ 40
+2.5
+  1
+запорным краном
+  7
+ITP_GOST
+ 11
+236.0
+ 21
+-35.7
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+2F9
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 314.0
  20
--17.3
+-33.7
  30
 0.0
  40
@@ -25081,7 +25217,7 @@ ITP_GOST
  11
 314.0
  21
--17.3
+-33.7
  31
 0.0
 100
@@ -25091,7 +25227,7 @@ AcDbText
   0
 LINE
   5
-2F9
+2FA
 330
 17
 100
@@ -25103,19 +25239,19 @@ AcDbLine
  10
 184.0
  20
--26.6
+-43.8
  30
 0.0
  11
 354.0
  21
--26.6
+-43.8
  31
 0.0
   0
 INSERT
   5
-2FA
+2FB
 330
 17
 100
@@ -25131,49 +25267,9 @@ ITP_VORONKA
  10
 214.0
  20
--29.6
+-46.8
  30
 0.0
-  0
-ATTRIB
-  5
-2FC
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-214.0
- 20
--29.6
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-214.0
- 21
--29.6
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -25189,7 +25285,7 @@ AcDbText
  10
 214.0
  20
--29.6
+-46.8
  30
 0.0
  40
@@ -25203,7 +25299,47 @@ ITP_GOST
  11
 214.0
  21
--29.6
+-46.8
+ 31
+0.0
+100
+AcDbAttribute
+  2
+POS
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+2FE
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+214.0
+ 20
+-46.8
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+214.0
+ 21
+-46.8
  31
 0.0
 100
@@ -25217,49 +25353,13 @@ KONTUR
   0
 SEQEND
   5
-2FB
+2FC
 330
-2FA
+2FB
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-2FE
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-189.0
- 20
--32.6
- 30
-0.0
- 40
-2.5
-  1
-19
-  7
-ITP_GOST
- 72
-1
- 11
-189.0
- 21
--32.6
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -25273,21 +25373,23 @@ ITP_TEXT
 100
 AcDbText
  10
-236.0
+189.0
  20
--30.6
+-49.8
  30
 0.0
  40
 2.5
   1
-Воронка (сброс в дренаж с разрывом
+19
   7
 ITP_GOST
+ 72
+1
  11
-236.0
+189.0
  21
--30.6
+-49.8
  31
 0.0
 100
@@ -25309,19 +25411,19 @@ AcDbText
  10
 236.0
  20
--34.6
+-47.8
  30
 0.0
  40
 2.5
   1
-струи)
+Воронка (сброс в дренаж с разрывом
   7
 ITP_GOST
  11
 236.0
  21
--34.6
+-47.8
  31
 0.0
 100
@@ -25341,9 +25443,43 @@ ITP_TEXT
 100
 AcDbText
  10
+236.0
+ 20
+-51.8
+ 30
+0.0
+ 40
+2.5
+  1
+струи)
+  7
+ITP_GOST
+ 11
+236.0
+ 21
+-51.8
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+302
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 314.0
  20
--32.6
+-49.8
  30
 0.0
  40
@@ -25355,7 +25491,7 @@ ITP_GOST
  11
 314.0
  21
--32.6
+-49.8
  31
 0.0
 100
@@ -25365,7 +25501,7 @@ AcDbText
   0
 LINE
   5
-302
+303
 330
 17
 100
@@ -25377,19 +25513,19 @@ AcDbLine
  10
 184.0
  20
--38.6
+-55.8
  30
 0.0
  11
 354.0
  21
--38.6
+-55.8
  31
 0.0
   0
 TEXT
   5
-303
+304
 330
 17
 100
@@ -25401,7 +25537,7 @@ AcDbText
  10
 186.0
  20
--42.6
+-59.8
  30
 0.0
  40
@@ -25413,7 +25549,7 @@ ITP_GOST
  11
 186.0
  21
--42.6
+-59.8
  31
 0.0
 100
@@ -25423,7 +25559,7 @@ AcDbText
   0
 LINE
   5
-304
+305
 330
 17
 100
@@ -25435,19 +25571,19 @@ AcDbLine
  10
 184.0
  20
--46.6
+-63.8
  30
 0.0
  11
 354.0
  21
--46.6
+-63.8
  31
 0.0
   0
 INSERT
   5
-305
+306
 330
 17
 100
@@ -25463,49 +25599,9 @@ ITP_MANOMETR
  10
 214.0
  20
--64.6
+-81.8
  30
 0.0
-  0
-ATTRIB
-  5
-307
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-214.0
- 20
--52.699999999999996
- 30
-0.0
- 40
-2.5
-  1
-PI
-  7
-ITP_GOST
- 72
-1
- 11
-214.0
- 21
--52.699999999999996
- 31
-0.0
-100
-AcDbAttribute
-  2
-TAG
- 70
-0
- 74
-2
   0
 ATTRIB
   5
@@ -25521,13 +25617,13 @@ AcDbText
  10
 214.0
  20
--56.49999999999999
+-69.89999999999999
  30
 0.0
  40
 2.5
   1
-
+PG
   7
 ITP_GOST
  72
@@ -25535,13 +25631,13 @@ ITP_GOST
  11
 214.0
  21
--56.49999999999999
+-69.89999999999999
  31
 0.0
 100
 AcDbAttribute
   2
-POS
+TAG
  70
 0
  74
@@ -25561,7 +25657,7 @@ AcDbText
  10
 214.0
  20
--54.599999999999994
+-73.7
  30
 0.0
  40
@@ -25575,15 +25671,15 @@ ITP_GOST
  11
 214.0
  21
--54.599999999999994
+-73.7
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
-1
+0
  74
 2
   0
@@ -25601,7 +25697,7 @@ AcDbText
  10
 214.0
  20
--54.599999999999994
+-71.8
  30
 0.0
  40
@@ -25615,13 +25711,13 @@ ITP_GOST
  11
 214.0
  21
--54.599999999999994
+-71.8
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -25641,7 +25737,7 @@ AcDbText
  10
 214.0
  20
--54.599999999999994
+-71.8
  30
 0.0
  40
@@ -25655,13 +25751,13 @@ ITP_GOST
  11
 214.0
  21
--54.599999999999994
+-71.8
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -25681,7 +25777,7 @@ AcDbText
  10
 214.0
  20
--56.599999999999994
+-71.8
  30
 0.0
  40
@@ -25695,7 +25791,47 @@ ITP_GOST
  11
 214.0
  21
--56.599999999999994
+-71.8
+ 31
+0.0
+100
+AcDbAttribute
+  2
+KONTUR
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+30D
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+214.0
+ 20
+-73.8
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+214.0
+ 21
+-73.8
  31
 0.0
 100
@@ -25709,49 +25845,13 @@ DIAP
   0
 SEQEND
   5
-306
+307
 330
-305
+306
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-30D
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-189.0
- 20
--57.1
- 30
-0.0
- 40
-2.5
-  1
-20
-  7
-ITP_GOST
- 72
-1
- 11
-189.0
- 21
--57.1
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -25765,21 +25865,23 @@ ITP_TEXT
 100
 AcDbText
  10
-236.0
+189.0
  20
--55.1
+-74.3
  30
 0.0
  40
 2.5
   1
-Манометр показывающий по месту (PI)
+20
   7
 ITP_GOST
+ 72
+1
  11
-236.0
+189.0
  21
--55.1
+-74.3
  31
 0.0
 100
@@ -25801,19 +25903,19 @@ AcDbText
  10
 236.0
  20
--59.1
+-72.3
  30
 0.0
  40
 2.5
   1
-с краном трёхходовым
+Манометр показывающий по месту (PG)
   7
 ITP_GOST
  11
 236.0
  21
--59.1
+-72.3
  31
 0.0
 100
@@ -25833,9 +25935,43 @@ ITP_TEXT
 100
 AcDbText
  10
+236.0
+ 20
+-76.3
+ 30
+0.0
+ 40
+2.5
+  1
+с краном трёхходовым
+  7
+ITP_GOST
+ 11
+236.0
+ 21
+-76.3
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+311
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 314.0
  20
--57.1
+-74.3
  30
 0.0
  40
@@ -25847,7 +25983,7 @@ ITP_GOST
  11
 314.0
  21
--57.1
+-74.3
  31
 0.0
 100
@@ -25857,7 +25993,7 @@ AcDbText
   0
 LINE
   5
-311
+312
 330
 17
 100
@@ -25869,19 +26005,19 @@ AcDbLine
  10
 184.0
  20
--67.6
+-84.8
  30
 0.0
  11
 354.0
  21
--67.6
+-84.8
  31
 0.0
   0
 INSERT
   5
-312
+313
 330
 17
 100
@@ -25897,49 +26033,9 @@ ITP_TERMOMETR
  10
 214.0
  20
--82.6
+-99.8
  30
 0.0
-  0
-ATTRIB
-  5
-314
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-214.0
- 20
--73.69999999999999
- 30
-0.0
- 40
-2.5
-  1
-TI
-  7
-ITP_GOST
- 72
-1
- 11
-214.0
- 21
--73.69999999999999
- 31
-0.0
-100
-AcDbAttribute
-  2
-TAG
- 70
-0
- 74
-2
   0
 ATTRIB
   5
@@ -25955,13 +26051,13 @@ AcDbText
  10
 214.0
  20
--77.5
+-90.89999999999999
  30
 0.0
  40
 2.5
   1
-
+TG
   7
 ITP_GOST
  72
@@ -25969,13 +26065,13 @@ ITP_GOST
  11
 214.0
  21
--77.5
+-90.89999999999999
  31
 0.0
 100
 AcDbAttribute
   2
-POS
+TAG
  70
 0
  74
@@ -25995,7 +26091,7 @@ AcDbText
  10
 214.0
  20
--75.6
+-94.7
  30
 0.0
  40
@@ -26009,15 +26105,15 @@ ITP_GOST
  11
 214.0
  21
--75.6
+-94.7
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
-1
+0
  74
 2
   0
@@ -26035,7 +26131,7 @@ AcDbText
  10
 214.0
  20
--75.6
+-92.8
  30
 0.0
  40
@@ -26049,13 +26145,13 @@ ITP_GOST
  11
 214.0
  21
--75.6
+-92.8
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -26075,7 +26171,7 @@ AcDbText
  10
 214.0
  20
--75.6
+-92.8
  30
 0.0
  40
@@ -26089,13 +26185,13 @@ ITP_GOST
  11
 214.0
  21
--75.6
+-92.8
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -26115,7 +26211,7 @@ AcDbText
  10
 214.0
  20
--75.6
+-92.8
  30
 0.0
  40
@@ -26129,7 +26225,47 @@ ITP_GOST
  11
 214.0
  21
--75.6
+-92.8
+ 31
+0.0
+100
+AcDbAttribute
+  2
+KONTUR
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+31A
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+214.0
+ 20
+-92.8
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+214.0
+ 21
+-92.8
  31
 0.0
 100
@@ -26143,49 +26279,13 @@ DIAP
   0
 SEQEND
   5
-313
+314
 330
-312
+313
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-31A
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-189.0
- 20
--76.6
- 30
-0.0
- 40
-2.5
-  1
-21
-  7
-ITP_GOST
- 72
-1
- 11
-189.0
- 21
--76.6
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -26199,21 +26299,23 @@ ITP_TEXT
 100
 AcDbText
  10
-236.0
+189.0
  20
--76.6
+-93.8
  30
 0.0
  40
 2.5
   1
-Термометр показывающий по месту (TI)
+21
   7
 ITP_GOST
+ 72
+1
  11
-236.0
+189.0
  21
--76.6
+-93.8
  31
 0.0
 100
@@ -26233,9 +26335,43 @@ ITP_TEXT
 100
 AcDbText
  10
+236.0
+ 20
+-93.8
+ 30
+0.0
+ 40
+2.5
+  1
+Термометр показывающий по месту (TG)
+  7
+ITP_GOST
+ 11
+236.0
+ 21
+-93.8
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+31D
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 314.0
  20
--76.6
+-93.8
  30
 0.0
  40
@@ -26247,7 +26383,7 @@ ITP_GOST
  11
 314.0
  21
--76.6
+-93.8
  31
 0.0
 100
@@ -26257,7 +26393,7 @@ AcDbText
   0
 LINE
   5
-31D
+31E
 330
 17
 100
@@ -26269,19 +26405,19 @@ AcDbLine
  10
 184.0
  20
--85.6
+-102.8
  30
 0.0
  11
 354.0
  21
--85.6
+-102.8
  31
 0.0
   0
 INSERT
   5
-31E
+31F
 330
 17
 100
@@ -26297,49 +26433,9 @@ ITP_DATCHIK
  10
 214.0
  20
--100.6
+-117.8
  30
 0.0
-  0
-ATTRIB
-  5
-320
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-214.0
- 20
--91.69999999999999
- 30
-0.0
- 40
-2.5
-  1
-TE
-  7
-ITP_GOST
- 72
-1
- 11
-214.0
- 21
--91.69999999999999
- 31
-0.0
-100
-AcDbAttribute
-  2
-TAG
- 70
-0
- 74
-2
   0
 ATTRIB
   5
@@ -26355,13 +26451,13 @@ AcDbText
  10
 214.0
  20
--95.5
+-108.89999999999999
  30
 0.0
  40
 2.5
   1
-
+TE
   7
 ITP_GOST
  72
@@ -26369,13 +26465,13 @@ ITP_GOST
  11
 214.0
  21
--95.5
+-108.89999999999999
  31
 0.0
 100
 AcDbAttribute
   2
-POS
+TAG
  70
 0
  74
@@ -26395,7 +26491,7 @@ AcDbText
  10
 214.0
  20
--93.6
+-112.7
  30
 0.0
  40
@@ -26409,15 +26505,15 @@ ITP_GOST
  11
 214.0
  21
--93.6
+-112.7
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
-1
+0
  74
 2
   0
@@ -26435,7 +26531,7 @@ AcDbText
  10
 214.0
  20
--93.6
+-110.8
  30
 0.0
  40
@@ -26449,13 +26545,13 @@ ITP_GOST
  11
 214.0
  21
--93.6
+-110.8
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -26475,7 +26571,7 @@ AcDbText
  10
 214.0
  20
--93.6
+-110.8
  30
 0.0
  40
@@ -26489,13 +26585,13 @@ ITP_GOST
  11
 214.0
  21
--93.6
+-110.8
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -26515,7 +26611,7 @@ AcDbText
  10
 214.0
  20
--93.6
+-110.8
  30
 0.0
  40
@@ -26529,13 +26625,13 @@ ITP_GOST
  11
 214.0
  21
--93.6
+-110.8
  31
 0.0
 100
 AcDbAttribute
   2
-NAIM
+KONTUR
  70
 1
  74
@@ -26555,7 +26651,7 @@ AcDbText
  10
 214.0
  20
--93.6
+-110.8
  30
 0.0
  40
@@ -26569,7 +26665,47 @@ ITP_GOST
  11
 214.0
  21
--93.6
+-110.8
+ 31
+0.0
+100
+AcDbAttribute
+  2
+NAIM
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+327
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+214.0
+ 20
+-110.8
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+214.0
+ 21
+-110.8
  31
 0.0
 100
@@ -26583,49 +26719,13 @@ DIAP
   0
 SEQEND
   5
-31F
+320
 330
-31E
+31F
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-327
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-189.0
- 20
--94.6
- 30
-0.0
- 40
-2.5
-  1
-22
-  7
-ITP_GOST
- 72
-1
- 11
-189.0
- 21
--94.6
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -26639,21 +26739,23 @@ ITP_TEXT
 100
 AcDbText
  10
-236.0
+189.0
  20
--92.6
+-111.8
  30
 0.0
  40
 2.5
   1
-Прибор (датчик) по месту, обобщённое
+22
   7
 ITP_GOST
+ 72
+1
  11
-236.0
+189.0
  21
--92.6
+-111.8
  31
 0.0
 100
@@ -26675,19 +26777,19 @@ AcDbText
  10
 236.0
  20
--96.6
+-109.8
  30
 0.0
  40
 2.5
   1
-обозначение
+Прибор (датчик) по месту, обобщённое
   7
 ITP_GOST
  11
 236.0
  21
--96.6
+-109.8
  31
 0.0
 100
@@ -26707,9 +26809,43 @@ ITP_TEXT
 100
 AcDbText
  10
+236.0
+ 20
+-113.8
+ 30
+0.0
+ 40
+2.5
+  1
+обозначение
+  7
+ITP_GOST
+ 11
+236.0
+ 21
+-113.8
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+32B
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 314.0
  20
--94.6
+-111.8
  30
 0.0
  40
@@ -26721,7 +26857,7 @@ ITP_GOST
  11
 314.0
  21
--94.6
+-111.8
  31
 0.0
 100
@@ -26731,7 +26867,7 @@ AcDbText
   0
 LINE
   5
-32B
+32C
 330
 17
 100
@@ -26743,19 +26879,19 @@ AcDbLine
  10
 184.0
  20
--103.6
+-120.8
  30
 0.0
  11
 354.0
  21
--103.6
+-120.8
  31
 0.0
   0
 INSERT
   5
-32C
+32D
 330
 17
 100
@@ -26769,51 +26905,11 @@ AcDbBlockReference
   2
 ITP_RASHODOMER
  10
-210.0
+211.0
  20
--109.6
+-126.8
  30
 0.0
-  0
-ATTRIB
-  5
-32E
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-214.0
- 20
--109.6
- 30
-0.0
- 40
-2.5
-  1
-FE
-  7
-ITP_GOST
- 72
-1
- 11
-214.0
- 21
--109.6
- 31
-0.0
-100
-AcDbAttribute
-  2
-TAG
- 70
-0
- 74
-2
   0
 ATTRIB
   5
@@ -26827,29 +26923,29 @@ AcDbEntity
 100
 AcDbText
  10
-210.0
+214.0
  20
--109.6
+-126.8
  30
 0.0
  40
 2.5
   1
-
+FE
   7
 ITP_GOST
  72
 1
  11
-210.0
+214.0
  21
--109.6
+-126.8
  31
 0.0
 100
 AcDbAttribute
   2
-POS
+TAG
  70
 1
  74
@@ -26867,9 +26963,9 @@ AcDbEntity
 100
 AcDbText
  10
-210.0
+211.0
  20
--109.6
+-126.8
  30
 0.0
  40
@@ -26881,15 +26977,15 @@ ITP_GOST
  72
 1
  11
-210.0
+211.0
  21
--109.6
+-126.8
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -26907,9 +27003,9 @@ AcDbEntity
 100
 AcDbText
  10
-210.0
+211.0
  20
--109.6
+-126.8
  30
 0.0
  40
@@ -26921,15 +27017,15 @@ ITP_GOST
  72
 1
  11
-210.0
+211.0
  21
--109.6
+-126.8
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -26947,9 +27043,9 @@ AcDbEntity
 100
 AcDbText
  10
-210.0
+211.0
  20
--109.6
+-126.8
  30
 0.0
  40
@@ -26961,15 +27057,15 @@ ITP_GOST
  72
 1
  11
-210.0
+211.0
  21
--109.6
+-126.8
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -26987,9 +27083,9 @@ AcDbEntity
 100
 AcDbText
  10
-210.0
+211.0
  20
--109.6
+-126.8
  30
 0.0
  40
@@ -27001,9 +27097,49 @@ ITP_GOST
  72
 1
  11
-210.0
+211.0
  21
--109.6
+-126.8
+ 31
+0.0
+100
+AcDbAttribute
+  2
+KONTUR
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+334
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+211.0
+ 20
+-126.8
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+211.0
+ 21
+-126.8
  31
 0.0
 100
@@ -27017,49 +27153,13 @@ DN
   0
 SEQEND
   5
-32D
+32E
 330
-32C
+32D
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-334
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-189.0
- 20
--109.6
- 30
-0.0
- 40
-2.5
-  1
-23
-  7
-ITP_GOST
- 72
-1
- 11
-189.0
- 21
--109.6
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -27073,21 +27173,23 @@ ITP_TEXT
 100
 AcDbText
  10
-236.0
+189.0
  20
--109.6
+-126.8
  30
 0.0
  40
 2.5
   1
-Преобразователь расхода (расходомер)
+23
   7
 ITP_GOST
+ 72
+1
  11
-236.0
+189.0
  21
--109.6
+-126.8
  31
 0.0
 100
@@ -27107,9 +27209,43 @@ ITP_TEXT
 100
 AcDbText
  10
+236.0
+ 20
+-126.8
+ 30
+0.0
+ 40
+2.5
+  1
+Преобразователь расхода (расходомер)
+  7
+ITP_GOST
+ 11
+236.0
+ 21
+-126.8
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+337
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 314.0
  20
--109.6
+-126.8
  30
 0.0
  40
@@ -27121,7 +27257,7 @@ ITP_GOST
  11
 314.0
  21
--109.6
+-126.8
  31
 0.0
 100
@@ -27131,7 +27267,7 @@ AcDbText
   0
 LINE
   5
-337
+338
 330
 17
 100
@@ -27143,19 +27279,19 @@ AcDbLine
  10
 184.0
  20
--115.6
+-132.8
  30
 0.0
  11
 354.0
  21
--115.6
+-132.8
  31
 0.0
   0
 INSERT
   5
-338
+339
 330
 17
 100
@@ -27171,49 +27307,9 @@ ITP_VODOSCHETCHIK
  10
 211.0
  20
--120.6
+-137.8
  30
 0.0
-  0
-ATTRIB
-  5
-33A
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-211.0
- 20
--120.6
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-211.0
- 21
--120.6
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -27229,7 +27325,7 @@ AcDbText
  10
 211.0
  20
--120.6
+-137.8
  30
 0.0
  40
@@ -27243,13 +27339,13 @@ ITP_GOST
  11
 211.0
  21
--120.6
+-137.8
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -27269,7 +27365,7 @@ AcDbText
  10
 211.0
  20
--120.6
+-137.8
  30
 0.0
  40
@@ -27283,13 +27379,13 @@ ITP_GOST
  11
 211.0
  21
--120.6
+-137.8
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -27309,7 +27405,7 @@ AcDbText
  10
 211.0
  20
--120.6
+-137.8
  30
 0.0
  40
@@ -27323,13 +27419,13 @@ ITP_GOST
  11
 211.0
  21
--120.6
+-137.8
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -27349,7 +27445,7 @@ AcDbText
  10
 211.0
  20
--120.6
+-137.8
  30
 0.0
  40
@@ -27363,7 +27459,47 @@ ITP_GOST
  11
 211.0
  21
--120.6
+-137.8
+ 31
+0.0
+100
+AcDbAttribute
+  2
+KONTUR
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+33F
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+211.0
+ 20
+-137.8
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+211.0
+ 21
+-137.8
  31
 0.0
 100
@@ -27377,49 +27513,13 @@ DN
   0
 SEQEND
   5
-339
+33A
 330
-338
+339
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-33F
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-189.0
- 20
--120.6
- 30
-0.0
- 40
-2.5
-  1
-24
-  7
-ITP_GOST
- 72
-1
- 11
-189.0
- 21
--120.6
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -27433,21 +27533,23 @@ ITP_TEXT
 100
 AcDbText
  10
-236.0
+189.0
  20
--120.6
+-137.8
  30
 0.0
  40
 2.5
   1
-Счётчик воды
+24
   7
 ITP_GOST
+ 72
+1
  11
-236.0
+189.0
  21
--120.6
+-137.8
  31
 0.0
 100
@@ -27467,9 +27569,43 @@ ITP_TEXT
 100
 AcDbText
  10
+236.0
+ 20
+-137.8
+ 30
+0.0
+ 40
+2.5
+  1
+Счётчик воды
+  7
+ITP_GOST
+ 11
+236.0
+ 21
+-137.8
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+342
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 314.0
  20
--120.6
+-137.8
  30
 0.0
  40
@@ -27481,7 +27617,7 @@ ITP_GOST
  11
 314.0
  21
--120.6
+-137.8
  31
 0.0
 100
@@ -27491,7 +27627,7 @@ AcDbText
   0
 LINE
   5
-342
+343
 330
 17
 100
@@ -27503,19 +27639,19 @@ AcDbLine
  10
 184.0
  20
--125.6
+-142.8
  30
 0.0
  11
 354.0
  21
--125.6
+-142.8
  31
 0.0
   0
 INSERT
   5
-343
+344
 330
 17
 100
@@ -27531,49 +27667,9 @@ ITP_TEPLOVYCH
  10
 206.0
  20
--136.6
+-153.8
  30
 0.0
-  0
-ATTRIB
-  5
-345
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-214.0
- 20
--132.6
- 30
-0.0
- 40
-2.5
-  1
-ТВ
-  7
-ITP_GOST
- 72
-1
- 11
-214.0
- 21
--132.6
- 31
-0.0
-100
-AcDbAttribute
-  2
-TAG
- 70
-0
- 74
-2
   0
 ATTRIB
   5
@@ -27587,31 +27683,31 @@ AcDbEntity
 100
 AcDbText
  10
-206.0
+214.0
  20
--136.6
+-149.8
  30
 0.0
  40
 2.5
   1
-
+ТВ
   7
 ITP_GOST
  72
 1
  11
-206.0
+214.0
  21
--136.6
+-149.8
  31
 0.0
 100
 AcDbAttribute
   2
-POS
+TAG
  70
-1
+0
  74
 2
   0
@@ -27629,7 +27725,7 @@ AcDbText
  10
 206.0
  20
--136.6
+-153.8
  30
 0.0
  40
@@ -27643,13 +27739,13 @@ ITP_GOST
  11
 206.0
  21
--136.6
+-153.8
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -27669,7 +27765,7 @@ AcDbText
  10
 206.0
  20
--136.6
+-153.8
  30
 0.0
  40
@@ -27683,13 +27779,13 @@ ITP_GOST
  11
 206.0
  21
--136.6
+-153.8
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -27709,7 +27805,7 @@ AcDbText
  10
 206.0
  20
--136.6
+-153.8
  30
 0.0
  40
@@ -27723,7 +27819,47 @@ ITP_GOST
  11
 206.0
  21
--136.6
+-153.8
+ 31
+0.0
+100
+AcDbAttribute
+  2
+KOD_BD
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+34A
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+206.0
+ 20
+-153.8
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+206.0
+ 21
+-153.8
  31
 0.0
 100
@@ -27737,49 +27873,13 @@ KONTUR
   0
 SEQEND
   5
-344
+345
 330
-343
+344
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-34A
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-189.0
- 20
--132.6
- 30
-0.0
- 40
-2.5
-  1
-25
-  7
-ITP_GOST
- 72
-1
- 11
-189.0
- 21
--132.6
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -27793,21 +27893,23 @@ ITP_TEXT
 100
 AcDbText
  10
-236.0
+189.0
  20
--132.6
+-149.8
  30
 0.0
  40
 2.5
   1
-Тепловычислитель
+25
   7
 ITP_GOST
+ 72
+1
  11
-236.0
+189.0
  21
--132.6
+-149.8
  31
 0.0
 100
@@ -27827,9 +27929,43 @@ ITP_TEXT
 100
 AcDbText
  10
+236.0
+ 20
+-149.8
+ 30
+0.0
+ 40
+2.5
+  1
+Тепловычислитель
+  7
+ITP_GOST
+ 11
+236.0
+ 21
+-149.8
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+34D
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 314.0
  20
--132.6
+-149.8
  30
 0.0
  40
@@ -27841,7 +27977,7 @@ ITP_GOST
  11
 314.0
  21
--132.6
+-149.8
  31
 0.0
 100
@@ -27851,7 +27987,7 @@ AcDbText
   0
 LINE
   5
-34D
+34E
 330
 17
 100
@@ -27863,19 +27999,19 @@ AcDbLine
  10
 184.0
  20
--139.6
+-156.8
  30
 0.0
  11
 354.0
  21
--139.6
+-156.8
  31
 0.0
   0
 INSERT
   5
-34E
+34F
 330
 17
 100
@@ -27891,49 +28027,9 @@ ITP_KONTROLLER
  10
 202.0
  20
--152.6
+-169.8
  30
 0.0
-  0
-ATTRIB
-  5
-350
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-214.0
- 20
--147.6
- 30
-0.0
- 40
-2.5
-  1
-ЩА
-  7
-ITP_GOST
- 72
-1
- 11
-214.0
- 21
--147.6
- 31
-0.0
-100
-AcDbAttribute
-  2
-TAG
- 70
-0
- 74
-2
   0
 ATTRIB
   5
@@ -27947,31 +28043,31 @@ AcDbEntity
 100
 AcDbText
  10
-202.0
+214.0
  20
--152.6
+-164.8
  30
 0.0
  40
 2.5
   1
-
+ЩА
   7
 ITP_GOST
  72
 1
  11
-202.0
+214.0
  21
--152.6
+-164.8
  31
 0.0
 100
 AcDbAttribute
   2
-POS
+TAG
  70
-1
+0
  74
 2
   0
@@ -27989,7 +28085,7 @@ AcDbText
  10
 202.0
  20
--152.6
+-169.8
  30
 0.0
  40
@@ -28003,13 +28099,13 @@ ITP_GOST
  11
 202.0
  21
--152.6
+-169.8
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -28029,7 +28125,7 @@ AcDbText
  10
 202.0
  20
--152.6
+-169.8
  30
 0.0
  40
@@ -28043,13 +28139,13 @@ ITP_GOST
  11
 202.0
  21
--152.6
+-169.8
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -28069,7 +28165,7 @@ AcDbText
  10
 202.0
  20
--152.6
+-169.8
  30
 0.0
  40
@@ -28083,7 +28179,47 @@ ITP_GOST
  11
 202.0
  21
--152.6
+-169.8
+ 31
+0.0
+100
+AcDbAttribute
+  2
+KOD_BD
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+355
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+202.0
+ 20
+-169.8
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+202.0
+ 21
+-169.8
  31
 0.0
 100
@@ -28097,49 +28233,13 @@ KONTUR
   0
 SEQEND
   5
-34F
+350
 330
-34E
+34F
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-355
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-189.0
- 20
--147.6
- 30
-0.0
- 40
-2.5
-  1
-26
-  7
-ITP_GOST
- 72
-1
- 11
-189.0
- 21
--147.6
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -28153,21 +28253,23 @@ ITP_TEXT
 100
 AcDbText
  10
-236.0
+189.0
  20
--147.6
+-164.8
  30
 0.0
  40
 2.5
   1
-Контроллер (шкаф автоматики)
+26
   7
 ITP_GOST
+ 72
+1
  11
-236.0
+189.0
  21
--147.6
+-164.8
  31
 0.0
 100
@@ -28187,9 +28289,43 @@ ITP_TEXT
 100
 AcDbText
  10
+236.0
+ 20
+-164.8
+ 30
+0.0
+ 40
+2.5
+  1
+Контроллер (шкаф автоматики)
+  7
+ITP_GOST
+ 11
+236.0
+ 21
+-164.8
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+358
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 314.0
  20
--147.6
+-164.8
  30
 0.0
  40
@@ -28201,7 +28337,7 @@ ITP_GOST
  11
 314.0
  21
--147.6
+-164.8
  31
 0.0
 100
@@ -28211,7 +28347,7 @@ AcDbText
   0
 LINE
   5
-358
+359
 330
 17
 100
@@ -28223,19 +28359,19 @@ AcDbLine
  10
 184.0
  20
--155.6
+-172.8
  30
 0.0
  11
 354.0
  21
--155.6
+-172.8
  31
 0.0
   0
 TEXT
   5
-359
+35A
 330
 17
 100
@@ -28247,7 +28383,7 @@ AcDbText
  10
 186.0
  20
--159.6
+-176.8
  30
 0.0
  40
@@ -28259,7 +28395,7 @@ ITP_GOST
  11
 186.0
  21
--159.6
+-176.8
  31
 0.0
 100
@@ -28269,7 +28405,7 @@ AcDbText
   0
 LINE
   5
-35A
+35B
 330
 17
 100
@@ -28281,19 +28417,19 @@ AcDbLine
  10
 184.0
  20
--163.6
+-180.8
  30
 0.0
  11
 354.0
  21
--163.6
+-180.8
  31
 0.0
   0
 INSERT
   5
-35B
+35C
 330
 17
 100
@@ -28309,49 +28445,9 @@ ITP_NASOS
  10
 210.0
  20
--170.6
+-187.8
  30
 0.0
-  0
-ATTRIB
-  5
-35D
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-210.0
- 20
--170.6
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-210.0
- 21
--170.6
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -28367,7 +28463,7 @@ AcDbText
  10
 210.0
  20
--170.6
+-187.8
  30
 0.0
  40
@@ -28381,13 +28477,13 @@ ITP_GOST
  11
 210.0
  21
--170.6
+-187.8
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -28407,7 +28503,7 @@ AcDbText
  10
 210.0
  20
--170.6
+-187.8
  30
 0.0
  40
@@ -28421,13 +28517,13 @@ ITP_GOST
  11
 210.0
  21
--170.6
+-187.8
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -28447,7 +28543,7 @@ AcDbText
  10
 210.0
  20
--170.6
+-187.8
  30
 0.0
  40
@@ -28461,13 +28557,13 @@ ITP_GOST
  11
 210.0
  21
--170.6
+-187.8
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -28487,7 +28583,7 @@ AcDbText
  10
 210.0
  20
--170.6
+-187.8
  30
 0.0
  40
@@ -28501,13 +28597,13 @@ ITP_GOST
  11
 210.0
  21
--170.6
+-187.8
  31
 0.0
 100
 AcDbAttribute
   2
-DN
+KONTUR
  70
 1
  74
@@ -28527,7 +28623,7 @@ AcDbText
  10
 210.0
  20
--170.6
+-187.8
  30
 0.0
  40
@@ -28541,13 +28637,13 @@ ITP_GOST
  11
 210.0
  21
--170.6
+-187.8
  31
 0.0
 100
 AcDbAttribute
   2
-G
+DN
  70
 1
  74
@@ -28567,7 +28663,7 @@ AcDbText
  10
 210.0
  20
--170.6
+-187.8
  30
 0.0
  40
@@ -28581,13 +28677,13 @@ ITP_GOST
  11
 210.0
  21
--170.6
+-187.8
  31
 0.0
 100
 AcDbAttribute
   2
-H
+G
  70
 1
  74
@@ -28607,7 +28703,7 @@ AcDbText
  10
 210.0
  20
--170.6
+-187.8
  30
 0.0
  40
@@ -28621,7 +28717,47 @@ ITP_GOST
  11
 210.0
  21
--170.6
+-187.8
+ 31
+0.0
+100
+AcDbAttribute
+  2
+H
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+365
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+210.0
+ 20
+-187.8
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+210.0
+ 21
+-187.8
  31
 0.0
 100
@@ -28635,49 +28771,13 @@ N
   0
 SEQEND
   5
-35C
+35D
 330
-35B
+35C
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-365
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-189.0
- 20
--170.6
- 30
-0.0
- 40
-2.5
-  1
-27
-  7
-ITP_GOST
- 72
-1
- 11
-189.0
- 21
--170.6
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -28691,21 +28791,23 @@ ITP_TEXT
 100
 AcDbText
  10
-236.0
+189.0
  20
--170.6
+-187.8
  30
 0.0
  40
 2.5
   1
-Насос центробежный
+27
   7
 ITP_GOST
+ 72
+1
  11
-236.0
+189.0
  21
--170.6
+-187.8
  31
 0.0
 100
@@ -28725,9 +28827,43 @@ ITP_TEXT
 100
 AcDbText
  10
+236.0
+ 20
+-187.8
+ 30
+0.0
+ 40
+2.5
+  1
+Насос центробежный
+  7
+ITP_GOST
+ 11
+236.0
+ 21
+-187.8
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+368
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 314.0
  20
--170.6
+-187.8
  30
 0.0
  40
@@ -28739,7 +28875,7 @@ ITP_GOST
  11
 314.0
  21
--170.6
+-187.8
  31
 0.0
 100
@@ -28749,7 +28885,7 @@ AcDbText
   0
 LINE
   5
-368
+369
 330
 17
 100
@@ -28761,39 +28897,41 @@ AcDbLine
  10
 184.0
  20
--177.6
+-194.8
  30
 0.0
  11
 354.0
  21
--177.6
+-194.8
  31
 0.0
   0
-INSERT
+LINE
   5
-369
+36A
 330
 17
 100
 AcDbEntity
   8
-ITP_UGO
+ITP_LEGEND
 100
-AcDbBlockReference
- 66
-1
-  2
-ITP_TO_PLAST
+AcDbLine
  10
-207.0
+184.0
  20
--212.6
+0.0
  30
 0.0
+ 11
+184.0
+ 21
+-194.8
+ 31
+0.0
   0
-ATTRIB
+LINE
   5
 36B
 330
@@ -28801,39 +28939,23 @@ ATTRIB
 100
 AcDbEntity
   8
-0
+ITP_LEGEND
 100
-AcDbText
+AcDbLine
  10
-214.0
+194.0
  20
--196.6
+0.0
  30
 0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
  11
-214.0
+194.0
  21
--196.6
+-194.8
  31
 0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
-ATTRIB
+LINE
   5
 36C
 330
@@ -28841,39 +28963,23 @@ ATTRIB
 100
 AcDbEntity
   8
-0
+ITP_LEGEND
 100
-AcDbText
+AcDbLine
  10
-214.0
+234.0
  20
--196.6
+0.0
  30
 0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
  11
-214.0
+234.0
  21
--196.6
+-194.8
  31
 0.0
-100
-AcDbAttribute
-  2
-MARKA
- 70
-1
- 74
-2
   0
-ATTRIB
+LINE
   5
 36D
 330
@@ -28881,39 +28987,23 @@ ATTRIB
 100
 AcDbEntity
   8
-0
+ITP_LEGEND
 100
-AcDbText
+AcDbLine
  10
-214.0
+312.0
  20
--196.6
+0.0
  30
 0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
  11
-214.0
+312.0
  21
--196.6
+-194.8
  31
 0.0
-100
-AcDbAttribute
-  2
-KOD_BD
- 70
-1
- 74
-2
   0
-ATTRIB
+LINE
   5
 36E
 330
@@ -28921,379 +29011,25 @@ ATTRIB
 100
 AcDbEntity
   8
-0
+ITP_LEGEND
 100
-AcDbText
+AcDbLine
  10
-214.0
+354.0
  20
--196.6
+0.0
  30
 0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
  11
-214.0
+354.0
  21
--196.6
+-194.8
  31
 0.0
-100
-AcDbAttribute
-  2
-KONTUR
- 70
-1
- 74
-2
   0
-ATTRIB
+LINE
   5
 36F
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-214.0
- 20
--196.6
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-214.0
- 21
--196.6
- 31
-0.0
-100
-AcDbAttribute
-  2
-Q
- 70
-1
- 74
-2
-  0
-ATTRIB
-  5
-370
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-214.0
- 20
--196.6
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-214.0
- 21
--196.6
- 31
-0.0
-100
-AcDbAttribute
-  2
-F
- 70
-1
- 74
-2
-  0
-SEQEND
-  5
-36A
-330
-369
-100
-AcDbEntity
-  8
-ITP_UGO
-  0
-TEXT
-  5
-371
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-189.0
- 20
--196.6
- 30
-0.0
- 40
-2.5
-  1
-28
-  7
-ITP_GOST
- 72
-1
- 11
-189.0
- 21
--196.6
- 31
-0.0
-100
-AcDbText
- 73
-2
-  0
-TEXT
-  5
-372
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-236.0
- 20
--196.6
- 30
-0.0
- 40
-2.5
-  1
-Теплообменник пластинчатый
-  7
-ITP_GOST
- 11
-236.0
- 21
--196.6
- 31
-0.0
-100
-AcDbText
- 73
-2
-  0
-TEXT
-  5
-373
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-314.0
- 20
--196.6
- 30
-0.0
- 40
-2.5
-  1
-ITP_TO_PLAST
-  7
-ITP_GOST
- 11
-314.0
- 21
--196.6
- 31
-0.0
-100
-AcDbText
- 73
-2
-  0
-LINE
-  5
-374
-330
-17
-100
-AcDbEntity
-  8
-ITP_LEGEND
-100
-AcDbLine
- 10
-184.0
- 20
--215.6
- 30
-0.0
- 11
-354.0
- 21
--215.6
- 31
-0.0
-  0
-LINE
-  5
-375
-330
-17
-100
-AcDbEntity
-  8
-ITP_LEGEND
-100
-AcDbLine
- 10
-184.0
- 20
-0.0
- 30
-0.0
- 11
-184.0
- 21
--215.6
- 31
-0.0
-  0
-LINE
-  5
-376
-330
-17
-100
-AcDbEntity
-  8
-ITP_LEGEND
-100
-AcDbLine
- 10
-194.0
- 20
-0.0
- 30
-0.0
- 11
-194.0
- 21
--215.6
- 31
-0.0
-  0
-LINE
-  5
-377
-330
-17
-100
-AcDbEntity
-  8
-ITP_LEGEND
-100
-AcDbLine
- 10
-234.0
- 20
-0.0
- 30
-0.0
- 11
-234.0
- 21
--215.6
- 31
-0.0
-  0
-LINE
-  5
-378
-330
-17
-100
-AcDbEntity
-  8
-ITP_LEGEND
-100
-AcDbLine
- 10
-312.0
- 20
-0.0
- 30
-0.0
- 11
-312.0
- 21
--215.6
- 31
-0.0
-  0
-LINE
-  5
-379
-330
-17
-100
-AcDbEntity
-  8
-ITP_LEGEND
-100
-AcDbLine
- 10
-354.0
- 20
-0.0
- 30
-0.0
- 11
-354.0
- 21
--215.6
- 31
-0.0
-  0
-LINE
-  5
-37A
 330
 17
 100
@@ -29317,7 +29053,7 @@ AcDbLine
   0
 TEXT
   5
-37B
+370
 330
 17
 100
@@ -29353,7 +29089,7 @@ AcDbText
   0
 TEXT
   5
-37C
+371
 330
 17
 100
@@ -29389,7 +29125,7 @@ AcDbText
   0
 TEXT
   5
-37D
+372
 330
 17
 100
@@ -29425,7 +29161,7 @@ AcDbText
   0
 TEXT
   5
-37E
+373
 330
 17
 100
@@ -29461,7 +29197,7 @@ AcDbText
   0
 LINE
   5
-37F
+374
 330
 17
 100
@@ -29485,7 +29221,407 @@ AcDbLine
   0
 INSERT
   5
+375
+330
+17
+100
+AcDbEntity
+  8
+ITP_UGO
+100
+AcDbBlockReference
+ 66
+1
+  2
+ITP_TO_PLAST
+ 10
+391.0
+ 20
+-43.0
+ 30
+0.0
+  0
+ATTRIB
+  5
+377
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+398.0
+ 20
+-27.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+398.0
+ 21
+-27.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
+POS
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+378
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+398.0
+ 20
+-27.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+398.0
+ 21
+-27.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
+MARKA
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+379
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+398.0
+ 20
+-27.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+398.0
+ 21
+-27.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
+KOD_BD
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+37A
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+398.0
+ 20
+-27.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+398.0
+ 21
+-27.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
+KONTUR
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+37B
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+398.0
+ 20
+-27.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+398.0
+ 21
+-27.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
+Q
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+37C
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+398.0
+ 20
+-27.0
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+398.0
+ 21
+-27.0
+ 31
+0.0
+100
+AcDbAttribute
+  2
+F
+ 70
+1
+ 74
+2
+  0
+SEQEND
+  5
+376
+330
+375
+100
+AcDbEntity
+  8
+ITP_UGO
+  0
+TEXT
+  5
+37D
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
+373.0
+ 20
+-27.0
+ 30
+0.0
+ 40
+2.5
+  1
+28
+  7
+ITP_GOST
+ 72
+1
+ 11
+373.0
+ 21
+-27.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+37E
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
+420.0
+ 20
+-27.0
+ 30
+0.0
+ 40
+2.5
+  1
+Теплообменник пластинчатый
+  7
+ITP_GOST
+ 11
+420.0
+ 21
+-27.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+37F
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
+498.0
+ 20
+-27.0
+ 30
+0.0
+ 40
+2.5
+  1
+ITP_TO_PLAST
+  7
+ITP_GOST
+ 11
+498.0
+ 21
+-27.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+LINE
+  5
 380
+330
+17
+100
+AcDbEntity
+  8
+ITP_LEGEND
+100
+AcDbLine
+ 10
+368.0
+ 20
+-46.0
+ 30
+0.0
+ 11
+538.0
+ 21
+-46.0
+ 31
+0.0
+  0
+INSERT
+  5
+381
 330
 17
 100
@@ -29501,49 +29637,9 @@ ITP_BAK_RASSH
  10
 398.0
  20
--27.0
+-56.0
  30
 0.0
-  0
-ATTRIB
-  5
-382
-330
-17
-100
-AcDbEntity
-  8
-0
-100
-AcDbText
- 10
-398.0
- 20
--18.0
- 30
-0.0
- 40
-2.5
-  1
-
-  7
-ITP_GOST
- 72
-1
- 11
-398.0
- 21
--18.0
- 31
-0.0
-100
-AcDbAttribute
-  2
-POS
- 70
-1
- 74
-2
   0
 ATTRIB
   5
@@ -29559,7 +29655,7 @@ AcDbText
  10
 398.0
  20
--18.0
+-51.5
  30
 0.0
  40
@@ -29573,13 +29669,13 @@ ITP_GOST
  11
 398.0
  21
--18.0
+-51.5
  31
 0.0
 100
 AcDbAttribute
   2
-MARKA
+POS
  70
 1
  74
@@ -29599,7 +29695,7 @@ AcDbText
  10
 398.0
  20
--18.0
+-51.5
  30
 0.0
  40
@@ -29613,13 +29709,13 @@ ITP_GOST
  11
 398.0
  21
--18.0
+-51.5
  31
 0.0
 100
 AcDbAttribute
   2
-KOD_BD
+MARKA
  70
 1
  74
@@ -29639,7 +29735,7 @@ AcDbText
  10
 398.0
  20
--18.0
+-51.5
  30
 0.0
  40
@@ -29653,13 +29749,13 @@ ITP_GOST
  11
 398.0
  21
--18.0
+-51.5
  31
 0.0
 100
 AcDbAttribute
   2
-KONTUR
+KOD_BD
  70
 1
  74
@@ -29679,7 +29775,7 @@ AcDbText
  10
 398.0
  20
--18.0
+-51.5
  30
 0.0
  40
@@ -29693,7 +29789,47 @@ ITP_GOST
  11
 398.0
  21
--18.0
+-51.5
+ 31
+0.0
+100
+AcDbAttribute
+  2
+KONTUR
+ 70
+1
+ 74
+2
+  0
+ATTRIB
+  5
+387
+330
+17
+100
+AcDbEntity
+  8
+0
+100
+AcDbText
+ 10
+398.0
+ 20
+-51.5
+ 30
+0.0
+ 40
+2.5
+  1
+
+  7
+ITP_GOST
+ 72
+1
+ 11
+398.0
+ 21
+-51.5
  31
 0.0
 100
@@ -29707,49 +29843,13 @@ V
   0
 SEQEND
   5
-381
+382
 330
-380
+381
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-387
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-373.0
- 20
--19.0
- 30
-0.0
- 40
-2.5
-  1
-29
-  7
-ITP_GOST
- 72
-1
- 11
-373.0
- 21
--19.0
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -29763,21 +29863,23 @@ ITP_TEXT
 100
 AcDbText
  10
-420.0
+373.0
  20
--19.0
+-52.5
  30
 0.0
  40
 2.5
   1
-Бак расширительный мембранный
+29
   7
 ITP_GOST
+ 72
+1
  11
-420.0
+373.0
  21
--19.0
+-52.5
  31
 0.0
 100
@@ -29797,9 +29899,43 @@ ITP_TEXT
 100
 AcDbText
  10
+420.0
+ 20
+-52.5
+ 30
+0.0
+ 40
+2.5
+  1
+Бак расширительный мембранный
+  7
+ITP_GOST
+ 11
+420.0
+ 21
+-52.5
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+38A
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 498.0
  20
--19.0
+-52.5
  30
 0.0
  40
@@ -29811,7 +29947,7 @@ ITP_GOST
  11
 498.0
  21
--19.0
+-52.5
  31
 0.0
 100
@@ -29821,7 +29957,7 @@ AcDbText
   0
 LINE
   5
-38A
+38B
 330
 17
 100
@@ -29833,19 +29969,19 @@ AcDbLine
  10
 368.0
  20
--30.0
+-59.0
  30
 0.0
  11
 538.0
  21
--30.0
+-59.0
  31
 0.0
   0
 TEXT
   5
-38B
+38C
 330
 17
 100
@@ -29857,7 +29993,7 @@ AcDbText
  10
 370.0
  20
--34.0
+-63.0
  30
 0.0
  40
@@ -29869,7 +30005,7 @@ ITP_GOST
  11
 370.0
  21
--34.0
+-63.0
  31
 0.0
 100
@@ -29879,7 +30015,7 @@ AcDbText
   0
 LINE
   5
-38C
+38D
 330
 17
 100
@@ -29891,19 +30027,19 @@ AcDbLine
  10
 368.0
  20
--38.0
+-67.0
  30
 0.0
  11
 538.0
  21
--38.0
+-67.0
  31
 0.0
   0
 INSERT
   5
-38D
+38E
 330
 17
 100
@@ -29917,45 +30053,9 @@ ITP_UZEL
  10
 398.0
  20
--43.5
+-72.5
  30
 0.0
-  0
-TEXT
-  5
-38F
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-373.0
- 20
--43.5
- 30
-0.0
- 40
-2.5
-  1
-30
-  7
-ITP_GOST
- 72
-1
- 11
-373.0
- 21
--43.5
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -29969,21 +30069,23 @@ ITP_TEXT
 100
 AcDbText
  10
-420.0
+373.0
  20
--41.5
+-72.5
  30
 0.0
  40
 2.5
   1
-Узел соединения трубопроводов
+30
   7
 ITP_GOST
+ 72
+1
  11
-420.0
+373.0
  21
--41.5
+-72.5
  31
 0.0
 100
@@ -30005,19 +30107,19 @@ AcDbText
  10
 420.0
  20
--45.5
+-70.5
  30
 0.0
  40
 2.5
   1
-(точка)
+Узел соединения трубопроводов
   7
 ITP_GOST
  11
 420.0
  21
--45.5
+-70.5
  31
 0.0
 100
@@ -30037,9 +30139,43 @@ ITP_TEXT
 100
 AcDbText
  10
+420.0
+ 20
+-74.5
+ 30
+0.0
+ 40
+2.5
+  1
+(точка)
+  7
+ITP_GOST
+ 11
+420.0
+ 21
+-74.5
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+393
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 498.0
  20
--43.5
+-72.5
  30
 0.0
  40
@@ -30051,7 +30187,7 @@ ITP_GOST
  11
 498.0
  21
--43.5
+-72.5
  31
 0.0
 100
@@ -30061,7 +30197,7 @@ AcDbText
   0
 LINE
   5
-393
+394
 330
 17
 100
@@ -30073,19 +30209,19 @@ AcDbLine
  10
 368.0
  20
--49.0
+-78.0
  30
 0.0
  11
 538.0
  21
--49.0
+-78.0
  31
 0.0
   0
 INSERT
   5
-394
+395
 330
 17
 100
@@ -30097,47 +30233,11 @@ AcDbBlockReference
   2
 ITP_STRELKA
  10
-399.5
+399.2
  20
--54.0
+-83.0
  30
 0.0
-  0
-TEXT
-  5
-396
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-373.0
- 20
--54.0
- 30
-0.0
- 40
-2.5
-  1
-31
-  7
-ITP_GOST
- 72
-1
- 11
-373.0
- 21
--54.0
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -30151,21 +30251,23 @@ ITP_TEXT
 100
 AcDbText
  10
-420.0
+373.0
  20
--54.0
+-83.0
  30
 0.0
  40
 2.5
   1
-Направление потока
+31
   7
 ITP_GOST
+ 72
+1
  11
-420.0
+373.0
  21
--54.0
+-83.0
  31
 0.0
 100
@@ -30185,9 +30287,43 @@ ITP_TEXT
 100
 AcDbText
  10
+420.0
+ 20
+-83.0
+ 30
+0.0
+ 40
+2.5
+  1
+Направление потока
+  7
+ITP_GOST
+ 11
+420.0
+ 21
+-83.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+399
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 498.0
  20
--54.0
+-83.0
  30
 0.0
  40
@@ -30199,7 +30335,7 @@ ITP_GOST
  11
 498.0
  21
--54.0
+-83.0
  31
 0.0
 100
@@ -30209,7 +30345,7 @@ AcDbText
   0
 LINE
   5
-399
+39A
 330
 17
 100
@@ -30221,19 +30357,19 @@ AcDbLine
  10
 368.0
  20
--59.0
+-88.0
  30
 0.0
  11
 538.0
  21
--59.0
+-88.0
  31
 0.0
   0
 INSERT
   5
-39A
+39B
 330
 17
 100
@@ -30249,13 +30385,13 @@ ITP_MARKA_TRUB
  10
 393.0
  20
--64.5
+-93.5
  30
 0.0
   0
 ATTRIB
   5
-39C
+39D
 330
 17
 100
@@ -30267,7 +30403,7 @@ AcDbText
  10
 398.0
  20
--64.5
+-93.5
  30
 0.0
  40
@@ -30281,7 +30417,7 @@ ITP_GOST
  11
 398.0
  21
--64.5
+-93.5
  31
 0.0
 100
@@ -30295,49 +30431,13 @@ CODE
   0
 SEQEND
   5
-39B
+39C
 330
-39A
+39B
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-39D
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-373.0
- 20
--64.5
- 30
-0.0
- 40
-2.5
-  1
-32
-  7
-ITP_GOST
- 72
-1
- 11
-373.0
- 21
--64.5
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -30351,21 +30451,23 @@ ITP_TEXT
 100
 AcDbText
  10
-420.0
+373.0
  20
--62.5
+-93.5
  30
 0.0
  40
 2.5
   1
-Обозначение трубопровода в разрыве
+32
   7
 ITP_GOST
+ 72
+1
  11
-420.0
+373.0
  21
--62.5
+-93.5
  31
 0.0
 100
@@ -30387,19 +30489,19 @@ AcDbText
  10
 420.0
  20
--66.5
+-91.5
  30
 0.0
  40
 2.5
   1
-линии
+Обозначение трубопровода в разрыве
   7
 ITP_GOST
  11
 420.0
  21
--66.5
+-91.5
  31
 0.0
 100
@@ -30419,9 +30521,43 @@ ITP_TEXT
 100
 AcDbText
  10
+420.0
+ 20
+-95.5
+ 30
+0.0
+ 40
+2.5
+  1
+линии
+  7
+ITP_GOST
+ 11
+420.0
+ 21
+-95.5
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+3A1
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 498.0
  20
--64.5
+-93.5
  30
 0.0
  40
@@ -30433,7 +30569,7 @@ ITP_GOST
  11
 498.0
  21
--64.5
+-93.5
  31
 0.0
 100
@@ -30443,7 +30579,7 @@ AcDbText
   0
 LINE
   5
-3A1
+3A2
 330
 17
 100
@@ -30455,19 +30591,19 @@ AcDbLine
  10
 368.0
  20
--70.0
+-99.0
  30
 0.0
  11
 538.0
  21
--70.0
+-99.0
  31
 0.0
   0
 INSERT
   5
-3A2
+3A3
 330
 17
 100
@@ -30483,13 +30619,13 @@ ITP_VYNOSKA
  10
 390.75
  20
--78.0
+-107.0
  30
 0.0
   0
 ATTRIB
   5
-3A4
+3A5
 330
 17
 100
@@ -30501,7 +30637,7 @@ AcDbText
  10
 400.75
  20
--72.2
+-101.2
  30
 0.0
  40
@@ -30515,7 +30651,7 @@ ITP_GOST
  11
 400.75
  21
--72.2
+-101.2
  31
 0.0
 100
@@ -30529,49 +30665,13 @@ POS
   0
 SEQEND
   5
-3A3
+3A4
 330
-3A2
+3A3
 100
 AcDbEntity
   8
 ITP_UGO
-  0
-TEXT
-  5
-3A5
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-373.0
- 20
--75.75
- 30
-0.0
- 40
-2.5
-  1
-33
-  7
-ITP_GOST
- 72
-1
- 11
-373.0
- 21
--75.75
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -30585,21 +30685,23 @@ ITP_TEXT
 100
 AcDbText
  10
-420.0
+373.0
  20
--75.75
+-104.75
  30
 0.0
  40
 2.5
   1
-Выноска позиции
+33
   7
 ITP_GOST
+ 72
+1
  11
-420.0
+373.0
  21
--75.75
+-104.75
  31
 0.0
 100
@@ -30619,9 +30721,43 @@ ITP_TEXT
 100
 AcDbText
  10
+420.0
+ 20
+-104.75
+ 30
+0.0
+ 40
+2.5
+  1
+Выноска позиции
+  7
+ITP_GOST
+ 11
+420.0
+ 21
+-104.75
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+3A8
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 498.0
  20
--75.75
+-104.75
  30
 0.0
  40
@@ -30633,7 +30769,7 @@ ITP_GOST
  11
 498.0
  21
--75.75
+-104.75
  31
 0.0
 100
@@ -30643,7 +30779,7 @@ AcDbText
   0
 LINE
   5
-3A8
+3A9
 330
 17
 100
@@ -30655,19 +30791,19 @@ AcDbLine
  10
 368.0
  20
--81.5
+-110.5
  30
 0.0
  11
 538.0
  21
--81.5
+-110.5
  31
 0.0
   0
 TEXT
   5
-3A9
+3AA
 330
 17
 100
@@ -30679,7 +30815,7 @@ AcDbText
  10
 370.0
  20
--85.5
+-114.5
  30
 0.0
  40
@@ -30691,7 +30827,7 @@ ITP_GOST
  11
 370.0
  21
--85.5
+-114.5
  31
 0.0
 100
@@ -30701,7 +30837,7 @@ AcDbText
   0
 LINE
   5
-3AA
+3AB
 330
 17
 100
@@ -30713,19 +30849,19 @@ AcDbLine
  10
 368.0
  20
--89.5
+-118.5
  30
 0.0
  11
 538.0
  21
--89.5
+-118.5
  31
 0.0
   0
 LINE
   5
-3AB
+3AC
 330
 17
 100
@@ -30737,19 +30873,19 @@ AcDbLine
  10
 381.0
  20
--97.0
+-126.0
  30
 0.0
  11
 392.0
  21
--97.0
+-126.0
  31
 0.0
   0
 TEXT
   5
-3AC
+3AD
 330
 17
 100
@@ -30761,7 +30897,7 @@ AcDbText
  10
 398.0
  20
--97.0
+-126.0
  30
 0.0
  40
@@ -30775,7 +30911,7 @@ ITP_GOST
  11
 398.0
  21
--97.0
+-126.0
  31
 0.0
 100
@@ -30785,7 +30921,7 @@ AcDbText
   0
 LINE
   5
-3AD
+3AE
 330
 17
 100
@@ -30797,49 +30933,15 @@ AcDbLine
  10
 404.0
  20
--97.0
+-126.0
  30
 0.0
  11
 415.0
  21
--97.0
+-126.0
  31
 0.0
-  0
-TEXT
-  5
-3AE
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-420.0
- 20
--93.0
- 30
-0.0
- 40
-2.5
-  1
-Трубопровод горячей воды для
-  7
-ITP_GOST
- 11
-420.0
- 21
--93.0
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -30855,19 +30957,19 @@ AcDbText
  10
 420.0
  20
--97.0
+-122.0
  30
 0.0
  40
 2.5
   1
-отопления и вентиляции подающий
+Трубопровод горячей воды для
   7
 ITP_GOST
  11
 420.0
  21
--97.0
+-122.0
  31
 0.0
 100
@@ -30889,19 +30991,19 @@ AcDbText
  10
 420.0
  20
--101.0
+-126.0
  30
 0.0
  40
 2.5
   1
-(тепловая сеть)
+отопления и вентиляции подающий
   7
 ITP_GOST
  11
 420.0
  21
--101.0
+-126.0
  31
 0.0
 100
@@ -30921,9 +31023,43 @@ ITP_TEXT
 100
 AcDbText
  10
+420.0
+ 20
+-130.0
+ 30
+0.0
+ 40
+2.5
+  1
+(тепловая сеть)
+  7
+ITP_GOST
+ 11
+420.0
+ 21
+-130.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+3B2
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 498.0
  20
--97.0
+-126.0
  30
 0.0
  40
@@ -30935,7 +31071,7 @@ ITP_GOST
  11
 498.0
  21
--97.0
+-126.0
  31
 0.0
 100
@@ -30945,7 +31081,7 @@ AcDbText
   0
 LINE
   5
-3B2
+3B3
 330
 17
 100
@@ -30957,19 +31093,19 @@ AcDbLine
  10
 368.0
  20
--104.5
+-133.5
  30
 0.0
  11
 538.0
  21
--104.5
+-133.5
  31
 0.0
   0
 LINE
   5
-3B3
+3B4
 330
 17
 100
@@ -30981,19 +31117,19 @@ AcDbLine
  10
 381.0
  20
--112.0
+-141.0
  30
 0.0
  11
 392.0
  21
--112.0
+-141.0
  31
 0.0
   0
 TEXT
   5
-3B4
+3B5
 330
 17
 100
@@ -31005,7 +31141,7 @@ AcDbText
  10
 398.0
  20
--112.0
+-141.0
  30
 0.0
  40
@@ -31019,7 +31155,7 @@ ITP_GOST
  11
 398.0
  21
--112.0
+-141.0
  31
 0.0
 100
@@ -31029,7 +31165,7 @@ AcDbText
   0
 LINE
   5
-3B5
+3B6
 330
 17
 100
@@ -31041,49 +31177,15 @@ AcDbLine
  10
 404.0
  20
--112.0
+-141.0
  30
 0.0
  11
 415.0
  21
--112.0
+-141.0
  31
 0.0
-  0
-TEXT
-  5
-3B6
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-420.0
- 20
--108.0
- 30
-0.0
- 40
-2.5
-  1
-Трубопровод горячей воды для
-  7
-ITP_GOST
- 11
-420.0
- 21
--108.0
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -31099,19 +31201,19 @@ AcDbText
  10
 420.0
  20
--112.0
+-137.0
  30
 0.0
  40
 2.5
   1
-отопления и вентиляции обратный
+Трубопровод горячей воды для
   7
 ITP_GOST
  11
 420.0
  21
--112.0
+-137.0
  31
 0.0
 100
@@ -31133,19 +31235,19 @@ AcDbText
  10
 420.0
  20
--116.0
+-141.0
  30
 0.0
  40
 2.5
   1
-(тепловая сеть)
+отопления и вентиляции обратный
   7
 ITP_GOST
  11
 420.0
  21
--116.0
+-141.0
  31
 0.0
 100
@@ -31165,9 +31267,43 @@ ITP_TEXT
 100
 AcDbText
  10
+420.0
+ 20
+-145.0
+ 30
+0.0
+ 40
+2.5
+  1
+(тепловая сеть)
+  7
+ITP_GOST
+ 11
+420.0
+ 21
+-145.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+3BA
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 498.0
  20
--112.0
+-141.0
  30
 0.0
  40
@@ -31179,7 +31315,7 @@ ITP_GOST
  11
 498.0
  21
--112.0
+-141.0
  31
 0.0
 100
@@ -31189,7 +31325,7 @@ AcDbText
   0
 LINE
   5
-3BA
+3BB
 330
 17
 100
@@ -31201,19 +31337,19 @@ AcDbLine
  10
 368.0
  20
--119.5
+-148.5
  30
 0.0
  11
 538.0
  21
--119.5
+-148.5
  31
 0.0
   0
 LINE
   5
-3BB
+3BC
 330
 17
 100
@@ -31225,19 +31361,19 @@ AcDbLine
  10
 381.0
  20
--127.0
+-156.0
  30
 0.0
  11
 392.0
  21
--127.0
+-156.0
  31
 0.0
   0
 TEXT
   5
-3BC
+3BD
 330
 17
 100
@@ -31249,7 +31385,7 @@ AcDbText
  10
 398.0
  20
--127.0
+-156.0
  30
 0.0
  40
@@ -31263,7 +31399,7 @@ ITP_GOST
  11
 398.0
  21
--127.0
+-156.0
  31
 0.0
 100
@@ -31273,7 +31409,7 @@ AcDbText
   0
 LINE
   5
-3BD
+3BE
 330
 17
 100
@@ -31285,49 +31421,15 @@ AcDbLine
  10
 404.0
  20
--127.0
+-156.0
  30
 0.0
  11
 415.0
  21
--127.0
+-156.0
  31
 0.0
-  0
-TEXT
-  5
-3BE
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-420.0
- 20
--123.0
- 30
-0.0
- 40
-2.5
-  1
-Трубопровод подающий, система 1
-  7
-ITP_GOST
- 11
-420.0
- 21
--123.0
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -31343,19 +31445,19 @@ AcDbText
  10
 420.0
  20
--127.0
+-152.0
  30
 0.0
  40
 2.5
   1
-(диапазон Т11–Т19, ГОСТ 21.205 табл.
+Трубопровод подающий, система 1
   7
 ITP_GOST
  11
 420.0
  21
--127.0
+-152.0
  31
 0.0
 100
@@ -31377,19 +31479,19 @@ AcDbText
  10
 420.0
  20
--131.0
+-156.0
  30
 0.0
  40
 2.5
   1
-17)
+(диапазон Т11–Т19, ГОСТ 21.205 табл.
   7
 ITP_GOST
  11
 420.0
  21
--131.0
+-156.0
  31
 0.0
 100
@@ -31409,9 +31511,43 @@ ITP_TEXT
 100
 AcDbText
  10
+420.0
+ 20
+-160.0
+ 30
+0.0
+ 40
+2.5
+  1
+17)
+  7
+ITP_GOST
+ 11
+420.0
+ 21
+-160.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+3C2
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 498.0
  20
--127.0
+-156.0
  30
 0.0
  40
@@ -31423,7 +31559,7 @@ ITP_GOST
  11
 498.0
  21
--127.0
+-156.0
  31
 0.0
 100
@@ -31433,7 +31569,7 @@ AcDbText
   0
 LINE
   5
-3C2
+3C3
 330
 17
 100
@@ -31445,19 +31581,19 @@ AcDbLine
  10
 368.0
  20
--134.5
+-163.5
  30
 0.0
  11
 538.0
  21
--134.5
+-163.5
  31
 0.0
   0
 LINE
   5
-3C3
+3C4
 330
 17
 100
@@ -31469,19 +31605,19 @@ AcDbLine
  10
 381.0
  20
--142.0
+-171.0
  30
 0.0
  11
 392.0
  21
--142.0
+-171.0
  31
 0.0
   0
 TEXT
   5
-3C4
+3C5
 330
 17
 100
@@ -31493,7 +31629,7 @@ AcDbText
  10
 398.0
  20
--142.0
+-171.0
  30
 0.0
  40
@@ -31507,7 +31643,7 @@ ITP_GOST
  11
 398.0
  21
--142.0
+-171.0
  31
 0.0
 100
@@ -31517,7 +31653,7 @@ AcDbText
   0
 LINE
   5
-3C5
+3C6
 330
 17
 100
@@ -31529,49 +31665,15 @@ AcDbLine
  10
 404.0
  20
--142.0
+-171.0
  30
 0.0
  11
 415.0
  21
--142.0
+-171.0
  31
 0.0
-  0
-TEXT
-  5
-3C6
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-420.0
- 20
--138.0
- 30
-0.0
- 40
-2.5
-  1
-Трубопровод обратный, система 1
-  7
-ITP_GOST
- 11
-420.0
- 21
--138.0
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -31587,19 +31689,19 @@ AcDbText
  10
 420.0
  20
--142.0
+-167.0
  30
 0.0
  40
 2.5
   1
-(диапазон Т21–Т29, ГОСТ 21.205 табл.
+Трубопровод обратный, система 1
   7
 ITP_GOST
  11
 420.0
  21
--142.0
+-167.0
  31
 0.0
 100
@@ -31621,19 +31723,19 @@ AcDbText
  10
 420.0
  20
--146.0
+-171.0
  30
 0.0
  40
 2.5
   1
-17)
+(диапазон Т21–Т29, ГОСТ 21.205 табл.
   7
 ITP_GOST
  11
 420.0
  21
--146.0
+-171.0
  31
 0.0
 100
@@ -31653,9 +31755,43 @@ ITP_TEXT
 100
 AcDbText
  10
+420.0
+ 20
+-175.0
+ 30
+0.0
+ 40
+2.5
+  1
+17)
+  7
+ITP_GOST
+ 11
+420.0
+ 21
+-175.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+3CA
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 498.0
  20
--142.0
+-171.0
  30
 0.0
  40
@@ -31667,7 +31803,7 @@ ITP_GOST
  11
 498.0
  21
--142.0
+-171.0
  31
 0.0
 100
@@ -31677,7 +31813,7 @@ AcDbText
   0
 LINE
   5
-3CA
+3CB
 330
 17
 100
@@ -31689,19 +31825,19 @@ AcDbLine
  10
 368.0
  20
--149.5
+-178.5
  30
 0.0
  11
 538.0
  21
--149.5
+-178.5
  31
 0.0
   0
 LINE
   5
-3CB
+3CC
 330
 17
 100
@@ -31713,19 +31849,19 @@ AcDbLine
  10
 381.0
  20
--153.5
+-182.5
  30
 0.0
  11
 392.0
  21
--153.5
+-182.5
  31
 0.0
   0
 TEXT
   5
-3CC
+3CD
 330
 17
 100
@@ -31737,7 +31873,7 @@ AcDbText
  10
 398.0
  20
--153.5
+-182.5
  30
 0.0
  40
@@ -31751,7 +31887,7 @@ ITP_GOST
  11
 398.0
  21
--153.5
+-182.5
  31
 0.0
 100
@@ -31761,7 +31897,7 @@ AcDbText
   0
 LINE
   5
-3CD
+3CE
 330
 17
 100
@@ -31773,49 +31909,15 @@ AcDbLine
  10
 404.0
  20
--153.5
+-182.5
  30
 0.0
  11
 415.0
  21
--153.5
+-182.5
  31
 0.0
-  0
-TEXT
-  5
-3CE
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-420.0
- 20
--153.5
- 30
-0.0
- 40
-2.5
-  1
-Трубопровод подающий, система 2
-  7
-ITP_GOST
- 11
-420.0
- 21
--153.5
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -31829,9 +31931,43 @@ ITP_TEXT
 100
 AcDbText
  10
+420.0
+ 20
+-182.5
+ 30
+0.0
+ 40
+2.5
+  1
+Трубопровод подающий, система 2
+  7
+ITP_GOST
+ 11
+420.0
+ 21
+-182.5
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+3D0
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 498.0
  20
--153.5
+-182.5
  30
 0.0
  40
@@ -31843,7 +31979,7 @@ ITP_GOST
  11
 498.0
  21
--153.5
+-182.5
  31
 0.0
 100
@@ -31853,7 +31989,7 @@ AcDbText
   0
 LINE
   5
-3D0
+3D1
 330
 17
 100
@@ -31865,19 +32001,19 @@ AcDbLine
  10
 368.0
  20
--157.5
+-186.5
  30
 0.0
  11
 538.0
  21
--157.5
+-186.5
  31
 0.0
   0
 LINE
   5
-3D1
+3D2
 330
 17
 100
@@ -31889,19 +32025,19 @@ AcDbLine
  10
 381.0
  20
--161.5
+-190.5
  30
 0.0
  11
 392.0
  21
--161.5
+-190.5
  31
 0.0
   0
 TEXT
   5
-3D2
+3D3
 330
 17
 100
@@ -31913,7 +32049,7 @@ AcDbText
  10
 398.0
  20
--161.5
+-190.5
  30
 0.0
  40
@@ -31927,7 +32063,7 @@ ITP_GOST
  11
 398.0
  21
--161.5
+-190.5
  31
 0.0
 100
@@ -31937,7 +32073,7 @@ AcDbText
   0
 LINE
   5
-3D3
+3D4
 330
 17
 100
@@ -31949,49 +32085,15 @@ AcDbLine
  10
 404.0
  20
--161.5
+-190.5
  30
 0.0
  11
 415.0
  21
--161.5
+-190.5
  31
 0.0
-  0
-TEXT
-  5
-3D4
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-420.0
- 20
--161.5
- 30
-0.0
- 40
-2.5
-  1
-Трубопровод обратный, система 2
-  7
-ITP_GOST
- 11
-420.0
- 21
--161.5
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -32005,9 +32107,43 @@ ITP_TEXT
 100
 AcDbText
  10
+420.0
+ 20
+-190.5
+ 30
+0.0
+ 40
+2.5
+  1
+Трубопровод обратный, система 2
+  7
+ITP_GOST
+ 11
+420.0
+ 21
+-190.5
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+3D6
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 498.0
  20
--161.5
+-190.5
  30
 0.0
  40
@@ -32019,7 +32155,7 @@ ITP_GOST
  11
 498.0
  21
--161.5
+-190.5
  31
 0.0
 100
@@ -32029,7 +32165,7 @@ AcDbText
   0
 LINE
   5
-3D6
+3D7
 330
 17
 100
@@ -32041,19 +32177,19 @@ AcDbLine
  10
 368.0
  20
--165.5
+-194.5
  30
 0.0
  11
 538.0
  21
--165.5
+-194.5
  31
 0.0
   0
 LINE
   5
-3D7
+3D8
 330
 17
 100
@@ -32065,19 +32201,19 @@ AcDbLine
  10
 381.0
  20
--171.0
+-200.0
  30
 0.0
  11
 392.0
  21
--171.0
+-200.0
  31
 0.0
   0
 TEXT
   5
-3D8
+3D9
 330
 17
 100
@@ -32089,7 +32225,7 @@ AcDbText
  10
 398.0
  20
--171.0
+-200.0
  30
 0.0
  40
@@ -32103,7 +32239,7 @@ ITP_GOST
  11
 398.0
  21
--171.0
+-200.0
  31
 0.0
 100
@@ -32113,7 +32249,7 @@ AcDbText
   0
 LINE
   5
-3D9
+3DA
 330
 17
 100
@@ -32125,49 +32261,15 @@ AcDbLine
  10
 404.0
  20
--171.0
+-200.0
  30
 0.0
  11
 415.0
  21
--171.0
+-200.0
  31
 0.0
-  0
-TEXT
-  5
-3DA
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-420.0
- 20
--169.0
- 30
-0.0
- 40
-2.5
-  1
-Трубопровод горячей воды для
-  7
-ITP_GOST
- 11
-420.0
- 21
--169.0
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -32183,19 +32285,19 @@ AcDbText
  10
 420.0
  20
--173.0
+-198.0
  30
 0.0
  40
 2.5
   1
-горячего водоснабжения подающий
+Трубопровод горячей воды для
   7
 ITP_GOST
  11
 420.0
  21
--173.0
+-198.0
  31
 0.0
 100
@@ -32215,9 +32317,43 @@ ITP_TEXT
 100
 AcDbText
  10
+420.0
+ 20
+-202.0
+ 30
+0.0
+ 40
+2.5
+  1
+горячего водоснабжения подающий
+  7
+ITP_GOST
+ 11
+420.0
+ 21
+-202.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+3DD
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 498.0
  20
--171.0
+-200.0
  30
 0.0
  40
@@ -32229,7 +32365,7 @@ ITP_GOST
  11
 498.0
  21
--171.0
+-200.0
  31
 0.0
 100
@@ -32239,7 +32375,7 @@ AcDbText
   0
 LINE
   5
-3DD
+3DE
 330
 17
 100
@@ -32251,19 +32387,19 @@ AcDbLine
  10
 368.0
  20
--176.5
+-205.5
  30
 0.0
  11
 538.0
  21
--176.5
+-205.5
  31
 0.0
   0
 LINE
   5
-3DE
+3DF
 330
 17
 100
@@ -32275,19 +32411,19 @@ AcDbLine
  10
 381.0
  20
--184.0
+-213.0
  30
 0.0
  11
 392.0
  21
--184.0
+-213.0
  31
 0.0
   0
 TEXT
   5
-3DF
+3E0
 330
 17
 100
@@ -32299,7 +32435,7 @@ AcDbText
  10
 398.0
  20
--184.0
+-213.0
  30
 0.0
  40
@@ -32313,7 +32449,7 @@ ITP_GOST
  11
 398.0
  21
--184.0
+-213.0
  31
 0.0
 100
@@ -32323,7 +32459,7 @@ AcDbText
   0
 LINE
   5
-3E0
+3E1
 330
 17
 100
@@ -32335,49 +32471,15 @@ AcDbLine
  10
 404.0
  20
--184.0
+-213.0
  30
 0.0
  11
 415.0
  21
--184.0
+-213.0
  31
 0.0
-  0
-TEXT
-  5
-3E1
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-420.0
- 20
--180.0
- 30
-0.0
- 40
-2.5
-  1
-Трубопровод горячей воды для
-  7
-ITP_GOST
- 11
-420.0
- 21
--180.0
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -32393,19 +32495,19 @@ AcDbText
  10
 420.0
  20
--184.0
+-209.0
  30
 0.0
  40
 2.5
   1
-горячего водоснабжения
+Трубопровод горячей воды для
   7
 ITP_GOST
  11
 420.0
  21
--184.0
+-209.0
  31
 0.0
 100
@@ -32427,19 +32529,19 @@ AcDbText
  10
 420.0
  20
--188.0
+-213.0
  30
 0.0
  40
 2.5
   1
-циркуляционный
+горячего водоснабжения
   7
 ITP_GOST
  11
 420.0
  21
--188.0
+-213.0
  31
 0.0
 100
@@ -32459,9 +32561,43 @@ ITP_TEXT
 100
 AcDbText
  10
+420.0
+ 20
+-217.0
+ 30
+0.0
+ 40
+2.5
+  1
+циркуляционный
+  7
+ITP_GOST
+ 11
+420.0
+ 21
+-217.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+3E5
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 498.0
  20
--184.0
+-213.0
  30
 0.0
  40
@@ -32473,7 +32609,7 @@ ITP_GOST
  11
 498.0
  21
--184.0
+-213.0
  31
 0.0
 100
@@ -32483,7 +32619,7 @@ AcDbText
   0
 LINE
   5
-3E5
+3E6
 330
 17
 100
@@ -32495,19 +32631,19 @@ AcDbLine
  10
 368.0
  20
--191.5
+-220.5
  30
 0.0
  11
 538.0
  21
--191.5
+-220.5
  31
 0.0
   0
 LINE
   5
-3E6
+3E7
 330
 17
 100
@@ -32519,19 +32655,19 @@ AcDbLine
  10
 381.0
  20
--195.5
+-224.5
  30
 0.0
  11
 392.0
  21
--195.5
+-224.5
  31
 0.0
   0
 TEXT
   5
-3E7
+3E8
 330
 17
 100
@@ -32543,7 +32679,7 @@ AcDbText
  10
 398.0
  20
--195.5
+-224.5
  30
 0.0
  40
@@ -32557,7 +32693,7 @@ ITP_GOST
  11
 398.0
  21
--195.5
+-224.5
  31
 0.0
 100
@@ -32567,7 +32703,7 @@ AcDbText
   0
 LINE
   5
-3E8
+3E9
 330
 17
 100
@@ -32579,49 +32715,15 @@ AcDbLine
  10
 404.0
  20
--195.5
+-224.5
  30
 0.0
  11
 415.0
  21
--195.5
+-224.5
  31
 0.0
-  0
-TEXT
-  5
-3E9
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-420.0
- 20
--195.5
- 30
-0.0
- 40
-2.5
-  1
-Водопровод хозяйственно-питьевой
-  7
-ITP_GOST
- 11
-420.0
- 21
--195.5
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -32635,9 +32737,43 @@ ITP_TEXT
 100
 AcDbText
  10
+420.0
+ 20
+-224.5
+ 30
+0.0
+ 40
+2.5
+  1
+Водопровод хозяйственно-питьевой
+  7
+ITP_GOST
+ 11
+420.0
+ 21
+-224.5
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+3EB
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 498.0
  20
--195.5
+-224.5
  30
 0.0
  40
@@ -32649,7 +32785,7 @@ ITP_GOST
  11
 498.0
  21
--195.5
+-224.5
  31
 0.0
 100
@@ -32659,7 +32795,7 @@ AcDbText
   0
 LINE
   5
-3EB
+3EC
 330
 17
 100
@@ -32671,19 +32807,19 @@ AcDbLine
  10
 368.0
  20
--199.5
+-228.5
  30
 0.0
  11
 538.0
  21
--199.5
+-228.5
  31
 0.0
   0
 LINE
   5
-3EC
+3ED
 330
 17
 100
@@ -32695,19 +32831,19 @@ AcDbLine
  10
 381.0
  20
--203.5
+-232.5
  30
 0.0
  11
 392.0
  21
--203.5
+-232.5
  31
 0.0
   0
 TEXT
   5
-3ED
+3EE
 330
 17
 100
@@ -32719,7 +32855,7 @@ AcDbText
  10
 398.0
  20
--203.5
+-232.5
  30
 0.0
  40
@@ -32733,7 +32869,7 @@ ITP_GOST
  11
 398.0
  21
--203.5
+-232.5
  31
 0.0
 100
@@ -32743,7 +32879,7 @@ AcDbText
   0
 LINE
   5
-3EE
+3EF
 330
 17
 100
@@ -32755,49 +32891,15 @@ AcDbLine
  10
 404.0
  20
--203.5
+-232.5
  30
 0.0
  11
 415.0
  21
--203.5
+-232.5
  31
 0.0
-  0
-TEXT
-  5
-3EF
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-420.0
- 20
--203.5
- 30
-0.0
- 40
-2.5
-  1
-Канализация бытовая (сброс, дренаж)
-  7
-ITP_GOST
- 11
-420.0
- 21
--203.5
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -32811,9 +32913,43 @@ ITP_TEXT
 100
 AcDbText
  10
+420.0
+ 20
+-232.5
+ 30
+0.0
+ 40
+2.5
+  1
+Канализация бытовая (сброс, дренаж)
+  7
+ITP_GOST
+ 11
+420.0
+ 21
+-232.5
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+3F1
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 498.0
  20
--203.5
+-232.5
  30
 0.0
  40
@@ -32825,7 +32961,7 @@ ITP_GOST
  11
 498.0
  21
--203.5
+-232.5
  31
 0.0
 100
@@ -32835,7 +32971,7 @@ AcDbText
   0
 LINE
   5
-3F1
+3F2
 330
 17
 100
@@ -32847,19 +32983,19 @@ AcDbLine
  10
 368.0
  20
--207.5
+-236.5
  30
 0.0
  11
 538.0
  21
--207.5
+-236.5
  31
 0.0
   0
 LINE
   5
-3F2
+3F3
 330
 17
 100
@@ -32871,49 +33007,15 @@ AcDbLine
  10
 381.0
  20
--211.5
+-240.5
  30
 0.0
  11
 415.0
  21
--211.5
+-240.5
  31
 0.0
-  0
-TEXT
-  5
-3F3
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-420.0
- 20
--211.5
- 30
-0.0
- 40
-2.5
-  1
-Импульсная линия регулятора (штриховая тонкая)
-  7
-ITP_GOST
- 11
-420.0
- 21
--211.5
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -32927,9 +33029,43 @@ ITP_TEXT
 100
 AcDbText
  10
+420.0
+ 20
+-240.5
+ 30
+0.0
+ 40
+2.5
+  1
+Импульсная линия регулятора (штриховая тонкая)
+  7
+ITP_GOST
+ 11
+420.0
+ 21
+-240.5
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+3F5
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 498.0
  20
--211.5
+-240.5
  30
 0.0
  40
@@ -32941,7 +33077,7 @@ ITP_GOST
  11
 498.0
  21
--211.5
+-240.5
  31
 0.0
 100
@@ -32951,7 +33087,7 @@ AcDbText
   0
 LINE
   5
-3F5
+3F6
 330
 17
 100
@@ -32963,19 +33099,19 @@ AcDbLine
  10
 368.0
  20
--215.5
+-244.5
  30
 0.0
  11
 538.0
  21
--215.5
+-244.5
  31
 0.0
   0
 LINE
   5
-3F6
+3F7
 330
 17
 100
@@ -32987,49 +33123,15 @@ AcDbLine
  10
 381.0
  20
--219.5
+-248.5
  30
 0.0
  11
 415.0
  21
--219.5
+-248.5
  31
 0.0
-  0
-TEXT
-  5
-3F7
-330
-17
-100
-AcDbEntity
-  8
-ITP_TEXT
-100
-AcDbText
- 10
-420.0
- 20
--219.5
- 30
-0.0
- 40
-2.5
-  1
-Линия связи автоматики (сплошная тонкая, ГОСТ 21.208)
-  7
-ITP_GOST
- 11
-420.0
- 21
--219.5
- 31
-0.0
-100
-AcDbText
- 73
-2
   0
 TEXT
   5
@@ -33043,9 +33145,43 @@ ITP_TEXT
 100
 AcDbText
  10
+420.0
+ 20
+-248.5
+ 30
+0.0
+ 40
+2.5
+  1
+Линия связи автоматики (сплошная тонкая, ГОСТ 21.208)
+  7
+ITP_GOST
+ 11
+420.0
+ 21
+-248.5
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+3F9
+330
+17
+100
+AcDbEntity
+  8
+ITP_TEXT
+100
+AcDbText
+ 10
 498.0
  20
--219.5
+-248.5
  30
 0.0
  40
@@ -33057,37 +33193,13 @@ ITP_GOST
  11
 498.0
  21
--219.5
+-248.5
  31
 0.0
 100
 AcDbText
  73
 2
-  0
-LINE
-  5
-3F9
-330
-17
-100
-AcDbEntity
-  8
-ITP_LEGEND
-100
-AcDbLine
- 10
-368.0
- 20
--223.5
- 30
-0.0
- 11
-538.0
- 21
--223.5
- 31
-0.0
   0
 LINE
   5
@@ -33103,13 +33215,13 @@ AcDbLine
  10
 368.0
  20
-0.0
+-252.5
  30
 0.0
  11
-368.0
+538.0
  21
--223.5
+-252.5
  31
 0.0
   0
@@ -33125,15 +33237,15 @@ ITP_LEGEND
 100
 AcDbLine
  10
-378.0
+368.0
  20
 0.0
  30
 0.0
  11
-378.0
+368.0
  21
--223.5
+-252.5
  31
 0.0
   0
@@ -33149,15 +33261,15 @@ ITP_LEGEND
 100
 AcDbLine
  10
-418.0
+378.0
  20
 0.0
  30
 0.0
  11
-418.0
+378.0
  21
--223.5
+-252.5
  31
 0.0
   0
@@ -33173,6 +33285,30 @@ ITP_LEGEND
 100
 AcDbLine
  10
+418.0
+ 20
+0.0
+ 30
+0.0
+ 11
+418.0
+ 21
+-252.5
+ 31
+0.0
+  0
+LINE
+  5
+3FE
+330
+17
+100
+AcDbEntity
+  8
+ITP_LEGEND
+100
+AcDbLine
+ 10
 496.0
  20
 0.0
@@ -33181,13 +33317,13 @@ AcDbLine
  11
 496.0
  21
--223.5
+-252.5
  31
 0.0
   0
 LINE
   5
-3FE
+3FF
 330
 17
 100
@@ -33205,7 +33341,7 @@ AcDbLine
  11
 538.0
  21
--223.5
+-252.5
  31
 0.0
   0
@@ -34199,7 +34335,7 @@ CREATED_BY_EZDXF
   3
 WRITTEN_BY_EZDXF
 350
-401
+402
   0
 DICTIONARYVAR
   5
@@ -34211,11 +34347,11 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-21T05:48:14.579810+00:00
+1.4.5 @ 2026-12-21T06:19:01.539877+00:00
   0
 DICTIONARYVAR
   5
-401
+402
 330
 2D
 100
@@ -34223,7 +34359,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-21T05:48:14.631657+00:00
+1.4.5 @ 2026-12-21T06:19:01.584487+00:00
   0
 ENDSEC
   0
