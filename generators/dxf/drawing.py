@@ -45,7 +45,7 @@ class TextP:
     text: str
     pos: Point
     height: float
-    align: str               # ML, MR, MC, BC, TC, BL
+    align: str               # ML, MR, MC, BC, TC, BL, BR
     layer: str = "ITP_TEXT"
     meta: dict = field(default_factory=dict)
 

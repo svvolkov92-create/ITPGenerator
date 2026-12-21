@@ -11,6 +11,8 @@ from pathlib import Path
 FALLBACK_W = 0.72
 # Чего нет в GOST type B (АСКОН): если файла шрифта на машине нет, считаем по нему.
 KNOWN_MISSING = frozenset("°–—−‑×…τΔθ")
+# Знаки, на месте которых в GOST type B стоят буквы из кодировки cp1251 (× → «Ч», ° → «є»): заменяются всегда.
+FORCE = {"×": "x"}
 REPLACE = {"–": "-", "—": "-", "−": "-", "‑": "-", "×": "x", "…": "..."}
 
 
@@ -43,7 +45,7 @@ class FontMetrics:
 
     def clean(self, text: str) -> str:
         """Замена знаков, которых нет в шрифте, на равнозначные из шрифта (тире → дефис)."""
-        return "".join(REPLACE.get(c, c) if not self.has(c) else c for c in text)
+        return "".join(FORCE.get(c) or (REPLACE.get(c, c) if not self.has(c) else c) for c in text)
 
     def missing(self, text: str) -> set[str]:
         return {c for c in text if not self.has(c) and not c.isspace()}

@@ -4,7 +4,7 @@
   "note": "Состав черновой: заказчик заменяет по типовым схемам мастерской (ТЗ 4.1).",
   "steps": [
     {"run": {"id": "t1", "pipe": "$net_sup", "flow": "forward",
-      "start": {"at": [0, "main:net_supply"], "label": "Т1 от тепловой сети"},
+      "start": {"at": [0, "main:net_supply"], "label": "Из тепловой сети"},
       "legs": [{"dir": "R", "items": [
         {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$net_sup"}},
         {"block": "ITP_ZADVIZHKA", "role": "inlet_valve"},
@@ -21,7 +21,7 @@
       "end": {"join_main": "net_supply"}}},
 
     {"run": {"id": "t2", "pipe": "$net_ret", "flow": "reverse",
-      "start": {"at": [0, "main:net_return"], "label": "Т2 в тепловую сеть"},
+      "start": {"at": [0, "main:net_return"], "label": "В тепловую сеть"},
       "legs": [{"dir": "R", "items": [
         {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$net_ret"}},
         {"block": "ITP_ZADVIZHKA", "role": "inlet_valve"},

@@ -47,7 +47,7 @@
         {"block": "ITP_KRAN_SHAR", "role": "ss_valve"},
         {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$sup"}}
       ]}],
-      "end": {"open": 14, "label": "в систему: {name}", "arrow": true}}},
+      "end": {"open": 14, "label": "В систему:\n{name}", "arrow": true}}},
 
     {"run": {"id": "sr", "pipe": "$ret", "flow": "reverse",
       "start": {"port": "HX.s_in"},
@@ -69,6 +69,6 @@
         {"block": "ITP_KRAN_SHAR", "role": "sr_valve"},
         {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$ret"}}
       ]}],
-      "end": {"open": 14, "label": "из системы: {name}", "arrow": true}}}
+      "end": {"open": 14, "label": "Из системы:\n{name}", "arrow": true}}}
   ]
 }

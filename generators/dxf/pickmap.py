@@ -1,0 +1,50 @@
+"""Карта элементов листа для живой схемы: по щелчку программа показывает параметры элемента.
+
+Координаты — миллиметры листа (как в DXF). Интерфейс переводит щелчок в эти координаты через
+view — габарит, по которому построен SVG (лист плюс поля предпросмотра).
+"""
+from __future__ import annotations
+
+from .assemble import Sheet
+from .svgview import MARGIN
+
+SKIP = {"ITP_UZEL", "ITP_STRELKA", "ITP_MARKA_TRUB", "ITP_VYNOSKA"}
+HIDDEN_ATTRS = {"POS", "KOD_BD", "KONTUR", "TAG"}
+ATTR_NAMES = {"MARKA": "Тип, марка", "DN": "Условный проход DN", "DN2": "Меньший диаметр DN", "PN": "PN",
+              "KVS": "Kvs, м³/ч", "NASTR": "Настройка", "DP_SET": "Уставка перепада, кПа",
+              "PSET": "Давление настройки, МПа", "DIAP": "Диапазон измерений", "NAIM": "Наименование",
+              "G": "Подача, м³/ч", "H": "Напор, м", "N": "Мощность, кВт", "Q": "Тепловая мощность, кВт",
+              "F": "Площадь поверхности, м²", "V": "Объём, л"}
+
+
+def pick_map(sheet: Sheet, margin: float = MARGIN) -> dict:
+    man = sheet.man
+    fmt = sheet.format
+    w, h = (fmt.w, fmt.h) if fmt else (0.0, 0.0)
+    rows = {str(r.pos): r for r in sheet.spec}
+    elements = []
+    for ins in sheet.d.inserts:
+        if ins.block in SKIP:
+            continue
+        bd = man.block(ins.block)
+        r = bd.world_rect(ins.pl)
+        pos = ins.attrs.get("POS", "")
+        row = rows.get(pos)
+        params = [{"name": ATTR_NAMES.get(k, k), "value": v} for k, v in ins.attrs.items()
+                  if v and k not in HIDDEN_ATTRS]
+        elements.append({
+            "title": bd.title, "block": ins.block, "key": ins.meta.get("key") or "",
+            "pos": pos, "tag": ins.attrs.get("TAG", ""), "kontur": ins.attrs.get("KONTUR", ""),
+            "spec": row.name if row else "", "unit": row.unit if row else "", "qty": row.qty if row else None,
+            "params": params, "rect": [round(r.x0, 2), round(r.y0, 2), round(r.x1, 2), round(r.y1, 2)],
+        })
+    pipes: dict[str, dict] = {}
+    for p in sheet.d.polys:
+        if p.kind != "pipe" or not p.code:
+            continue
+        st = man.pipe_styles.get(p.code, {})
+        e = pipes.setdefault(p.code, {"code": p.code, "name": st.get("name", ""), "dn": sheet.dns.get(p.code, ""),
+                                      "segs": []})
+        e["segs"] += [[round(a[0], 2), round(a[1], 2), round(b[0], 2), round(b[1], 2)] for a, b in p.segments()]
+    return {"view": {"x0": -margin, "y1": h + margin, "w": w + 2 * margin, "h": h + 2 * margin},
+            "format": fmt.name if fmt else "", "elements": elements, "pipes": list(pipes.values())}

@@ -83,7 +83,7 @@ class Obstacles:
 
     def collides(self, rects: list[Rect], segs: list[tuple[Point, Point]], ignore_owner=None,
                  leg_may_cross: bool = False) -> bool:
-        """leg_may_cross — первый отрезок (ножка выноски) может пересечь трубопровод под углом,
+        """leg_may_cross — первый отрезок (ножка выноски) может пересечь трубопровод или линию связи под углом,
         но не касаться его и не идти вдоль (ГОСТ 2.316: пересечений — по возможности избегать)."""
         area = rects[0]
         for r in rects[1:]:
@@ -112,7 +112,7 @@ class Obstacles:
             for n, (c, d) in enumerate(segs):
                 if not _seg_cross(a, b, c, d):
                     continue
-                if leg_may_cross and n == 0 and owner == "pipe" and _proper_cross(a, b, c, d):
+                if leg_may_cross and n == 0 and owner in ("pipe", "line") and _proper_cross(a, b, c, d):
                     continue
                 return True
         return False

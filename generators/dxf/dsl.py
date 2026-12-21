@@ -22,6 +22,21 @@ from .manifest import BlockDef, Manifest
 LINE_PORT_KINDS = ("pipe", "drain")
 
 
+LABEL_WIDTH = 30.0          # мм: надписи у концов трубопроводов переносятся по словам
+
+
+def wrap_words(text: str, width: float, height: float) -> list[str]:
+    from . import fontmetrics
+    fm = fontmetrics.current()
+    out: list[str] = []
+    for w in text.split():
+        if out and fm.width(out[-1] + " " + w, height) <= width:
+            out[-1] += " " + w
+        else:
+            out.append(w)
+    return out or [""]
+
+
 class LayoutError(Exception):
     """Шаблон или модуль не укладывается в лист — сообщение для администратора шаблонов."""
 
@@ -223,11 +238,25 @@ class ModuleBuilder:
                 return p
         raise self._err(f"{blk.name} нельзя поставить в линию по направлению {want}")
 
-    def label(self, text: str, at: Point, d: Point, gap: float = 2.0) -> None:
+    def label(self, text: str, at: Point, d: Point, gap: float = 2.0, code: str | None = None) -> None:
+        """Надпись у конца трубопровода: строки шаблона («\\n»), длинные — с переносом по словам,
+        последней строкой — условный проход трубопровода (DN), если он известен."""
         h = self.L["text_height"]
+        lines = [ln for part in str(text).split("\n") for ln in wrap_words(part, LABEL_WIDTH, h)]
+        dn = self.ctx.v.get("dn", {}).get(code) if code else None
+        if dn:
+            lines.append(dn)
         align = {(1, 0): "ML", (-1, 0): "MR", (0, 1): "BC", (0, -1): "TC"}[(int(d[0]), int(d[1]))]
-        self.d.texts.append(TextP(text, rnd(add(at, mul(d, gap))), h, align, "ITP_TEXT",
-                                  {"module": self.instance, "kind": "label"}))
+        base = rnd(add(at, mul(d, gap)))
+        pitch, n = h + 1.5, len(lines)
+        for i, ln in enumerate(lines):
+            if d[1] >= 0:       # последняя строка (DN) — на оси трубы, остальные выше: ниже идут отводы приборов
+                y = base[1] + (n - 1 - i) * pitch
+            else:
+                y = base[1] - i * pitch
+            self.d.texts.append(TextP(ln, rnd((base[0], y)), h, align, "ITP_TEXT",
+                                      {"module": self.instance, "kind": "label", "pipe": code,
+                                       "dn_line": bool(dn) and i == n - 1}))
 
     def arrow(self, at: Point, flow_dir: Point) -> None:
         self.d.inserts.append(InsertP("ITP_STRELKA", Placement(rnd(at), angle_of(flow_dir)), {},
@@ -247,7 +276,7 @@ class ModuleBuilder:
             raise self._err(f"трубопровод {rid}: первый участок должен выходить из порта по направлению {start_dir}")
         pen = Pen(self, layer, code, p0)
         if "label" in start:
-            self.label(self.ctx.resolve(start["label"]), p0, neg(first_dir))
+            self.label(self.ctx.resolve(start["label"]), p0, neg(first_dir), code=code)
             flow = first_dir if along else neg(first_dir)
             self.arrow(add(p0, mul(first_dir, 4 if along else 1)), flow)
         for i, leg in enumerate(legs):
@@ -357,7 +386,7 @@ class ModuleBuilder:
             pen.to(on_axis(pen.at, d, self.snap(s)))
             pen.flush(open_end=True)
             if "label" in end:
-                self.label(self.ctx.resolve(end["label"]), pen.at, d)
+                self.label(self.ctx.resolve(end["label"]), pen.at, d, code=pen.code)
             if end.get("arrow"):
                 flow = d if along else neg(d)
                 self.arrow(add(pen.at, mul(d, -4 if along else -9)), flow)
@@ -405,6 +434,7 @@ class ModuleBuilder:
         pl = blk.insert_for(anchor.name, at, rot)
         pen.to(at)
         meta = {"sig_to": item.get("sig")} if item.get("sig") else {}
+        meta["pipe"] = pen.code
         meta.update(extra or {})
         self.add_insert(blk, pl, item.get("attrs"), item.get("role"), meta)
         pen.jump(pl.point(exitp.pos))

@@ -11,6 +11,7 @@ from ezdxf.document import Drawing as DxfDocument
 from ezdxf.fonts import fonts
 
 _scanned: set[str] = set()
+MARGIN = 4.0          # поля предпросмотра вокруг листа, мм (pickmap переводит щелчок с их учётом)
 
 
 def use_font(font: Path | None) -> None:
@@ -32,5 +33,5 @@ def render_svg(doc: DxfDocument, font: Path | None = None) -> str:
     cfg = Configuration(background_policy=BackgroundPolicy.WHITE, color_policy=ColorPolicy.COLOR,
                         lineweight_policy=LineweightPolicy.ABSOLUTE, lineweight_scaling=0.5)
     Frontend(RenderContext(doc), backend, config=cfg).draw_layout(doc.modelspace())
-    page = layout.Page(0, 0, layout.Units.mm, margins=layout.Margins.all(4))
+    page = layout.Page(0, 0, layout.Units.mm, margins=layout.Margins.all(MARGIN))
     return backend.get_string(page, settings=layout.Settings(fit_page=False, scale=1))

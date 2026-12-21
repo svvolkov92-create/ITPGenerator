@@ -19,6 +19,8 @@ class ProjectInfo(_Open):
     stage: str = "Р"
     address: str = ""
     customer: str = ""
+    organization: str = "ООО ПМ «Тандем»"                # графа 9 основной надписи
+    signatures: dict[str, str] = Field(default_factory=dict)   # «Разраб.» → фамилия и т. д.
 
 
 class TechConditions(_Open):
@@ -69,6 +71,7 @@ class Gvs(_Open):
 
 class Scheme(_Open):
     template: str                       # результат модуля выбора схемы (ТЗ 4)
+    sheet_format: str = "auto"          # формат листа по ГОСТ 2.301 («А1», «А2×3» …) или auto
 
 
 class ProjectModel(_Open):

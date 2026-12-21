@@ -13,21 +13,23 @@ from . import fontmetrics
 from .drawing import Drawing, InsertP, PolyP, TextP
 from .dsl import LayoutError, ModuleBuilder
 from .geometry import Placement, Point, Rect, rnd, snap_up
+from .hydraulics import V_MAX, pipe_dns
 from .leaders import Obstacles, place_leaders
 from .manifest import Manifest
 from .model import Circuit, ProjectModel, pump_count
 from .router import PEND, Grid, RouteError, stub_out
+from .sheetformat import SheetFormat, choose, frame
 from .spec import SpecRow, apply_equipment, build_spec
 
 DEFAULT_LAYOUT = {
     "grid": 2,                 # крупный шаг сетки размещения, мм (ТЗ 7.3)
-    "gap_item": 6,             # минимальный зазор между УГО по трубопроводу
+    "gap_item": 4,             # минимальный зазор между УГО по трубопроводу
     "gap_tap": 12,             # минимальный шаг между отводами
     "tap_stub": 4,             # длина отвода от тройника до прибора
     "parallel_spacing": 16,
     "manifold_offsets": [4, 10],
     "module_top": 34,          # от нижней магистрали до начала модулей
-    "module_gap": 24,
+    "module_gap": 12,
     "band_gap": 34,
     "text_height": 2.5,
     "marka_min_segment": 34,   # участок магистрали, на котором ставится обозначение в разрыве
@@ -49,6 +51,9 @@ class Sheet:
     expected_codes: set[str] = field(default_factory=set)
     links: list[tuple[str, float, str]] = field(default_factory=list)
     boxes: dict[str, list[Rect]] = field(default_factory=dict)
+    dns: dict[str, str] = field(default_factory=dict)          # код трубопровода → «DN …» (hydraulics.py)
+    frame: Drawing = field(default_factory=Drawing)            # рамка и основная надпись (sheetformat.py)
+    format: SheetFormat | None = None
 
     def pipe_layer(self, code: str) -> str:
         lay = self.man.pipe_layer(code)
@@ -85,7 +90,7 @@ def _instances(sheet: Sheet, slot: dict) -> list[tuple[str, dict]]:
     m, tmpl, mains = sheet.model, sheet.template, {x["id"]: x for x in sheet.template["mains"]}
     net = {role: mains[mid]["pipe"] for role, mid in slot["mains"].items()}
     mo = max(sheet.layout["manifold_offsets"])
-    base = {"net_sup": net.get("net_supply"), "net_ret": net.get("net_return")}
+    base = {"net_sup": net.get("net_supply"), "net_ret": net.get("net_return"), "dn": sheet.dns}
     if slot["slot"] == "inlet":
         return [("INLET", {**base, "kontur": "Ввод тепловой сети", "has_rdd": m.tech_conditions.rdd})]
     if slot.get("for_each") == "circuit":
@@ -130,6 +135,7 @@ def build_sheet(model: ProjectModel, root: Path) -> Sheet:
     tmpl = load_json(tpath)
     layout = {**DEFAULT_LAYOUT, **tmpl.get("layout", {})}
     sheet = Sheet(man, model, tmpl, layout)
+    sheet.dns = pipe_dns(model)
     grid = float(layout["grid"])
     mains = {x["id"]: x for x in tmpl["mains"]}
     sheet.expected_codes.update(x["pipe"] for x in tmpl["mains"])
@@ -164,7 +170,8 @@ def build_sheet(model: ProjectModel, root: Path) -> Sheet:
         band_y = math.floor((lowest - layout["band_gap"]) / grid) * grid
         tap_x = snap_up(sheet.boxes["inlet"][0].x1 + 8, grid)
         ctx = {"src_pipe": mains[slot["mains"]["source"]]["pipe"], "tap_x": tap_x, "band_y": band_y,
-               "feed_nodes": feeds, "pump_count": pump_count(model.makeup_pump_redundancy), "kontur": "Подпитка"}
+               "feed_nodes": feeds, "pump_count": pump_count(model.makeup_pump_redundancy), "kontur": "Подпитка",
+               "dn": sheet.dns}
         mains_world = {role: mains[mid]["y"] for role, mid in slot["mains"].items()}
         b = ModuleBuilder(man, mdef, ctx, mains_world, layout, "MU", sheet.pipe_layer).build()
         sheet.d.extend(b.d)
@@ -176,6 +183,7 @@ def build_sheet(model: ProjectModel, root: Path) -> Sheet:
     # автоматика и учёт: устройства над магистралями
     _place_automation(sheet, mains)
     apply_equipment(sheet.d, model)
+    _dn_from_equipment(sheet)
     # шаг 6: импульсные и сигнальные линии
     _route_lines(sheet)
     # шаг 10: таблица параметров и примечания
@@ -184,7 +192,33 @@ def build_sheet(model: ProjectModel, root: Path) -> Sheet:
     sheet.spec = build_spec(sheet.d, man)
     # шаг 9: выноски
     sheet.leaders = place_leaders(sheet.d, man, _obstacles(sheet), sheet.warnings)
+    # лист: формат ГОСТ 2.301, рамка и основная надпись (ГОСТ Р 21.101, форма 3)
+    _place_on_sheet(sheet)
     return sheet
+
+
+def _place_on_sheet(sheet: Sheet) -> None:
+    man, m = sheet.man, sheet.model
+    full = sheet.all
+    rects = [man.block(i.block).world_rect(i.pl) for i in full.inserts] + [t.rect() for t in full.texts]
+    segs = [s for p in full.polys for s in p.segments()]
+    content = full.bounds(man)
+    fmt, (dx, dy), msg = choose(content, rects, segs, m.scheme.sheet_format)
+    if msg:
+        sheet.warnings.append(msg)
+    g = sheet.layout["grid"]
+    dx, dy = round(dx / g) * g, round(dy / g) * g      # сдвиг кратен шагу сетки размещения
+    sheet.d = sheet.d.shifted(dx, dy)
+    sheet.leaders = sheet.leaders.shifted(dx, dy)
+    sheet.boxes = {k: [r.shift(dx, dy) for r in v] for k, v in sheet.boxes.items()}
+    sheet.format = fmt
+    p = m.project
+    obj = ", ".join(x for x in (p.object, p.address) if x)
+    sheet.frame = frame(fmt, {
+        "code": p.code, "object": obj, "section": "Индивидуальный тепловой пункт", "title": "Принципиальная схема",
+        "stage": p.stage, "sheet": "1", "sheets": "1",
+        "organization": p.organization, "signatures": p.signatures,
+    })
 
 
 def _draw_mains(sheet: Sheet, mains: dict) -> None:
@@ -217,6 +251,20 @@ def _draw_mains(sheet: Sheet, mains: dict) -> None:
             if a + 4 < tip[0] - 3 and tip[0] + 3 < b - 4:
                 sheet.d.inserts.append(InsertP("ITP_STRELKA", Placement(tip, 0 if flow > 0 else 180), {},
                                                {"module": "MAINS"}))
+
+
+def _dn_from_equipment(sheet: Sheet) -> None:
+    """DN, заданный инженером у арматуры на трубопроводе, важнее оценки по скорости: подписи — по нему."""
+    found: dict[str, int] = {}
+    for ins in sheet.d.inserts:
+        code, dn = ins.meta.get("pipe"), ins.attrs.get("DN", "")
+        if code and dn.isdigit():
+            found[code] = max(found.get(code, 0), int(dn))
+    for code, size in found.items():
+        sheet.dns[code] = f"DN {size}"
+    for t in sheet.d.texts:
+        if t.meta.get("dn_line") and t.meta.get("pipe") in found:
+            t.text = sheet.dns[t.meta["pipe"]]
 
 
 def _devices(sheet: Sheet, target: str) -> list[InsertP]:
@@ -407,7 +455,11 @@ def _parameter_table(sheet: Sheet) -> None:
     ny = y0
     nx = x0 + tw + 20
     sheet.d.texts.append(TextP("Примечания", (nx, ny + 3), 3.5, "BL", "ITP_TEXT", {"kind": "notes"}))
-    for k, note in enumerate(sheet.template.get("notes", []), 1):
+    notes = list(sheet.template.get("notes", []))
+    if sheet.dns:
+        notes.append(f"Условные проходы (DN) — предварительные, по скорости воды не более {fmt(V_MAX)} м/с; "
+                     "уточняются гидравлическим расчётом.")
+    for k, note in enumerate(notes, 1):
         note = note.replace("{library_version}", sheet.man.version)
         sheet.d.texts.append(TextP(f"{k}. {note}", (nx, ny - 4 - (k - 1) * 6), 2.5, "ML", "ITP_TEXT",
                                    {"kind": "notes"}))
@@ -422,7 +474,7 @@ def _obstacles(sheet: Sheet) -> Obstacles:
         ob.add_rect(r.grow(0.6), ins)
     for p in sheet.d.polys:
         for a, b in p.segments():
-            ob.add_seg(a, b, "pipe" if p.kind == "pipe" else None)
+            ob.add_seg(a, b, "pipe" if p.kind == "pipe" else "line" if p.kind in ("signal", "impulse") else None)
     for t in sheet.d.texts:
         ob.add_rect(t.rect().grow(0.6), None)
     return ob

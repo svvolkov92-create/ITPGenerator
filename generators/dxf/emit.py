@@ -15,10 +15,12 @@ from .assemble import Sheet
 
 ALIGN = {"ML": TextEntityAlignment.MIDDLE_LEFT, "MR": TextEntityAlignment.MIDDLE_RIGHT,
          "MC": TextEntityAlignment.MIDDLE_CENTER, "BC": TextEntityAlignment.BOTTOM_CENTER,
-         "TC": TextEntityAlignment.TOP_CENTER, "BL": TextEntityAlignment.BOTTOM_LEFT}
+         "TC": TextEntityAlignment.TOP_CENTER, "BL": TextEntityAlignment.BOTTOM_LEFT,
+         "BR": TextEntityAlignment.BOTTOM_RIGHT}
 MALIGN = {"ML": MTextEntityAlignment.MIDDLE_LEFT, "MR": MTextEntityAlignment.MIDDLE_RIGHT,
           "MC": MTextEntityAlignment.MIDDLE_CENTER, "BC": MTextEntityAlignment.BOTTOM_CENTER,
-          "TC": MTextEntityAlignment.TOP_CENTER, "BL": MTextEntityAlignment.BOTTOM_LEFT}
+          "TC": MTextEntityAlignment.TOP_CENTER, "BL": MTextEntityAlignment.BOTTOM_LEFT,
+          "BR": MTextEntityAlignment.BOTTOM_RIGHT}
 FALLBACK_FONT = "Arial"   # только для знаков, которых нет в шрифте мастерской (например «°»)
 
 
@@ -56,6 +58,7 @@ def build_doc(sheet: Sheet, lib_dxf: Path) -> DxfDocument:
 
     fm = fontmetrics.current()
     full = sheet.all
+    full.extend(sheet.frame)
     for ins in full.inserts:
         layer = "ITP_VYNOSKA" if ins.block == "ITP_VYNOSKA" else "ITP_UGO"
         attribs = {"layer": layer, "rotation": ins.pl.rotation}
@@ -79,9 +82,11 @@ def build_doc(sheet: Sheet, lib_dxf: Path) -> DxfDocument:
         text = fm.clean(t.text)
         if fm.missing(text):
             mt = msp.add_mtext(_mtext_with_fallback(text, fm),
-                               dxfattribs={"layer": t.layer, "style": "ITP_GOST", "char_height": t.height})
+                               dxfattribs={"layer": t.layer, "style": "ITP_GOST", "char_height": t.height,
+                                           "rotation": t.meta.get("rotation", 0)})
             mt.set_location(t.pos, attachment_point=MALIGN[t.align])
             continue
-        msp.add_text(text, height=t.height, dxfattribs={"layer": t.layer, "style": "ITP_GOST"}) \
+        msp.add_text(text, height=t.height,
+                     dxfattribs={"layer": t.layer, "style": "ITP_GOST", "rotation": t.meta.get("rotation", 0)}) \
            .set_placement(t.pos, align=ALIGN[t.align])
     return doc

@@ -45,7 +45,7 @@
         {"block": "ITP_KRAN_SHAR", "role": "hw_valve"},
         {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$hot"}}
       ]}],
-      "end": {"open": 14, "label": "в систему ГВС", "arrow": true}}},
+      "end": {"open": 14, "label": "В систему ГВС", "arrow": true}}},
 
     {"run": {"id": "cw", "pipe": "$cold", "flow": "reverse",
       "start": {"port": "HX.s_in"},
@@ -57,7 +57,7 @@
         {"block": "ITP_KRAN_SHAR", "role": "cw_valve"},
         {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$cold"}}
       ]}],
-      "end": {"open": 14, "label": "от водопровода", "arrow": true}}},
+      "end": {"open": 14, "label": "От водопровода", "arrow": true}}},
 
     {"run": {"id": "circ", "pipe": "$circ", "flow": "reverse",
       "start": {"node": "cw.circ"},
@@ -76,6 +76,6 @@
           {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$circ"}}
         ]}
       ],
-      "end": {"open": 14, "label": "циркуляция ГВС", "arrow": true}}}
+      "end": {"open": 14, "label": "Циркуляция ГВС", "arrow": true}}}
   ]
 }

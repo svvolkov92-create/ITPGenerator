@@ -18,6 +18,7 @@ from generators.dxf.dsl import LayoutError
 from generators.dxf.emit import build_doc
 from generators.dxf.manifest import Manifest
 from generators.dxf.model import ProjectModel
+from generators.dxf.pickmap import pick_map
 from generators.dxf.spec import write_xlsx
 from generators.dxf.svgview import render_svg
 
@@ -81,6 +82,8 @@ class Engine:
             "spec": [{k: v for k, v in asdict(r).items() if k != "keys"} for r in sheet.spec],
             "warnings": sheet.warnings,
             "counts": {"elements": len(counted), "positions": len(sheet.spec)},
+            "format": sheet.format.name if sheet.format else "",
+            "pick": pick_map(sheet),
             "ms": round((time.perf_counter() - t0) * 1000),
         }
 

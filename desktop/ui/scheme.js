@@ -27,7 +27,7 @@ function show(p) {
   $('#sTitle').textContent = p.title ? `Схема · ${p.title}` : 'Схема';
   document.title = p.title ? `Схема · ${p.title} — ИТП-Конструктор` : 'Схема — ИТП-Конструктор';
   $('#sFoot').innerHTML = g.state === 'ok'
-    ? `<span>Шаблон <b style="color:var(--ink)">${esc(p.template)}</b></span><span>Элементов ${p.elements ?? '—'} · позиций ${p.positions ?? '—'}</span>
+    ? `<span>Шаблон <b style="color:var(--ink)">${esc(p.template)}</b></span><span>Формат ${esc(p.format || '—')}</span><span>Элементов ${p.elements ?? '—'} · позиций ${p.positions ?? '—'}</span>
        <span>Проверки 7.4: ${p.bad ? `<b style="color:var(--err)">ошибок ${p.bad}</b>` : 'пройдены'}</span>`
     : '';
   draw();

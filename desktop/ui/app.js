@@ -36,8 +36,10 @@ const EXAMPLE = () => ({
   equipmentDefaults: {ITP_KRAN_SHAR: {PN: '16'}, ITP_ZADVIZHKA: {PN: '16'}, ITP_FILTR: {PN: '16'}, ITP_GRYAZEVIK: {PN: '16'},
     ITP_KLAPAN_OBR: {PN: '16'}, ITP_VSTAVKA: {PN: '16'}, ITP_KLAPAN_REG_M: {PN: '16'}, ITP_KLAPAN_EM: {PN: '16'},
     ITP_MANOMETR: {DIAP: '0–1,6 МПа'}, ITP_TERMOMETR: {DIAP: '0–160 °C'}},
-  equipment: {}
+  equipment: {},
+  sheet: {format: 'авто', org: 'ООО ПМ «Тандем»', dev: '', chk: '', nk: '', gip: ''}
 });
+const FORMATS = ['авто', 'А3', 'А2', 'А1', 'А0', 'А3×3', 'А3×4', 'А2×3', 'А2×4', 'А1×3'];
 
 const S = {
   d: EXAMPLE(), step: 'object', role: 'eng', regime: 'P1', path: null, dirty: false, editDec: null,
@@ -77,14 +79,15 @@ function templateId() {
 function toModel() {
   const d = D();
   return {
-    project: {code: d.project.code || 'без шифра', object: d.project.name || 'объект', city: d.project.city, stage: d.project.stage, address: d.project.addr},
+    project: {code: d.project.code || 'без шифра', object: d.project.name || 'объект', city: d.project.city, stage: d.project.stage, address: d.project.addr,
+      organization: d.sheet.org || '', signatures: {'Разраб.': d.sheet.dev, 'Пров.': d.sheet.chk, 'Н.контр.': d.sheet.nk, 'ГИП': d.sheet.gip}},
     version: `версия ${d.ver}`,
     tech_conditions: {network_curve: {t_out_design: d.project.tout, tau1: d.tu.tau1, tau2: d.tu.tau2, cutoff: d.tu.cut, break_point: d.tu.brk, table: d.tu.table},
       required_scheme: {heating: d.tu.reqHeat || null, gvs: d.tu.reqGvs || null}, rdd: !!d.tu.rdd},
     circuits: d.circuits.map(c => ({id: c.id, type: MAP.type[c.type], name: c.name, pipes: String(c.pipes).split('/').map(s => s.trim()),
       q_kw: c.q, t_supply: c.t1, t_return: c.t2, connection: MAP.conn[c.conn], hx_redundancy: MAP.hx[c.hx], pump_redundancy: MAP.pump[c.pump]})),
     gvs: {q_max_kw: d.gvs.qmax, q_avg_kw: d.gvs.qavg, t_hot: d.gvs.th, t_cold_winter: d.gvs.tcw, t_cold_summer: d.gvs.tcs, circ_pump_redundancy: MAP.pump[d.gvs.circPump]},
-    scheme: {template: templateId()},
+    scheme: {template: templateId(), sheet_format: d.sheet.format === 'авто' ? 'auto' : d.sheet.format},
     equipment_defaults: d.equipmentDefaults, equipment: d.equipment, results: {}
   };
 }
@@ -103,7 +106,7 @@ async function runGen() {
   try {
     const r = await call('generate', {model: toModel()});
     Object.assign(S.gen, {state: 'ok', svg: r.svg, msg: '', ms: r.ms, at: Date.now(), checks: r.checks, checksOk: r.checks_ok,
-      spec: r.spec, template: r.template, warnings: r.warnings, counts: r.counts});
+      spec: r.spec, template: r.template, warnings: r.warnings, counts: r.counts, pick: r.pick, format: r.format});
   } catch (e) {
     Object.assign(S.gen, {state: 'error', msg: (e.kind === 'layout' ? 'Схема не укладывается в шаблон|' : e.kind === 'model' ? 'Не хватает данных для схемы|' : 'Ошибка модуля схемы|') + e.message});
   }
@@ -130,7 +133,7 @@ function drawPane() {
   svgInto($('#pView'), S.pane.zoom);
   const bad = g.checks.filter(c => !c.ok).length;
   $('#pFoot').innerHTML = g.state === 'ok'
-    ? `<span>Шаблон <b style="color:var(--ink)">${esc(g.template)}</b></span><span>Элементов ${g.counts?.elements ?? '—'} · позиций ${g.counts?.positions ?? '—'}</span>
+    ? `<span>Шаблон <b style="color:var(--ink)">${esc(g.template)}</b></span><span>Формат ${esc(g.format || '—')}</span><span>Элементов ${g.counts?.elements ?? '—'} · позиций ${g.counts?.positions ?? '—'}</span>
        <span>Проверки 7.4: <a data-go="check">${bad ? `ошибок ${bad}` : 'пройдены'}</a></span>`
     : '';
   bindGo($('#pFoot'));
@@ -146,9 +149,9 @@ const schemeCh = TAURI?.event ? null : new BroadcastChannel('itp-scheme');
 let schemeWin = false;
 function schemePayload() {
   const g = S.gen, d = D();
-  return {kind: 'gen', gen: {state: g.state, svg: g.svg, msg: g.msg, at: g.at}, statusText: genStatusText(g),
+  return {kind: 'gen', gen: {state: g.state, svg: g.svg, msg: g.msg, at: g.at, pick: g.pick}, statusText: genStatusText(g),
     title: [d.project.code, d.project.name].filter(Boolean).join(' · '), template: g.template,
-    elements: g.counts?.elements, positions: g.counts?.positions, bad: g.checks.filter(c => !c.ok).length};
+    elements: g.counts?.elements, positions: g.counts?.positions, bad: g.checks.filter(c => !c.ok).length, format: g.format};
 }
 function pushScheme(p) {
   if (!schemeWin) return;
@@ -254,7 +257,7 @@ const opts = (list, cur) => list.map(o => `<option${o === cur ? ' selected' : ''
 /* ---------- страницы ---------- */
 const P = {};
 P.object = () => {
-  const p = D().project, t = D().tu;
+  const p = D().project, t = D().tu, sh = D().sheet;
   return `<div class="ph"><div><h1>Объект и технические условия</h1><p>Данные из ТУ теплоснабжающей организации. Схема внизу обновляется после каждой правки.</p></div>
   <div class="zoom"><span class="muted">Давление в</span><select class="inp" id="punit" style="width:auto">${opts(Object.keys(PK), punit)}</select></div></div>
   <div class="grid2">
@@ -267,6 +270,14 @@ P.object = () => {
   ${fld('Стадия', `<select class="inp" data-s="project.stage">${opts(['П', 'Р'], p.stage)}</select>`, 'ввод')}
   ${fld('ТСО', `<input class="inp" data-s="project.tso" value="${esc(p.tso)}">`, 'ввод')}
   ${fld('Номер и дата ТУ', `<input class="inp" data-s="project.tuNo" value="${esc(p.tuNo)}">`, 'ввод')}
+  </div></section>
+  <section class="card"><h2>Лист схемы <small>основная надпись, ГОСТ Р 21.101 форма 3</small></h2><div class="cb">
+  ${fld('Формат', `<select class="inp" data-s="sheet.format">${opts(FORMATS, sh.format)}</select>`, 'ГОСТ 2.301', 'авто — наименьший, на который помещается схема')}
+  ${fld('Организация', `<input class="inp" data-s="sheet.org" value="${esc(sh.org)}">`, 'ввод')}
+  ${fld('Разработал', `<input class="inp" data-s="sheet.dev" value="${esc(sh.dev)}">`, 'ввод')}
+  ${fld('Проверил', `<input class="inp" data-s="sheet.chk" value="${esc(sh.chk)}">`, 'ввод')}
+  ${fld('Нормоконтроль', `<input class="inp" data-s="sheet.nk" value="${esc(sh.nk)}">`, 'ввод')}
+  ${fld('ГИП', `<input class="inp" data-s="sheet.gip" value="${esc(sh.gip)}">`, 'ввод')}
   </div></section>
   <section class="card"><h2>Давления в точке подключения <small>расч. · мин. · макс.</small></h2><div class="cb">
   ${fld('Подающий трубопровод P1', p3('p1'))}${fld('Обратный трубопровод P2', p3('p2'))}
@@ -339,7 +350,7 @@ P.scheme = () => {
    <td style="min-width:220px;font-size:13px">${esc(x.cond)}</td><td style="font-size:13px;min-width:160px">${esc(x.b)}</td>
    <td>${x.opts && !approved() ? `<button class="btn sm" data-ov="${x.k}">${o ? 'Изменить' : 'Переопределить'}</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div></section>
-  <section class="card full"><h2>Схема <small>колёсико с Ctrl — масштаб, мышью — перемещение</small></h2><div class="view" id="fView"></div></section>`;
+  <section class="card full"><h2>Схема <small>щелчок по элементу — параметры, колёсико с Ctrl — масштаб, мышью — перемещение</small></h2><div class="view" id="fView"></div></section>`;
 };
 P.calc = () => {
   TR.clear(); trN = 0;

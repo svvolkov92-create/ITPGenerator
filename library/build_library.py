@@ -20,7 +20,7 @@ import ezdxf
 from ezdxf.enums import TextEntityAlignment
 from ezdxf import bbox as ezbbox
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 OUT = Path(__file__).parent          # библиотека пишется рядом с исходником (library/)
 FONT_FILE = "GOST_type_B.ttf"       # шрифт мастерской, ГОСТ 2.304 тип Б (library/fonts)
 
@@ -56,8 +56,9 @@ for n, (pat, d) in LINETYPES.items():
 # ---------------------------------------------------------------- слои
 SERVICE_LAYERS = [
     # имя, ACI, вес (0.01 мм), тип линии, печать, назначение
-    # ГОСТ 2.303, 21.206 п. 3.7, 21.208 п. 6.2: УГО и трубопроводы — сплошная толстая основная (s = 0,5 мм),
-    # линии связи, выноски, надписи — сплошная тонкая (s/3…s/2).
+    # ГОСТ 2.303, 21.206 п. 3.7, 21.208 п. 6.2: УГО и трубопроводы — сплошная толстая основная,
+    # линии связи, выноски, надписи — сплошная тонкая (s/3…s/2). Трубопроводы — 0,7 мм, УГО — 0,5 мм:
+    # трубы читаются как основа схемы (так принято в проектах мастерской), обозначения не теряются.
     ("ITP_UGO", 7, 50, "Continuous", True, "Вставки блоков УГО — основная линия"),
     ("ITP_PORT", 1, 13, "Continuous", False, "Порты блоков (служебный, не печатается)"),
     ("ITP_TEXT", 7, 18, "Continuous", True, "Надписи, таблица параметров"),
@@ -65,6 +66,8 @@ SERVICE_LAYERS = [
     ("ITP_IMPULS", 7, 25, "ITP_IMPULS", True, "Импульсные линии регуляторов — штриховая тонкая"),
     ("ITP_SIGNAL", 7, 25, "Continuous", True, "Линии связи автоматики — сплошная тонкая (ГОСТ 21.208 п. 6.2)"),
     ("ITP_LEGEND", 7, 18, "Continuous", True, "Сетка листа условных обозначений"),
+    ("ITP_FORMAT", 7, 50, "Continuous", True, "Рамка листа и основная надпись — основная линия (ГОСТ Р 21.101)"),
+    ("ITP_FORMAT_THIN", 7, 25, "Continuous", True, "Внешняя граница формата, тонкие линии основной надписи"),
 ]
 # Обозначения трубопроводов — ГОСТ 21.205-2016, раздел 4, табл. 15–17 (сверено по тексту стандарта).
 # Т11…Т19 и Т21…Т29 — диапазоны для систем по п. 1 табл. 17 (разные контуры отопления и вентиляции).
@@ -94,7 +97,7 @@ for n, aci, lw, lt, plot, desc in SERVICE_LAYERS:
     lay.description = desc
 for code, desc, aci in PIPE_STYLES:
     lay = doc.layers.add(pipe_layer(code), color=aci, linetype="Continuous")
-    lay.dxf.lineweight = 50
+    lay.dxf.lineweight = 70
     lay.description = f"{code} — {desc}"
 
 # ---------------------------------------------------------------- геометрия
@@ -688,13 +691,13 @@ manifest = {
         },
         "text": {"style": STYLE, "font": FONT_FILE, "font_dir": "fonts", "height_main": TH,
                  "height_in_symbol": TH_S, "height_position": TH_POS, "height_heading": 3.5},
-        "lines": {"main_mm": 0.5, "thin_mm": 0.25, "basis": "ГОСТ 2.303-68; ГОСТ 21.206-2012 п. 3.7; ГОСТ 21.208-2013 п. 6.2"},
+        "lines": {"pipe_mm": 0.7, "main_mm": 0.5, "thin_mm": 0.25, "basis": "ГОСТ 2.303-68; ГОСТ 21.206-2012 п. 3.7; ГОСТ 21.208-2013 п. 6.2"},
         "norms": [G205, G206, G208, "ГОСТ 2.303-68", "ГОСТ 2.304-81", "ГОСТ 2.316-2008", "ГОСТ Р 21.101-2026", "ГОСТ 21.110-2013"],
     },
     "layers": [dict(name=n, aci=a, lineweight_mm=lw / 100, linetype=lt, plot=p, purpose=d)
                for n, a, lw, lt, p, d in SERVICE_LAYERS],
     "linetypes": [dict(name=n, pattern=p, description=d) for n, (p, d) in LINETYPES.items()],
-    "pipe_styles": [dict(code=c, name=d, layer=pipe_layer(c), aci=a, lineweight_mm=0.5,
+    "pipe_styles": [dict(code=c, name=d, layer=pipe_layer(c), aci=a, lineweight_mm=0.7,
                          note="ГОСТ 21.205-2016 разд. 4 (сверено по тексту)")
                     for c, d, a in PIPE_STYLES],
     "blocks": [blk.meta for blk in Block.registry],
