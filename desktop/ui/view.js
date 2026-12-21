@@ -8,6 +8,9 @@ const SchemeView = (() => {
   const clamp = z => Math.min(8, Math.max(1, z));
   const SRC = {calc: 'расчёт', pre: 'предв.', tu: 'ТУ', cfg: 'настройка', pick: 'подбор', ref: 'справочник', none: 'нет данных', in: ''};
   const STATUS = {ok: ['подобрано', 'p-ok'], pre: ['предварительно', 'p-pre'], none: ['нет данных', 'p-none']};
+  /** «8,59 т/ч» → число и единица мельче: числа читаются столбиком, единица не спорит с числом. */
+  const NU = /^([−\-]?\d[\d\s]*(?:,\d+)?(?:\s*(?:\/|…|–|→)\s*[−\-]?\d[\d\s]*(?:,\d+)?)*)\s+([^\d]{1,14})$/;
+  const numUnit = v => { const m = NU.exec(String(v ?? '')); return m ? `${esc(m[1])}<small class="un">${esc(m[2])}</small>` : esc(v); };
 
   function draw(host, g, zoom) {
     host._g = g;
@@ -34,7 +37,7 @@ const SchemeView = (() => {
   function panZoom(view, getZ, setZ) {
     let d = null;
     view.onpointerdown = e => {
-      if (e.button || e.target.closest('.pk-card')) return;
+      if (e.button || e.target.closest('.pk-card,.pk-pin,.mini')) return;
       d = {x: e.clientX, y: e.clientY, l: view.scrollLeft, t: view.scrollTop, moved: false};
       view.classList.add('grab'); view.setPointerCapture(e.pointerId);
     };
@@ -115,7 +118,7 @@ const SchemeView = (() => {
   }
   /** Рамки поверх схемы: выбранный элемент и дополнительные (list — [{rect, cls, label, pad}]). */
   function overlays(host, list) {
-    host.querySelectorAll('.pk-hl,.pk-mod').forEach(n => n.remove());
+    host.querySelectorAll('.pk-hl,.pk-mod,.pk-st,.pk-pin,.pk-chg').forEach(n => n.remove());
     if (!host._g?.pick || !host.querySelector('svg')) return;
     const all = [...(list || [])];
     if (host._sel?.type === 'el') all.push({rect: host._sel.rect, cls: 'pk-hl', pad: 1.2});
@@ -124,6 +127,8 @@ const SchemeView = (() => {
       const d = document.createElement('div'); d.className = o.cls;
       Object.assign(d.style, {left: a.left + 'px', top: a.top + 'px', width: b.left - a.left + 'px', height: b.top - a.top + 'px'});
       if (o.label) d.innerHTML = `<span>${esc(o.label)}</span>`;
+      if (o.data) for (const [k, v] of Object.entries(o.data)) d.dataset[k] = v;
+      if (o.title) d.title = o.title;
       host.appendChild(d);
     }
   }
@@ -156,7 +161,7 @@ const SchemeView = (() => {
     const st = c && STATUS[c.status];
     let body;
     if (c && c.groups.length) {
-      body = c.groups.map(g => `<div class="kg">${esc(g.name)}</div>${g.rows.map(r => `<div class="kr ${r.bad ? 'bad' : r.src === 'calc' ? 'c' : ''}"${r.formula ? ` title="${esc(r.formula)}"` : ''}><span class="nm">${esc(r.name)}</span><span class="v">${esc(r.value)}</span>${srcChip(r.src)}</div>`).join('')}`).join('')
+      body = c.groups.map(g => `<div class="kg">${esc(g.name)}</div>${g.rows.map(r => `<div class="kr ${r.bad ? 'bad' : r.src === 'calc' ? 'c' : ''}"${r.formula ? ` title="${esc(r.formula)}"` : ''}><span class="nm">${esc(r.name)}</span><span class="v">${numUnit(r.value)}</span>${srcChip(r.src)}</div>`).join('')}`).join('')
         + c.warnings.map(w => `<div class="kw">${esc(w)}</div>`).join('');
     } else if (e.params.length) {
       body = `<div class="kg">Атрибуты</div>${e.params.map(p => `<div class="kr"><span class="nm">${esc(p.name)}</span><span class="v">${esc(p.value)}</span><span class="src-empty"></span></div>`).join('')}`;
@@ -196,5 +201,5 @@ const SchemeView = (() => {
   });
 
   return {draw, panZoom, clamp, step: (z, dir) => dir === 0 ? 1 : clamp(z * (dir > 0 ? 1.25 : 0.8)),
-    overlays, focus, boxOf, cardHtml, srcChip, SRC, STATUS, esc};
+    overlays, focus, boxOf, cardHtml, srcChip, numUnit, place, SRC, STATUS, esc};
 })();

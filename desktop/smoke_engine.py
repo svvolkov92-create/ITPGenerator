@@ -34,6 +34,9 @@ with tempfile.TemporaryDirectory() as d:
     ol = call("questionnaires", model=model, path=str(Path(d) / "Опросные листы.xlsx"))
     assert Path(ol["path"]).stat().st_size > 0 and ol["count"] > 0
     print("questionnaires ok", ol["count"])
+    imp = call("import_questionnaires", model=model, path=ol["path"])
+    assert len(imp["positions"]) == ol["count"]
+    print("import_questionnaires ok", len(imp["positions"]))
 p.stdin.close()
 assert p.wait(timeout=10) == 0
 print("OK")
