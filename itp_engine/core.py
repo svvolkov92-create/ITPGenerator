@@ -11,6 +11,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from generators.dxf.answers import read_answers, reconcile
 from generators.dxf.assemble import build_sheet
 from generators.dxf.calcparams import CalcError
 from generators.dxf.checks import run_checks, save_protocol
@@ -53,6 +54,20 @@ def _model(data: dict) -> ProjectModel:
         raise UserError("Исходные данные не прошли проверку модели:\n" + "\n".join(lines), "model") from exc
 
 
+def _summary(sheet, counted: list, calc_warnings: list[str], n_quest: int, pr) -> dict:
+    """Итоги варианта — для сравнения вариантов схемы в программе."""
+    h = sheet.hydro
+    hx = [i.meta["calc"] for i in counted if i.block == "ITP_TO_PLAST" and i.meta.get("calc") is not None]
+    return {"g_net": round(h.g_net, 3) if h else None,
+            "f_total": round(sum(e.need.get("F", 0) for e in hx), 2), "hx": len(hx),
+            "pumps": sum(1 for i in counted if i.block == "ITP_NASOS"),
+            "positions": len(sheet.spec), "elements": len(counted),
+            "format": sheet.format.name if sheet.format else "",
+            "warnings": len(calc_warnings) + len(sheet.warnings),
+            "checks_failed": sum(1 for c in pr.checks if not c["ok"]),
+            "questionnaires": n_quest}
+
+
 class Engine:
     def __init__(self, root: Path | None = None):
         self.root = root or resource_root()
@@ -76,6 +91,8 @@ class Engine:
         svg = render_svg(doc, self.manifest.font_path)
         pr = run_checks(sheet)
         counted = [i for i in sheet.d.inserts if self.manifest.block(i.block).counted]
+        calc_warnings = sheet.hydro.all_warnings() if sheet.hydro else []
+        n_quest = len(pending(sheet.spec))
         return {
             "svg": svg,
             "template": sheet.template["id"],
@@ -83,8 +100,9 @@ class Engine:
             "checks": pr.checks,
             "checks_ok": pr.ok,
             "spec": spec_rows(sheet),
-            "questionnaires": len(pending(sheet.spec)),
-            "calc_warnings": sheet.hydro.all_warnings() if sheet.hydro else [],
+            "questionnaires": n_quest,
+            "calc_warnings": calc_warnings,
+            "summary": _summary(sheet, counted, calc_warnings, n_quest, pr),
             "warnings": sheet.warnings,
             "counts": {"elements": len(counted), "positions": len(sheet.spec)},
             "format": sheet.format.name if sheet.format else "",
@@ -131,6 +149,27 @@ class Engine:
             raise UserError("Опросные листы не нужны: у всех позиций есть данные подбора или расчёта.", "empty")
         return {"path": str(target), "count": n, "folder": str(target.parent)}
 
+    def import_questionnaires(self, model: dict, path: str) -> dict:
+        """Заполненные опросные листы → предложения по подбору со сверкой с текущим расчётом.
+        В проект ничего не пишет: применяет инженер после просмотра."""
+        m = _model(model)
+        try:
+            sheets, legacy = read_answers(Path(path))
+        except ValueError as exc:
+            raise UserError(str(exc), "file") from exc
+        sheet = self._sheet(m)
+        out = reconcile(sheet, sheets, legacy)
+        out["path"] = str(path)
+        return out
+
+    def _sheet(self, m: ProjectModel):
+        try:
+            return build_sheet(m, self.root)
+        except LayoutError as exc:
+            raise UserError(str(exc), "layout") from exc
+        except CalcError as exc:
+            raise UserError(str(exc), "model") from exc
+
     def save(self, path: str, project: dict) -> dict:
         data = {"format": FILE_FORMAT, "format_version": 1, "app_version": VERSION, "project": project}
         target = Path(path)
@@ -162,7 +201,8 @@ class Engine:
         args = req.get("args") or {}
         commands: dict[str, Callable[..., dict]] = {"ping": self.ping, "generate": self.generate,
                                                     "export": self.export, "save": self.save, "open": self.open,
-                                                    "questionnaires": self.questionnaires}
+                                                    "questionnaires": self.questionnaires,
+                                                    "import_questionnaires": self.import_questionnaires}
         fn = commands.get(cmd)
         if fn is None:
             return {"id": rid, "ok": False, "kind": "protocol", "error": f"неизвестная команда {cmd!r}"}

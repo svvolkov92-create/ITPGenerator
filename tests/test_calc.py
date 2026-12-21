@@ -171,7 +171,7 @@ def test_questionnaires(sheet, tmp_path):
     n = write_questionnaires(sheet.spec, path, sheet.model, "0.0")
     assert n == len(items) > 0
     wb = load_workbook(path)
-    assert wb.sheetnames[0] == "Перечень" and len(wb.sheetnames) == n + 1
+    assert wb.sheetnames[0] == "Перечень" and len(wb.sheetnames) == n + 2 and wb["_itp"].sheet_state == "hidden"
     hx = next(name for name in wb.sheetnames if "Теплообменник" in name)
     text = " ".join(str(c.value) for row in wb[hx].iter_rows() for c in row if c.value)
     assert "Заполняет производитель" in text and "Расход греющей воды" in text and "Число пластин" in text

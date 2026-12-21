@@ -2,9 +2,13 @@
 
 Один файл XLSX: лист «Перечень» и по листу на позицию. Исходные данные — расчётные параметры элемента
 (calcparams.py) с источником; что заполняет производитель — по типу оборудования.
+
+Для загрузки ответов обратно (answers.py) в файле есть скрытый лист «_itp» — какие элементы схемы стоят
+за каждым опросным листом, — и скрытый столбец F с кодом поля у каждой строки раздела 2.
 """
 from __future__ import annotations
 
+import json
 import re
 from datetime import date
 from pathlib import Path
@@ -25,6 +29,11 @@ COMMON = {"hx": [("Рабочая среда", "вода (сетевая / во�
           "rdd": [("Среда", "сетевая вода"), ("Давление условное PN", "16"), ("Температура среды до", "150 °C")],
           "safety": [("Среда", "вода")], "meter": [("Тип системы", "закрытая, независимое присоединение")],
           "auto": [], "generic": []}
+
+
+META_SHEET = "_itp"
+META_FORMAT = "itp-constructor-questionnaires"
+CODE_COL = 6          # скрытый столбец F: код поля строки «Заполняет производитель»
 
 
 def pending(rows: list[SpecRow]) -> list[SpecRow]:
@@ -74,11 +83,13 @@ def write_questionnaires(rows: list[SpecRow], path: Path, model: ProjectModel, a
     for w, col in zip([5, 24, 6, 60, 6, 34, 60], "ABCDEFG", strict=True):
         idx.column_dimensions[col].width = w
 
-    used: set[str] = {"Перечень"}
+    used: set[str] = {"Перечень", META_SHEET}
+    meta: list[list] = []
     for n, r in enumerate(items, 1):
         ec: ElementCalc = r.calc  # type: ignore[assignment]
         name = sheet_name(r, used)
-        idx.append([n, name, r.pos, r.name, r.qty, ", ".join(r.kontur), "; ".join(ec.ask[:4])])
+        meta.append([name, r.pos, r.block, json.dumps(sorted(set(r.keys)), ensure_ascii=False), ec.kind, r.name])
+        idx.append([n, name, r.pos, r.name, r.qty, ", ".join(r.kontur), "; ".join(a for a, _ in ec.ask[:4])])
         for c in idx[idx.max_row]:
             c.border, c.alignment = border, wrap
         idx.cell(idx.max_row, 2).hyperlink = f"#'{name}'!A1"
@@ -127,12 +138,13 @@ def write_questionnaires(rows: list[SpecRow], path: Path, model: ProjectModel, a
         ws.append(["№", "Параметр", "Значение", "", "Примечание"])
         for c in ws[ws.max_row]:
             c.font, c.border = bold, border
-        for k, item in enumerate(ec.ask or ASK["generic"], 1):
-            ws.append([k, item, "", "", ""])
-            for c in ws[ws.max_row]:
+        for k, (item, code) in enumerate(ec.ask or ASK["generic"], 1):
+            ws.append([k, item, "", "", "", code])
+            for c in ws[ws.max_row][:5]:
                 c.border, c.alignment = border, wrap
             for cn in (3, 4, 5):
                 ws.cell(ws.max_row, cn).fill = fill_ask
+        ws.column_dimensions["F"].hidden = True
         ws.append([])
         for line in ("Источник «предв.» — оценка предварительного расчёта, уточняется при подборе; «расчёт» — по "
                      "исходным данным проекта; «ТУ» — технические условия теплоснабжающей организации.",
@@ -146,6 +158,12 @@ def write_questionnaires(rows: list[SpecRow], path: Path, model: ProjectModel, a
         ws.page_setup.fitToWidth = 1
         ws.sheet_properties.pageSetUpPr.fitToPage = True
         ws.page_setup.fitToHeight = 0
+    ms = wb.create_sheet(META_SHEET)
+    ms.append([META_FORMAT, 1, app_version, p.code, today])
+    ms.append(["sheet", "pos", "block", "keys", "kind", "name"])
+    for line in meta:
+        ms.append(line)
+    ms.sheet_state = "hidden"
     path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(path)
     return len(items)

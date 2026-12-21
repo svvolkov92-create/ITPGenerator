@@ -5,6 +5,7 @@ view — габарит, по которому построен SVG (лист п
 """
 from __future__ import annotations
 
+from .answers import FIELDS, calc_hint, edit_codes
 from .assemble import Sheet
 from .svgview import MARGIN
 
@@ -20,11 +21,19 @@ ATTR_NAMES = {"MARKA": "Тип, марка", "DN": "Условный прохо�
 def spec_rows(sheet: Sheet) -> list[dict]:
     """Строки спецификации для программы: с состоянием подбора и расчётными параметрами."""
     out = []
+    m = sheet.model
     for r in sheet.spec:
-        out.append({"pos": r.pos, "section": r.section, "name": r.name, "marka": r.marka, "code": r.code,
+        keys = sorted({k for k in r.keys if k})
+        eq = {**m.equipment_defaults.get(r.block, {}), **(m.equipment.get(keys[0], {}) if keys else {})}
+        kind = r.calc.kind if r.calc is not None else "generic"
+        fields = [{"code": c, "label": FIELDS[c][0], "unit": FIELDS[c][1], "value": eq.get(c, ""),
+                   "calc": calc_hint(c, r.calc)}
+                  for c in edit_codes(kind, set(sheet.man.block(r.block).tags))] if r.block else []
+        out.append({"fields": fields, "info": eq.get("INFO", ""), "pos": r.pos, "section": r.section,
+                    "name": r.name, "marka": r.marka, "code": r.code,
                     "vendor": r.vendor, "unit": r.unit, "qty": r.qty, "mass": r.mass, "note": r.note,
                     "status": r.status, "summary": r.summary, "kontur": r.kontur, "block": r.block,
-                    "keys": sorted(set(r.keys)), "calc": r.calc.as_dict() if r.calc is not None else None})
+                    "keys": keys, "calc": r.calc.as_dict() if r.calc is not None else None})
     return out
 
 
