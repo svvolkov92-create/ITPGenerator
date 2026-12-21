@@ -5,7 +5,7 @@
 """
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class _Open(BaseModel):
@@ -29,6 +29,10 @@ class TechConditions(_Open):
     rdd: bool = True                    # регулятор перепада давления на вводе (M03)
     p1: float | None = None             # давление в подающем в точке подключения, МПа (расчётное)
     p2: float | None = None             # давление в обратном, МПа
+    p1_min: float | None = None         # диапазоны по ТУ: худшие случаи для РДД, подпитки, шкал манометров
+    p1_max: float | None = None
+    p2_min: float | None = None
+    p2_max: float | None = None
     pst: float | None = None            # статическое давление, МПа
 
 
@@ -37,7 +41,7 @@ class Circuit(_Open):
     type: str                           # heating | ventilation | floor | other
     name: str
     pipes: list[str]
-    q_kw: float
+    q_kw: float = Field(gt=0)
     t_supply: float
     t_return: float
     connection: str = "auto"            # auto | independent | dependent
@@ -47,6 +51,14 @@ class Circuit(_Open):
     dp_system_kpa: float | None = None  # сопротивление системы (по ОВ)
     h_top_m: float | None = None        # отметка верхней точки системы над ИТП
     volume_l: float | None = None       # объём воды в системе
+    p_allow_mpa: float | None = Field(default=None, gt=0)   # допустимое рабочее давление системы (приборы, ТО)
+
+    @model_validator(mode="after")
+    def _temps(self) -> Circuit:
+        if self.t_supply <= self.t_return:
+            raise ValueError(f"контур {self.id}: температура подачи {self.t_supply} °C должна быть выше "
+                             f"температуры обратной {self.t_return} °C")
+        return self
 
     @field_validator("pipes")
     @classmethod
@@ -64,8 +76,33 @@ class Circuit(_Open):
         return self.q_kw / 2 if self.hx_redundancy == "2x50" else self.q_kw
 
 
+class GvsZone(_Open):
+    """Вторая (верхняя) зона ГВС: свой теплообменник (ступени), циркуляция и подача холодной воды
+    повысительными насосами — в составе ИТП (подбираются здесь) или от насосной водоснабжения
+    (давление и расход — исходные данные)."""
+    name: str = "ГВС, 2-я зона"
+    q_max_kw: float = Field(gt=0)
+    q_avg_kw: float | None = None
+    q_circ_kw: float | None = None
+    h_required_m: float | None = None   # требуемый напор ГВС зоны на выходе из ИТП
+    pipes: dict[str, str] = Field(default_factory=lambda: {"hot": "Т3.2", "circ": "Т4.2", "cold": "В1.2"})
+    hx_redundancy: str = "1x100"
+    circ_pump_redundancy: str = "1+1"
+    booster: str = "itp"                # itp — насосы в ИТП; external — в насосной водоснабжения
+    booster_redundancy: str = "1+1"
+    ext_p_mpa: float | None = Field(default=None, gt=0)    # давление ХВС зоны на вводе в ИТП (от насосной)
+    ext_g_m3h: float | None = Field(default=None, gt=0)    # расход от насосной
+
+    @field_validator("booster")
+    @classmethod
+    def _booster(cls, v: str) -> str:
+        if v not in ("itp", "external"):
+            raise ValueError("повысительные насосы: itp (в составе ИТП) или external (в насосной водоснабжения)")
+        return v
+
+
 class Gvs(_Open):
-    q_max_kw: float
+    q_max_kw: float = Field(gt=0)
     q_avg_kw: float | None = None
     t_hot: float = 60
     t_cold_winter: float = 5
@@ -74,7 +111,18 @@ class Gvs(_Open):
     hx_redundancy: str = "1x100"
     circ_pump_redundancy: str = "1+1"
     q_circ_kw: float | None = None      # теплопотери циркуляции
-    h_cold_m: float | None = None       # гарантированный напор ХВС на вводе
+    q_includes_circ: bool = True        # Qмакс из раздела ВК уже включает теплопотери (СП 30)
+    h_cold_m: float | None = None       # гарантированный (минимальный) напор ХВС на вводе
+    h_cold_max_m: float | None = None   # наибольший напор ХВС на вводе — для Pнастр и шкал
+    h_required_m: float | None = None   # требуемый напор ГВС (1-я зона) на выходе из ИТП
+    zone2: GvsZone | None = None
+
+    @model_validator(mode="after")
+    def _temps(self) -> Gvs:
+        if self.t_hot <= self.t_cold_winter:
+            raise ValueError(f"температура горячей воды {self.t_hot} °C должна быть выше холодной "
+                             f"{self.t_cold_winter} °C")
+        return self
 
 
 class Scheme(_Open):
@@ -84,16 +132,16 @@ class Scheme(_Open):
 
 class CalcSettings(_Open):
     """Допущения предварительного расчёта (страница «Расчёт» программы)."""
-    v_max: float = 1.2                  # скорость воды для выбора DN, м/с
-    dp_valve_kpa: float = 25            # потери на регулирующем клапане
-    dp_hx_kpa: float = 20               # допустимые потери в теплообменнике по каждой стороне
-    dp_itp_kpa: float = 15              # потери в трубопроводах и арматуре ИТП
-    auth_min: float = 0.5               # минимальный авторитет регулирующего клапана
-    hx_k: float = 5000                  # коэффициент теплопередачи для оценки площади, Вт/(м²·К)
-    hx_reserve_pct: float = 10          # запас поверхности теплообмена
-    dt_min: float = 5                   # недогрев на теплообменнике, °C
-    pump_margin_pct: float = 10         # запас напора насоса
-    t_gvs_return: float = 30            # греющая вода после ТО ГВС в точке излома, °C
+    v_max: float = Field(default=1.2, gt=0)             # скорость воды для выбора DN, м/с
+    dp_valve_kpa: float = Field(default=25, gt=0)       # потери на регулирующем клапане, не менее
+    dp_hx_kpa: float = Field(default=20, ge=0)          # допустимые потери в теплообменнике по каждой стороне
+    dp_itp_kpa: float = Field(default=15, ge=0)         # потери в трубопроводах и арматуре ИТП
+    auth_min: float = Field(default=0.5, ge=0, lt=1)    # минимальный авторитет регулирующего клапана
+    hx_k: float = Field(default=5000, gt=0)             # коэффициент теплопередачи для оценки площади, Вт/(м²·К)
+    hx_reserve_pct: float = Field(default=10, ge=0)     # запас поверхности теплообмена
+    dt_min: float = Field(default=5, gt=0)              # недогрев на теплообменнике, °C
+    pump_margin_pct: float = Field(default=10, ge=0)    # запас напора насоса
+    t_gvs_return: float = 30            # греющая вода после ТО ГВС (одноступенчатая схема) в точке излома, °C
 
 
 class ProjectModel(_Open):

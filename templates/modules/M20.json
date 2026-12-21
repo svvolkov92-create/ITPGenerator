@@ -53,16 +53,18 @@
         {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
         {"node": "circ"},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
+        {"if": "$booster_itp", "parallel": {"count": "$bst_count", "side": "D", "spacing": 16, "items": [{"block": "ITP_KRAN_SHAR", "role": "bst_valve"}, {"block": "ITP_KLAPAN_OBR", "role": "bst_check"}, {"block": "ITP_VSTAVKA", "role": "bst_flex"}, {"block": "ITP_NASOS", "role": "bst_pump", "sig": "controller"}, {"block": "ITP_VSTAVKA", "role": "bst_flex"}, {"block": "ITP_KRAN_SHAR", "role": "bst_valve"}]}},
+        {"tap": {"block": "ITP_MANOMETR", "role": "pi"}, "if": "$booster_itp"},
         {"block": "ITP_KLAPAN_OBR", "role": "cw_check"},
         {"block": "ITP_KRAN_SHAR", "role": "cw_valve"},
         {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$cold"}}
       ]}],
-      "end": {"open": 14, "label": "От водопровода", "arrow": true}}},
+      "end": {"open": 14, "label": "{cold_label}", "arrow": true}}},
 
     {"run": {"id": "circ", "pipe": "$circ", "flow": "reverse",
       "start": {"node": "cw.circ"},
       "legs": [
-        {"dir": "D", "len": 24},
+        {"dir": "D", "len": "$circ_drop"},
         {"dir": "R", "items": [
           {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
           {"parallel": {"count": "$pump_count", "side": "D", "spacing": 14, "items": [

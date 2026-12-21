@@ -114,19 +114,25 @@ def _instances(sheet: Sheet, slot: dict) -> list[tuple[str, dict]]:
             sheet.expected_codes.update(c.pipes)
         return out
     if slot["slot"] == "gvs":
-        g = m.gvs
-        if g is None:
-            return []
-        n = 2 if g.hx_redundancy.startswith("2") else 1
-        res = m.results.get("GVS", {})
-        sheet.expected_codes.update(g.pipes.values())
-        return [("GVS", {**base, "dn": _module_dn(sheet, "GVS"),
-                         "hot": g.pipes["hot"], "circ": g.pipes["circ"], "cold": g.pipes["cold"],
-                         "kontur": "ГВС", "hx_count": n, "hx_q": fmt(g.q_max_kw if n == 1 or g.hx_redundancy == "2x100"
-                                                                     else g.q_max_kw / 2),
-                         "hx1_q": fmt(res.get("q_stage1_kw", "")), "hx2_q": fmt(res.get("q_stage2_kw", "")),
-                         "hx_tail": 8 if n == 1 else 8 + mo, "hx_side": 6 if n == 1 else mo + 6,
-                         "pump_count": pump_count(g.circ_pump_redundancy)})]
+        assert sheet.hydro is not None
+        out = []
+        for z in sheet.hydro.zones.values():        # одна или две зоны ГВС — по модулю на зону
+            n = 2 if z.hx_redundancy.startswith("2") else 1
+            sheet.expected_codes.update(z.pipes.values())
+            st1, st2 = z.hx.get("hx_stage1"), z.hx.get("hx_stage2")
+            bst = z.booster == "itp"
+            out.append((z.id, {**base, "dn": _module_dn(sheet, z.id),
+                               "hot": z.pipes["hot"], "circ": z.pipes["circ"], "cold": z.pipes["cold"],
+                               "kontur": z.name, "hx_count": n,
+                               "hx_q": fmt(round(z.q_hx if n == 1 or z.hx_redundancy == "2x100" else z.q_hx / 2)),
+                               "hx1_q": fmt(round(st1.q)) if st1 else "", "hx2_q": fmt(round(st2.q)) if st2 else "",
+                               "hx_tail": 8 if n == 1 else 8 + mo, "hx_side": 6 if n == 1 else mo + 6,
+                               "pump_count": pump_count(z.circ_redundancy),
+                               "booster_itp": bst, "bst_count": pump_count(z.booster_redundancy),
+                               "circ_drop": 40 if bst else 24,
+                               "cold_label": "От насосной водоснабжения" if z.booster == "external"
+                               else "От водопровода"}))
+        return out
     raise LayoutError(f"шаблон {tmpl['id']}: неизвестный слот {slot['slot']}")
 
 
@@ -148,7 +154,7 @@ def build_sheet(model: ProjectModel, root: Path) -> Sheet:
     layout = {**DEFAULT_LAYOUT, **tmpl.get("layout", {})}
     sheet = Sheet(man, model, tmpl, layout)
     sheet.hydro = Hydro(model)
-    sheet.dns = pipe_dns(model)
+    sheet.dns = pipe_dns(model, sheet.hydro)
     grid = float(layout["grid"])
     mains = {x["id"]: x for x in tmpl["mains"]}
     sheet.expected_codes.update(x["pipe"] for x in tmpl["mains"])
@@ -516,22 +522,24 @@ def _parameter_table(sheet: Sheet) -> None:
         return fmt(core) if core else (f(calc, 2) if calc else "-")
 
     rows: list[list] = [["Контур", "Трубопроводы", "Q, кВт", "График, °C", "G (Р1), т/ч"]]
-    q_total = sum(c.q_kw for c in m.circuits) + (m.gvs.q_max_kw if m.gvs else 0)
+    q_total = sum(c.q_kw for c in m.circuits) + sum(z.q_max for z in hy.zones.values())
     rows.append(["Тепловая сеть", "Т1/Т2", fmt(round(q_total, 1)),
                  f"{fmt(nc.get('tau1', ''))}/{fmt(nc.get('tau2', ''))}" if nc else "", g_of("network", hy.g_net)])
     for c in m.circuits:
         rows.append([c.name, "/".join(c.pipes), fmt(c.q_kw), f"{fmt(c.t_supply)}/{fmt(c.t_return)}",
                      g_of(c.id, hy.circ[c.id].g_sec)])
     if m.gvs:
-        g = m.gvs
-        rows.append(["Горячее водоснабжение", f"{g.pipes['hot']}/{g.pipes['circ']}", fmt(g.q_max_kw),
-                     f"{fmt(g.t_hot)}/{fmt(g.t_cold_winter)}", g_of("GVS", hy.g_hot)])
+        for z in hy.zones.values():
+            title = "Горячее водоснабжение" + (z.name.removeprefix("ГВС") if len(hy.zones) > 1 else "")
+            rows.append([title, f"{z.pipes['hot']}/{z.pipes['circ']}", fmt(z.q_max),
+                         f"{fmt(m.gvs.t_hot)}/{fmt(m.gvs.t_cold_winter)}", g_of(z.id, z.g_hot)])
     yb, tw = _table(sheet, x0, y0, "Таблица параметров теплоносителя", [64, 30, 20, 28, 26], rows,
                 "G — предварительный расчёт; при наличии — результаты расчётного ядра")
     # теплообменники: параметры, по которым их подбирает производитель
     hx_rows: list[list] = [["Поз.", "Назначение", "Q, кВт", "Греющая, °C", "G гр., т/ч",
                             "Нагреваемая, °C", "G нагр., т/ч", "Кол., шт.", "Запас F, %"]]
-    items = [(f"{cid}.hx", cc.hx) for cid, cc in hy.circ.items()] + [(f"GVS.{r}", hx) for r, hx in hy.gvs_hx.items()]
+    items = [(f"{cid}.hx", cc.hx) for cid, cc in hy.circ.items()]
+    items += [(f"{z.id}.{r}", hx) for z in hy.zones.values() for r, hx in sorted(z.hx.items(), reverse=True)]
     for key, hx in items:
         hx_rows.append([("", {"pos_of": key}), hx.title, f(hx.q, 0), f"{f(hx.tg1, 0)}/{f(hx.tg2, 0)}",
                         f(hx.g_heat, 2), f"{f(hx.th1, 0)}/{f(hx.th2, 0)}", f(hx.g_cold, 2), str(hx.count),
@@ -548,8 +556,12 @@ def _parameter_table(sheet: Sheet) -> None:
     sheet.d.texts.append(TextP("Примечания", (nx, ny + 3), 3.5, "BL", "ITP_TEXT", {"kind": "notes"}))
     notes = list(sheet.template.get("notes", []))
     if sheet.dns:
-        notes.append(f"Условные проходы (DN) — предварительные, по скорости воды не более {fmt(m.calc.v_max)} м/с; "
-                     "уточняются гидравлическим расчётом.")
+        notes.append(f"Условные проходы (DN) — предварительные, по скорости воды не более {fmt(m.calc.v_max)} м/с "
+                     "(внутренний диаметр стальных труб по ГОСТ 3262 и ГОСТ 10704); уточняются гидравлическим "
+                     "расчётом.")
+    if any(z.booster == "external" for z in hy.zones.values()):
+        notes.append("Повысительные насосы холодной воды 2-й зоны ГВС — в насосной водоснабжения (раздел ВК); "
+                     "давление и расход на вводе в ИТП — по исходным данным.")
     for k, note in enumerate(notes, 1):
         note = note.replace("{library_version}", sheet.man.version)
         sheet.d.texts.append(TextP(f"{k}. {note}", (nx, ny - 4 - (k - 1) * 6), 2.5, "ML", "ITP_TEXT",

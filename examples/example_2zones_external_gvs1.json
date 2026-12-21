@@ -1,0 +1,146 @@
+{
+ "_note": "Две зоны ГВС: повысительные насосы 2-й зоны в насосной водоснабжения.",
+ "project": {
+  "code": "00.00.00-ИТП",
+  "object": "Жилой дом со встроенными помещениями",
+  "city": "Хабаровск",
+  "stage": "Р",
+  "address": "г. Хабаровск",
+  "organization": "ООО ПМ «Тандем»",
+  "signatures": {}
+ },
+ "version": "версия 1",
+ "tech_conditions": {
+  "network_curve": {
+   "t_out_design": -29,
+   "tau1": 130,
+   "tau2": 70,
+   "cutoff": 110,
+   "break_point": 70,
+   "table": [
+    [
+     -29,
+     110,
+     59
+    ],
+    [
+     0,
+     82,
+     46
+    ],
+    [
+     8,
+     70,
+     41
+    ]
+   ],
+   "break_t_out": 8
+  },
+  "required_scheme": {
+   "heating": "independent",
+   "gvs": null
+  },
+  "rdd": true,
+  "p1": 0.7,
+  "p2": 0.35,
+  "pst": 0.45,
+  "p1_min": 0.65,
+  "p1_max": 0.75,
+  "p2_min": 0.3,
+  "p2_max": 0.4
+ },
+ "circuits": [
+  {
+   "id": "C1",
+   "type": "heating",
+   "name": "Отопление жилой части",
+   "pipes": [
+    "Т11",
+    "Т21"
+   ],
+   "q_kw": 450,
+   "t_supply": 80,
+   "t_return": 60,
+   "connection": "auto",
+   "hx_redundancy": "2x100",
+   "pump_redundancy": "1+1",
+   "dp_system_kpa": 25,
+   "h_top_m": 48,
+   "volume_l": 4500,
+   "p_allow_mpa": 1.0
+  },
+  {
+   "id": "C2",
+   "type": "heating",
+   "name": "Отопление встроенных помещений",
+   "pipes": [
+    "Т12",
+    "Т22"
+   ],
+   "q_kw": 120,
+   "t_supply": 80,
+   "t_return": 60,
+   "connection": "auto",
+   "hx_redundancy": "1x100",
+   "pump_redundancy": "1+1",
+   "dp_system_kpa": 20,
+   "h_top_m": 6,
+   "volume_l": 900,
+   "p_allow_mpa": 0.6
+  }
+ ],
+ "gvs": {
+  "q_max_kw": 220,
+  "q_avg_kw": 140,
+  "t_hot": 60,
+  "t_cold_winter": 5,
+  "t_cold_summer": 15,
+  "circ_pump_redundancy": "1+1",
+  "q_circ_kw": 18,
+  "h_cold_m": 35,
+  "h_required_m": 28,
+  "h_cold_max_m": 45,
+  "zone2": {
+   "name": "ГВС, 2-я зона",
+   "q_max_kw": 180,
+   "q_circ_kw": 14,
+   "h_required_m": 62,
+   "booster": "external",
+   "booster_redundancy": "1+1",
+   "ext_p_mpa": 0.68,
+   "ext_g_m3h": 3.5
+  }
+ },
+ "scheme": {
+  "template": "IND_GVS1",
+  "sheet_format": "auto"
+ },
+ "equipment_defaults": {
+  "ITP_KRAN_SHAR": {
+   "PN": "16"
+  },
+  "ITP_ZADVIZHKA": {
+   "PN": "16"
+  },
+  "ITP_FILTR": {
+   "PN": "16"
+  },
+  "ITP_GRYAZEVIK": {
+   "PN": "16"
+  },
+  "ITP_KLAPAN_OBR": {
+   "PN": "16"
+  },
+  "ITP_VSTAVKA": {
+   "PN": "16"
+  },
+  "ITP_KLAPAN_REG_M": {
+   "PN": "16"
+  },
+  "ITP_KLAPAN_EM": {
+   "PN": "16"
+  }
+ },
+ "equipment": {},
+ "results": {}
+}

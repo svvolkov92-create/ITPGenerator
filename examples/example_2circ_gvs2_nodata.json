@@ -33,7 +33,8 @@
      70,
      41
     ]
-   ]
+   ],
+   "break_t_out": 8
   },
   "required_scheme": {
    "heating": "independent",
@@ -42,7 +43,11 @@
   "rdd": true,
   "p1": 0.7,
   "p2": 0.35,
-  "pst": 0.45
+  "pst": 0.45,
+  "p1_min": 0.65,
+  "p1_max": 0.75,
+  "p2_min": 0.3,
+  "p2_max": 0.4
  },
  "circuits": [
   {
@@ -61,7 +66,8 @@
    "pump_redundancy": "1+1",
    "dp_system_kpa": 25,
    "h_top_m": 48,
-   "volume_l": 4500
+   "volume_l": 4500,
+   "p_allow_mpa": 1.0
   },
   {
    "id": "C2",
@@ -79,7 +85,8 @@
    "pump_redundancy": "1+1",
    "dp_system_kpa": 20,
    "h_top_m": 6,
-   "volume_l": 900
+   "volume_l": 900,
+   "p_allow_mpa": 0.6
   }
  ],
  "gvs": {
@@ -90,7 +97,9 @@
   "t_cold_summer": 15,
   "circ_pump_redundancy": "1+1",
   "q_circ_kw": 30,
-  "h_cold_m": 30
+  "h_cold_m": 35,
+  "h_required_m": 28,
+  "h_cold_max_m": 45
  },
  "scheme": {
   "template": "IND_GVS2M",
@@ -120,12 +129,6 @@
   },
   "ITP_KLAPAN_EM": {
    "PN": "16"
-  },
-  "ITP_MANOMETR": {
-   "DIAP": "0–1,6 МПа"
-  },
-  "ITP_TERMOMETR": {
-   "DIAP": "0–160 °C"
   }
  },
  "equipment": {},

@@ -12,6 +12,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from generators.dxf.assemble import build_sheet
+from generators.dxf.calcparams import CalcError
 from generators.dxf.checks import run_checks, save_protocol
 from generators.dxf.dsl import LayoutError
 from generators.dxf.emit import build_doc
@@ -69,6 +70,8 @@ class Engine:
             sheet = build_sheet(m, self.root)
         except LayoutError as exc:
             raise UserError(str(exc), "layout") from exc
+        except CalcError as exc:
+            raise UserError(str(exc), "model") from exc
         doc = build_doc(sheet, self.lib_dxf)
         svg = render_svg(doc, self.manifest.font_path)
         pr = run_checks(sheet)
@@ -81,6 +84,7 @@ class Engine:
             "checks_ok": pr.ok,
             "spec": spec_rows(sheet),
             "questionnaires": len(pending(sheet.spec)),
+            "calc_warnings": sheet.hydro.all_warnings() if sheet.hydro else [],
             "warnings": sheet.warnings,
             "counts": {"elements": len(counted), "positions": len(sheet.spec)},
             "format": sheet.format.name if sheet.format else "",
@@ -95,6 +99,8 @@ class Engine:
             sheet = build_sheet(m, self.root)
         except LayoutError as exc:
             raise UserError(str(exc), "layout") from exc
+        except CalcError as exc:
+            raise UserError(str(exc), "model") from exc
         dxf = Path(path)
         if dxf.suffix.lower() != ".dxf":
             dxf = dxf.with_name(dxf.name + ".dxf")
@@ -115,6 +121,8 @@ class Engine:
             sheet = build_sheet(m, self.root)
         except LayoutError as exc:
             raise UserError(str(exc), "layout") from exc
+        except CalcError as exc:
+            raise UserError(str(exc), "model") from exc
         target = Path(path)
         if target.suffix.lower() != ".xlsx":
             target = target.with_name(target.name + ".xlsx")

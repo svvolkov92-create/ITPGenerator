@@ -4,7 +4,7 @@
   "connection": "independent",
   "mains": [
     {"id": "T1", "pipe": "Т1", "y": 0,   "flow": "R"},
-    {"id": "T2", "pipe": "Т2", "y": -30, "flow": "L"}
+    {"id": "T2", "pipe": "Т2", "y": -34, "flow": "L"}
   ],
   "slots": [
     {"slot": "inlet",   "module": "M00_inlet", "mains": {"net_supply": "T1", "net_return": "T2"}},

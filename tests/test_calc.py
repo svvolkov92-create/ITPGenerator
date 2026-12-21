@@ -7,6 +7,7 @@ from openpyxl import load_workbook
 
 from generators.dxf import calcparams as cp
 from generators.dxf.assemble import build_sheet
+from generators.dxf.model import ProjectModel
 from generators.dxf.questionnaire import pending, write_questionnaires
 from generators.dxf.spec import write_xlsx
 
@@ -48,14 +49,56 @@ def test_circuit_calc_matches_formulas(sheet):
     assert cc.hx.tg1 == 110 and cc.hx.tg2 == 65                 # τ1 по таблице при −29, τ2 = t2 + δmin
     assert cc.g_net == pytest.approx(3.6 * 450 / (4.19 * 45), rel=1e-6)
     assert cc.head == pytest.approx((25 + 20 + 15) / 9.81 * 1.1, rel=1e-6)
-    assert cc.auth >= 0.5
+    assert cc.valve.auth >= 0.5
+    p2 = cc.regimes["P2"]                                         # точка излома: +8 °C, τ1 = 70
+    assert p2.tau1 == 70 and p2.t1 == pytest.approx(38.7, abs=0.1) and p2.tau2 == pytest.approx(38.8, abs=0.1)
 
 
-def test_network_flow_counts_only_gvs_second_stage(sheet):
+def test_return_above_schedule_is_reported(sheet):
+    """τ2 после ТО 65 °C при графике ТСО 59 °C (Р1) — предупреждение, не молчаливое допущение."""
+    assert any("возврат в сеть в режиме Р1" in w for w in sheet.hydro.circ["C1"].warnings)
+
+
+def test_two_stage_heat_balance(sheet):
+    """I ступень: греющий поток — обратная вода отопления в изломе + вода после II ступени; выход — по балансу."""
     h = sheet.hydro
-    st2 = h.gvs_hx["hx_stage2"]
-    assert h.g_net == pytest.approx(sum(c.g_net for c in h.circ.values()) + st2.g_heat)
-    assert h.gvs_hx["hx_stage1"].q + st2.q == pytest.approx(380)
+    z = h.zones["GVS"]
+    st1, st2 = z.hx["hx_stage1"], z.hx["hx_stage2"]
+    g_o, t_o = h._heating_break()
+    assert st1.g_heat == pytest.approx(g_o + st2.g_heat)
+    q_in = cp.K_FLOW ** -1 * st1.g_heat * (st1.tg1 - st1.tg2)       # кВт, отданные греющей водой
+    assert q_in == pytest.approx(st1.q, rel=1e-6)
+    assert st1.q + st2.q == pytest.approx(380)
+    assert st1.th2 == pytest.approx(st2.th1)                        # вода после I ступени входит во II
+
+
+def test_network_flow_is_max_over_regimes(sheet):
+    h = sheet.hydro
+    heat_p1 = sum(c.regimes["P1"].g_net for c in h.circ.values())
+    heat_p2 = sum(c.regimes["P2"].g_net for c in h.circ.values())
+    gvs = h.zones["GVS"]
+    assert h.g_net == pytest.approx(max(heat_p1 + gvs.g_net_p1, heat_p2 + gvs.g_net_break))
+    assert h.g_net < heat_p1 + gvs.g_net_break                     # не сумма максимумов разных режимов
+
+
+def test_rdd_uses_min_available_head_and_all_valves(sheet):
+    h = sheet.hydro
+    assert h.dpv_max == pytest.approx(max([c.valve.dp for c in h.circ.values()] + [h.zones["GVS"].valve.dp, 25]))
+    r = rows(by_key(sheet, "INLET.rdd").meta["calc"])
+    assert r["Располагаемый напор наименьший"].value == "250 кПа"   # 0,65 − 0,40
+
+
+def test_safety_and_tank_from_allowable_pressure(sheet):
+    cc = sheet.hydro.circ["C1"]
+    assert cc.pset == 1.0 and cc.pset_src == "in"
+    assert 300 < cc.tank_v < 450                                    # Vv учтён, Pк = 0,9·Pнастр
+
+
+def test_manometer_scale_by_pressure(sheet):
+    m = by_key(sheet, "INLET.pi")
+    assert m.attrs["DIAP"] == "0–1,6 МПа"                           # P1 макс. 0,75 ≤ 2/3·1,6
+    sec = [i for i in sheet.d.inserts if i.meta.get("key") == "C2.pi" and i.meta.get("tap_on") == "Т12"][0]
+    assert sec.attrs["DIAP"] == "0–0,4 МПа"                         # 0,17 МПа: в пределах 1/3…2/3 шкалы
 
 
 def test_every_spec_element_has_calc_and_empty_attrs_filled(sheet):
@@ -70,7 +113,7 @@ def test_every_spec_element_has_calc_and_empty_attrs_filled(sheet):
 
 def test_branch_dn_follows_circuit_flow_not_main(sheet):
     """Ответвление сети на ТО контура C2 — по расходу C2, а не по магистрали Т1."""
-    assert by_key(sheet, "C2.ps_valve").attrs["DN"] == "32"
+    assert by_key(sheet, "C2.ps_valve").attrs["DN"] == "25"
     assert by_key(sheet, "INLET.inlet_valve").attrs["DN"] == sheet.dns["Т1"].split()[-1]
 
 
@@ -139,3 +182,47 @@ def test_engine_questionnaires_command(tmp_path):
     model = json.loads(NODATA.read_text(encoding="utf-8"))
     r = Engine().handle({"id": 1, "cmd": "questionnaires", "args": {"model": model, "path": str(tmp_path / "ol")}})
     assert r["ok"] and r["result"]["count"] > 0 and r["result"]["path"].endswith(".xlsx")
+
+
+@pytest.mark.parametrize("patch, msg", [
+    (lambda m: m["gvs"].update(t_hot=5), "горячей воды"),
+    (lambda m: m["tech_conditions"]["network_curve"].update(break_point=41), "нагрев невозможен"),
+    (lambda m: m["calc"].update(v_max=0), "v_max"),
+    (lambda m: m["circuits"][0].update(t_supply=60), "выше температуры обратной"),
+    (lambda m: m["circuits"][0].update(t_supply=115, t_return=70), "нагрев невозможен"),
+])
+def test_bad_inputs_give_message_not_crash(patch, msg):
+    from itp_engine.core import Engine
+    model = json.loads(NODATA.read_text(encoding="utf-8"))
+    model.setdefault("calc", {})
+    patch(model)
+    r = Engine().handle({"id": 1, "cmd": "generate", "args": {"model": model}})
+    assert not r["ok"] and r["kind"] == "model" and msg in r["error"], r
+
+
+ZONES = ROOT / "examples" / "example_2zones_booster_itp.json"
+
+
+def test_two_zones_booster_in_itp():
+    sh = build_sheet(load_model(ZONES), ROOT)
+    h = sh.hydro
+    assert set(h.zones) == {"GVS", "GVS2"}
+    z2 = h.zones["GVS2"]
+    need = 62 + (2 * 20 + 15) / 9.81
+    assert z2.bst_h == pytest.approx((need - sh.model.gvs.h_cold_m) * 1.1)   # минус гарантированный напор ХВС
+    pumps = [i for i in sh.d.inserts if i.meta.get("key") == "GVS2.bst_pump"]
+    assert len(pumps) == 2 and pumps[0].attrs["H"] == cp.f(z2.bst_h, 0)
+    assert {"Т3.2", "Т4.2", "В1.2"} <= {p.code for p in sh.d.polys if p.kind == "pipe"}
+    st1 = [z.hx["hx_stage1"] for z in h.zones.values()]
+    assert st1[0].tg2 == pytest.approx(st1[1].tg2)                 # общий поток обратной воды, один выход
+
+
+def test_two_zones_external_station():
+    data = json.loads(ZONES.read_text(encoding="utf-8"))
+    data["gvs"]["zone2"].update(booster="external", ext_p_mpa=0.5, ext_g_m3h=1.0)
+    sh = build_sheet(ProjectModel.model_validate(data), ROOT)
+    z2 = sh.hydro.zones["GVS2"]
+    assert not [i for i in sh.d.inserts if i.meta.get("key") == "GVS2.bst_pump"]
+    assert z2.p_cold == pytest.approx(0.5 / cp.MPA_PER_M)
+    assert any("не хватает" in w for w in z2.warnings) and any("расход от насосной" in w for w in z2.warnings)
+    assert any("насосной" in t.text for t in sh.d.texts if t.meta.get("kind") == "label")
