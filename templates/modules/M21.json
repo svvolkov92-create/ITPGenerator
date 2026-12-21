@@ -20,7 +20,7 @@
     {"place": {"id": "HX2", "block": "ITP_TO_PLAST", "anchor": "p_in", "at": {"run_end": "ps"},
       "role": "hx_stage2", "attrs": {"Q": "$hx2_q"},
       "port_pipes": {"p_in": "$net_sup", "p_out": "$net_ret", "s_in": "$hot", "s_out": "$hot"}}},
-    {"place": {"id": "HX1", "block": "ITP_TO_PLAST", "anchor": "p_in", "at": {"port": "HX2.p_in", "dy": -56},
+    {"place": {"id": "HX1", "block": "ITP_TO_PLAST", "anchor": "p_in", "at": {"port": "HX2.p_in", "dy": -62},
       "role": "hx_stage1", "attrs": {"Q": "$hx1_q"},
       "port_pipes": {"p_in": "$net_ret", "p_out": "$net_ret", "s_in": "$cold", "s_out": "$hot"}}},
 

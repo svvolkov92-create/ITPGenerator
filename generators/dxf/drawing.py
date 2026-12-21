@@ -8,10 +8,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from itertools import pairwise
 
+from . import fontmetrics
 from .geometry import Placement, Point, Rect, add, same
 from .manifest import Manifest
-
-TEXT_W = 0.72  # ширина символа в долях высоты для оценки габарита текста (шрифт ISOCPEUR)
 
 
 @dataclass
@@ -54,7 +53,7 @@ class TextP:
         return TextP(self.text, add(self.pos, (dx, dy)), self.height, self.align, self.layer, dict(self.meta))
 
     def rect(self) -> Rect:
-        w = max(len(self.text), 1) * self.height * TEXT_W
+        w = fontmetrics.current().width(self.text, self.height)
         h = self.height
         x, y = self.pos
         hx = {"L": (0, w), "R": (-w, 0), "C": (-w / 2, w / 2)}[self.align[1]]

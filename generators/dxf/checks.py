@@ -8,6 +8,7 @@ from typing import cast
 
 import ezdxf
 
+from . import fontmetrics
 from .assemble import Sheet
 from .drawing import InsertP, TextP
 from .geometry import Rect
@@ -131,10 +132,10 @@ def run_checks(sheet: Sheet, dxf_path: Path | None = None) -> Protocol:
     for ins in full.inserts:
         if ins.block == "ITP_VYNOSKA":
             x, y = ins.pl.insert
-            texts.append((Rect(x + 6, y + 5.3, x + 12, y + 8.3), ins))
+            texts.append((Rect(x + 7, y + 5.3, x + 13, y + 9.3), ins))
         if ins.block == "ITP_MARKA_TRUB":
             x, y = ins.pl.insert
-            w = len(ins.attrs.get("CODE", "")) * 2.5 * 0.72
+            w = fontmetrics.current().width(ins.attrs.get("CODE", ""), 2.5)
             texts.append((Rect(x + 5 - w / 2, y - 1.25, x + 5 + w / 2, y + 1.25), ins))
     line_segs = [(a, b) for p in full.polys if p.kind in ("pipe", "signal", "impulse", "leader")
                  for a, b in p.segments()]
@@ -172,7 +173,9 @@ def run_checks(sheet: Sheet, dxf_path: Path | None = None) -> Protocol:
             scheme_pos.add(pos)
     errs += [f"позиция {p} спецификации отсутствует на схеме" for p in sorted(spec_pos - scheme_pos, key=int)]
     leader_pos = {i.attrs.get("POS") for i in sheet.leaders.inserts} | {t.text for t in sheet.leaders.texts}
-    errs += [f"позиция {p} без выноски" for p in sorted(scheme_pos - leader_pos - {""}, key=lambda s: int(s or 0))]
+    inside_pos = {i.attrs.get("POS") for i in full.inserts if man.block(i.block).pos_inside}
+    errs += [f"позиция {p} без выноски" for p in sorted(scheme_pos - leader_pos - inside_pos - {""},
+                                                       key=lambda s: int(s or 0))]
     qty = sum(r.qty for r in sheet.spec)
     counted = sum(1 for i in full.inserts if man.block(i.block).counted)
     if qty != counted:

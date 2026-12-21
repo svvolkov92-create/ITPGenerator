@@ -69,7 +69,7 @@ class Engine:
         except LayoutError as exc:
             raise UserError(str(exc), "layout") from exc
         doc = build_doc(sheet, self.lib_dxf)
-        svg = render_svg(doc)
+        svg = render_svg(doc, self.manifest.font_path)
         pr = run_checks(sheet)
         counted = [i for i in sheet.d.inserts if self.manifest.block(i.block).counted]
         return {

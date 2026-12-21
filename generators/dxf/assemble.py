@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import fontmetrics
 from .drawing import Drawing, InsertP, PolyP, TextP
 from .dsl import LayoutError, ModuleBuilder
 from .geometry import Placement, Point, Rect, rnd, snap_up
@@ -122,6 +123,7 @@ def _instances(sheet: Sheet, slot: dict) -> list[tuple[str, dict]]:
 # ---------------------------------------------------------------------- сборка
 def build_sheet(model: ProjectModel, root: Path) -> Sheet:
     man = Manifest(root / "library" / "ITP_UGO_manifest.json")
+    fontmetrics.use(man.font_path)
     tpath = root / "templates" / "topology" / f"{model.scheme.template}.json"
     if not tpath.exists():
         raise LayoutError(f"нет шаблона топологии {model.scheme.template}")
@@ -373,18 +375,19 @@ def _parameter_table(sheet: Sheet) -> None:
     q_total = sum(c.q_kw for c in m.circuits) + (m.gvs.q_max_kw if m.gvs else 0)
     rows.append(["Тепловая сеть", "Т1/Т2", fmt(round(q_total, 1)),
                  f"{fmt(nc.get('tau1', ''))}/{fmt(nc.get('tau2', ''))}" if nc else "",
-                 fmt(res.get("network", {}).get("G_t_h", "")) or "—"])
+                 fmt(res.get("network", {}).get("G_t_h", "")) or "-"])
     for c in m.circuits:
         rows.append([c.name, "/".join(c.pipes), fmt(c.q_kw), f"{fmt(c.t_supply)}/{fmt(c.t_return)}",
-                     fmt(res.get(c.id, {}).get("G_t_h", "")) or "—"])
+                     fmt(res.get(c.id, {}).get("G_t_h", "")) or "-"])
     if m.gvs:
         g = m.gvs
         rows.append(["Горячее водоснабжение", f"{g.pipes['hot']}/{g.pipes['circ']}", fmt(g.q_max_kw),
-                     f"{fmt(g.t_hot)}/{fmt(g.t_cold_winter)}", fmt(res.get("GVS", {}).get("G_t_h", "")) or "—"])
-    widths, h = [62, 30, 20, 26, 26], 7.0
+                     f"{fmt(g.t_hot)}/{fmt(g.t_cold_winter)}", fmt(res.get("GVS", {}).get("G_t_h", "")) or "-"])
+    # ГОСТ 2.316: заголовок таблицы над таблицей; высота строк 8 мм, текст 2,5 мм, заголовки 3,5 мм (ГОСТ 2.304)
+    widths, h = [64, 30, 20, 28, 26], 8.0
     tw = sum(widths)
-    sheet.d.texts.append(TextP("Таблица параметров теплоносителя (G — из расчётного ядра, «—» — расчёт не выполнен)",
-                               (x0, y0 + 3), 2.5, "BL", "ITP_TEXT", {"kind": "table"}))
+    sheet.d.texts.append(TextP("Таблица параметров теплоносителя",
+                               (x0, y0 + 3), 3.5, "BL", "ITP_TEXT", {"kind": "table"}))
     for r_i, row in enumerate(rows + [None]):
         y = y0 - r_i * h
         sheet.d.polys.append(PolyP([(x0, y), (x0 + tw, y)], "ITP_TEXT", "table"))
@@ -395,15 +398,18 @@ def _parameter_table(sheet: Sheet) -> None:
             sheet.d.texts.append(TextP(str(val), (x + 1.5, y - h / 2), 2.5, "ML", "ITP_TEXT", {"kind": "table"}))
             x += w
     yb = y0 - len(rows) * h
+    sheet.d.texts.append(TextP("G — из расчётного ядра; «-» — расчёт не выполнен", (x0, yb - 4), 2.5, "ML",
+                               "ITP_TEXT", {"kind": "table"}))
     x = x0
     for w in [0] + widths:
         x += w
         sheet.d.polys.append(PolyP([(x, y0), (x, yb)], "ITP_TEXT", "table"))
     ny = y0
     nx = x0 + tw + 20
-    sheet.d.texts.append(TextP("Примечания", (nx, ny + 3), 2.5, "BL", "ITP_TEXT", {"kind": "notes"}))
+    sheet.d.texts.append(TextP("Примечания", (nx, ny + 3), 3.5, "BL", "ITP_TEXT", {"kind": "notes"}))
     for k, note in enumerate(sheet.template.get("notes", []), 1):
-        sheet.d.texts.append(TextP(f"{k}. {note}", (nx, ny - 4 - (k - 1) * 5), 2.5, "ML", "ITP_TEXT",
+        note = note.replace("{library_version}", sheet.man.version)
+        sheet.d.texts.append(TextP(f"{k}. {note}", (nx, ny - 4 - (k - 1) * 6), 2.5, "ML", "ITP_TEXT",
                                    {"kind": "notes"}))
 
 
@@ -416,7 +422,7 @@ def _obstacles(sheet: Sheet) -> Obstacles:
         ob.add_rect(r.grow(0.6), ins)
     for p in sheet.d.polys:
         for a, b in p.segments():
-            ob.add_seg(a, b, None)
+            ob.add_seg(a, b, "pipe" if p.kind == "pipe" else None)
     for t in sheet.d.texts:
         ob.add_rect(t.rect().grow(0.6), None)
     return ob

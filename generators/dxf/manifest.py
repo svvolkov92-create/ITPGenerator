@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -38,6 +39,16 @@ class BlockDef:
     def counted(self) -> bool:
         return bool(self.spec.get("counted"))
 
+    @property
+    def pos_inside(self) -> bool:
+        """Позиция показывается внутри обозначения (приборы по ГОСТ 21.208), выноска не нужна."""
+        return any(a["tag"] == "POS" and a.get("visible") for a in self.attributes)
+
+    @property
+    def label_inside(self) -> bool:
+        """В контуре есть видимая надпись (FE, ТВ, ЩА): точку выноски ставим ниже неё."""
+        return any(a["tag"] != "POS" and a.get("visible") for a in self.attributes)
+
     def check_orientation(self, rotation: int, mirror: bool) -> None:
         if rotation % 360 not in self.allowed_rotations:
             raise ValueError(f"{self.name}: поворот {rotation}° не разрешён манифестом")
@@ -62,11 +73,28 @@ class BlockDef:
         return pl.rect(self.bbox)
 
 
+def find_font(name: str | None, own_dir: Path) -> Path | None:
+    """Файл чертёжного шрифта: папка библиотеки, ITP_FONT_DIR, затем шрифты Windows
+    (пользовательские и системные). Шрифт в репозиторий не кладётся — он не наш (© АСКОН)."""
+    if not name:
+        return None
+    local = os.environ.get("LOCALAPPDATA")
+    dirs = [own_dir, os.environ.get("ITP_FONT_DIR"),
+            Path(local) / "Microsoft" / "Windows" / "Fonts" if local else None,
+            Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"]
+    for d in dirs:
+        if d and (Path(d) / name).is_file():
+            return Path(d) / name
+    return None
+
+
 class Manifest:
     def __init__(self, path: Path):
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         self.path = Path(path)
         self.version = data["library"]["version"]
+        self.text = data["library"].get("text", {})
+        self.font_path = find_font(self.text.get("font"), self.path.parent / self.text.get("font_dir", "fonts"))
         self.layers = {lay["name"]: lay for lay in data["layers"]}
         self.pipe_styles = {p["code"]: p for p in data["pipe_styles"]}
         self.blocks: dict[str, BlockDef] = {}

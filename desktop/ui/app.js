@@ -376,7 +376,7 @@ function renderChrome() {
   $('#bSend').disabled = gip ? (!approved() && (c.e > 0 || g.state !== 'ok')) : d.status !== 'draft';
   $('#pane').hidden = !S.pane.show || S.step === 'scheme';
   $('#bPane').textContent = S.pane.show ? 'Скрыть схему' : 'Показать схему';
-  $('#foot').innerHTML = `<span>Модуль схемы: <b>${g.state === 'ok' ? `готов · ${fmt(g.ms / 1000, 1)} с` : g.state === 'error' ? 'ошибка' : g.state === 'msg' ? 'нет шаблона' : 'запуск'}</b></span><span>Библиотека УГО: <b>ITP_UGO 0.1.0</b></span><span>Шаблон: <b>${esc(templateId() || '—')}</b></span><span>Файл: <b>${esc(S.path || 'не сохранён')}</b></span>`;
+  $('#foot').innerHTML = `<span>Модуль схемы: <b>${g.state === 'ok' ? `готов · ${fmt(g.ms / 1000, 1)} с` : g.state === 'error' ? 'ошибка' : g.state === 'msg' ? 'нет шаблона' : 'запуск'}</b></span><span>Библиотека УГО: <b>ITP_UGO ${esc(S.libVersion || "—")}</b></span><span>Шаблон: <b>${esc(templateId() || '—')}</b></span><span>Файл: <b>${esc(S.path || 'не сохранён')}</b></span>`;
 }
 function renderPage() {
   const pg = $('#page');
@@ -514,7 +514,7 @@ if (TAURI?.window?.getCurrentWindow) {
 async function boot() {
   go(location.hash.slice(1) || 'object');
   for (let i = 0; i < 40; i++) {   // первый запуск модуля схемы из установленной программы — несколько секунд
-    try { await call('ping'); break; } catch (e) { if (i === 39) { Object.assign(S.gen, {state: 'error', msg: 'Модуль схемы не запустился|' + e.message}); drawPane(); return; } await new Promise(r => setTimeout(r, 500)); }
+    try { S.libVersion = (await call('ping')).library; break; } catch (e) { if (i === 39) { Object.assign(S.gen, {state: 'error', msg: 'Модуль схемы не запустился|' + e.message}); drawPane(); return; } await new Promise(r => setTimeout(r, 500)); }
   }
   runGen();
 }

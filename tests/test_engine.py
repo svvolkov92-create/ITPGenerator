@@ -4,6 +4,7 @@ import json
 from conftest import EXAMPLES, ROOT
 
 from generators.dxf.spec import render_name
+from itp_engine import VERSION
 from itp_engine.core import Engine
 
 ENGINE = Engine(ROOT)
@@ -12,7 +13,7 @@ MODEL = json.loads(next(p for p in EXAMPLES if "2circ" in p.stem).read_text(enco
 
 def test_ping():
     r = ENGINE.handle({"id": 7, "cmd": "ping"})
-    assert r == {"id": 7, "ok": True, "result": {"version": "0.1.0", "library": "0.1.0"}}
+    assert r == {"id": 7, "ok": True, "result": {"version": VERSION, "library": ENGINE.manifest.version}}
 
 
 def test_generate_returns_svg_checks_and_spec():

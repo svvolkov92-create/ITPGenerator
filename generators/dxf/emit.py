@@ -8,13 +8,29 @@ from pathlib import Path
 
 import ezdxf
 from ezdxf.document import Drawing as DxfDocument
-from ezdxf.enums import TextEntityAlignment
+from ezdxf.enums import MTextEntityAlignment, TextEntityAlignment
 
+from . import fontmetrics
 from .assemble import Sheet
 
 ALIGN = {"ML": TextEntityAlignment.MIDDLE_LEFT, "MR": TextEntityAlignment.MIDDLE_RIGHT,
          "MC": TextEntityAlignment.MIDDLE_CENTER, "BC": TextEntityAlignment.BOTTOM_CENTER,
          "TC": TextEntityAlignment.TOP_CENTER, "BL": TextEntityAlignment.BOTTOM_LEFT}
+MALIGN = {"ML": MTextEntityAlignment.MIDDLE_LEFT, "MR": MTextEntityAlignment.MIDDLE_RIGHT,
+          "MC": MTextEntityAlignment.MIDDLE_CENTER, "BC": MTextEntityAlignment.BOTTOM_CENTER,
+          "TC": MTextEntityAlignment.TOP_CENTER, "BL": MTextEntityAlignment.BOTTOM_LEFT}
+FALLBACK_FONT = "Arial"   # только для знаков, которых нет в шрифте мастерской (например «°»)
+
+
+def _mtext_with_fallback(text: str, fm: fontmetrics.FontMetrics) -> str:
+    """Текст MTEXT: недостающие в шрифте знаки — во вставке другого шрифта, остальное — шрифтом стиля."""
+    out = []
+    for ch in text:
+        if fm.has(ch) or ch.isspace():
+            out.append({"\\": "\\\\", "{": "\\{", "}": "\\}"}.get(ch, ch))
+        else:
+            out.append(f"{{\\f{FALLBACK_FONT}|b0|i0|c204|p34;{ch}}}")
+    return "".join(out)
 
 
 def write_dxf(sheet: Sheet, lib_dxf: Path, out: Path) -> None:
@@ -38,6 +54,7 @@ def build_doc(sheet: Sheet, lib_dxf: Path) -> DxfDocument:
     m = sheet.model
     doc.header["$PROJECTNAME"] = f"{m.project.code}"
 
+    fm = fontmetrics.current()
     full = sheet.all
     for ins in full.inserts:
         layer = "ITP_VYNOSKA" if ins.block == "ITP_VYNOSKA" else "ITP_UGO"
@@ -46,7 +63,7 @@ def build_doc(sheet: Sheet, lib_dxf: Path) -> DxfDocument:
             attribs["xscale"] = -1
         ref = msp.add_blockref(ins.block, ins.pl.insert, dxfattribs=attribs)
         if ins.attrs:
-            ref.add_auto_attribs(ins.attrs)
+            ref.add_auto_attribs({k: fm.clean(v) for k, v in ins.attrs.items()})
             for a in ref.attribs:
                 a.dxf.rotation = 0          # видимые атрибуты всегда горизонтально
                 a.dxf.layer = layer
@@ -59,6 +76,12 @@ def build_doc(sheet: Sheet, lib_dxf: Path) -> DxfDocument:
             continue
         msp.add_lwpolyline(p.points, dxfattribs={"layer": p.layer})
     for t in full.texts:
-        msp.add_text(t.text, height=t.height, dxfattribs={"layer": t.layer, "style": "ITP_GOST"}) \
+        text = fm.clean(t.text)
+        if fm.missing(text):
+            mt = msp.add_mtext(_mtext_with_fallback(text, fm),
+                               dxfattribs={"layer": t.layer, "style": "ITP_GOST", "char_height": t.height})
+            mt.set_location(t.pos, attachment_point=MALIGN[t.align])
+            continue
+        msp.add_text(text, height=t.height, dxfattribs={"layer": t.layer, "style": "ITP_GOST"}) \
            .set_placement(t.pos, align=ALIGN[t.align])
     return doc

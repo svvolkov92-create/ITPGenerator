@@ -6,3 +6,6 @@ out/
 dist-engine/
 build-engine/
 release/
+
+# Чертёжный шрифт GOST type B (© АСКОН) в репозиторий не кладём
+library/fonts/*.ttf
