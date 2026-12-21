@@ -7,13 +7,13 @@ name = "itp-constructor"
 version = "0.1.0"
 description = "ИТП-Конструктор: генератор принципиальной схемы ИТП в DXF (прототип, ТЗ раздел 7)"
 requires-python = ">=3.10"
-dependencies = ["ezdxf>=1.4", "pydantic>=2", "numpy", "openpyxl", "matplotlib"]
+dependencies = ["ezdxf>=1.4", "pydantic>=2", "numpy", "openpyxl", "pillow", "matplotlib"]
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff", "mypy"]
 
 [tool.setuptools.packages.find]
-include = ["generators*"]
+include = ["generators*", "itp_engine*"]
 
 [tool.ruff]
 line-length = 120

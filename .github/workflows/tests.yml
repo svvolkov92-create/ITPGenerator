@@ -10,6 +10,6 @@ jobs:
           python-version: "3.12"
       - run: pip install -e .[dev]
       - run: python library/validate_library.py library/ITP_UGO_library.dxf library/ITP_UGO_manifest.json
-      - run: ruff check generators tests
-      - run: mypy generators
+      - run: ruff check generators itp_engine tests desktop/smoke_engine.py
+      - run: mypy generators itp_engine
       - run: pytest -q

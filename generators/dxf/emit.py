@@ -7,6 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import ezdxf
+from ezdxf.document import Drawing as DxfDocument
 from ezdxf.enums import TextEntityAlignment
 
 from .assemble import Sheet
@@ -17,6 +18,11 @@ ALIGN = {"ML": TextEntityAlignment.MIDDLE_LEFT, "MR": TextEntityAlignment.MIDDLE
 
 
 def write_dxf(sheet: Sheet, lib_dxf: Path, out: Path) -> None:
+    build_doc(sheet, lib_dxf).saveas(out)
+
+
+def build_doc(sheet: Sheet, lib_dxf: Path) -> DxfDocument:
+    """Документ DXF в памяти — для записи в файл и для живого предпросмотра без файла."""
     doc = ezdxf.readfile(lib_dxf)
     msp = doc.modelspace()
     for e in list(msp):
@@ -55,4 +61,4 @@ def write_dxf(sheet: Sheet, lib_dxf: Path, out: Path) -> None:
     for t in full.texts:
         msp.add_text(t.text, height=t.height, dxfattribs={"layer": t.layer, "style": "ITP_GOST"}) \
            .set_placement(t.pos, align=ALIGN[t.align])
-    doc.saveas(out)
+    return doc

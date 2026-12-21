@@ -34,31 +34,52 @@ class SpecRow:
 UNIT_TOKEN = re.compile(r"^(м²|м³/ч|м|л|кВт|кПа|МПа|бар|°C|т/ч)[,;]?$")
 
 
-def render_name(template: str, attrs: dict[str, str]) -> str:
-    """Подставляет атрибуты. Слово с пустым атрибутом выпадает вместе со следующей за ним
-    единицей измерения: «F={F} м²» при пустом F не оставляет в строке «м²»."""
+def _render_clause(clause: str, attrs: dict[str, str], first: bool) -> tuple[str, bool, bool]:
+    """Подстановка в одну часть шаблона (между запятыми).
+
+    Возвращает (текст, все_атрибуты_пусты, последнее_слово_выпало)."""
     out: list[str] = []
     skip_unit = False
-    for tok in re.split(r"(\s+)", template):
-        if tok.isspace() or not tok:
-            out.append(tok)
-            continue
+    had_tags = all_empty = False
+    last_dropped = False
+    tokens = [t for t in clause.split(" ") if t]
+    for tok in tokens:
         if skip_unit and UNIT_TOKEN.match(tok):
             skip_unit = False
-            if tok.endswith((",", ";")):
-                out.append(tok[-1])
+            last_dropped = True
             continue
         skip_unit = False
         tags = re.findall(r"\{(\w+)\}", tok)
         vals = {t: ("" if t in NOT_IN_NAME else attrs.get(t, "")) for t in tags}
+        if tags:
+            had_tags = True
         if tags and not any(vals.values()):
             skip_unit = True
+            last_dropped = True
             continue
         out.append(re.sub(r"\{(\w+)\}", lambda m: vals[m.group(1)], tok))
-    s = re.sub(r"\s+", " ", "".join(out))
-    s = re.sub(r"\s+([,;])", r"\1", s)
-    s = re.sub(r"([,;])\s*[,;]", r"\1", s)
-    return s.strip(" ,;")
+        last_dropped = False
+    all_empty = had_tags and not any(attrs.get(t) and t not in NOT_IN_NAME
+                                     for t in re.findall(r"\{(\w+)\}", clause))
+    if all_empty and len(tokens) <= 2 and not first:
+        return "", True, True   # «уставка {DP_SET}», «G={G} м³/ч» — без значения часть не нужна
+    return " ".join(out), all_empty, last_dropped
+
+
+def render_name(template: str, attrs: dict[str, str]) -> str:
+    """Строка спецификации по name_template. Пустой атрибут убирает своё слово с единицей
+    измерения, а короткую часть вида «уставка {DP_SET}» — целиком."""
+    parts = [p.strip() for p in template.split(",")]
+    s = ""
+    glue = ""
+    for i, part in enumerate(parts):
+        text, _, last_dropped = _render_clause(part, attrs, i == 0)
+        if text:
+            s = f"{s}{glue}{text}" if s else text
+            glue = " " if last_dropped and i == 0 else ", "
+        elif i == 0:
+            glue = ""
+    return re.sub(r"\s+", " ", s).strip(" ,;")
 
 
 def apply_equipment(d: Drawing, model: ProjectModel) -> None:

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ИТП-Конструктор</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+ <header>
+  <div class="logo"><i>ИТП</i><b>ИТП-Конструктор</b></div>
+  <div class="file">
+   <button class="btn" id="bNew" title="Новый проект (Ctrl+N)">Новый</button>
+   <button class="btn" id="bOpen" title="Открыть проект (Ctrl+O)">Открыть</button>
+   <button class="btn" id="bSave" title="Сохранить (Ctrl+S)">Сохранить</button>
+  </div>
+  <div class="proj"><b id="hProj"></b><span id="hSub"></span></div>
+  <span class="chip draft" id="hVer"></span>
+  <div class="hd-right">
+   <select class="role" id="role" aria-label="Роль"><option value="eng">Инженер</option><option value="gip">ГИП</option></select>
+   <button class="btn" id="bSend">На проверку</button>
+   <button class="btn" id="bPane" title="Показать или скрыть живую схему">Скрыть схему</button>
+  </div>
+ </header>
+ <div class="body">
+  <nav id="nav"></nav>
+  <div class="work">
+  <main><div class="page" id="page"></div></main>
+  <aside class="pane" id="pane" aria-label="Живая схема">
+   <div class="grip" id="grip" title="Потяните, чтобы изменить высоту"></div>
+   <div class="ph2"><h2>Схема</h2><span class="st" id="pSt"><i></i><span>запуск…</span></span>
+    <span style="flex:1"></span>
+    <button class="btn sm" data-zoom="-1" aria-label="Уменьшить">−</button>
+    <button class="btn sm" data-zoom="0">Вписать</button>
+    <button class="btn sm" data-zoom="1" aria-label="Увеличить">+</button></div>
+   <div class="view" id="pView"></div>
+   <div class="pf" id="pFoot"></div>
+  </aside>
+  </div>
+ </div>
+ <footer id="foot"></footer>
+</div>
+<aside class="drawer" id="drawer" aria-label="Происхождение значения">
+ <div class="dh"><h3 id="dT">Происхождение значения</h3><button class="x" id="dX" aria-label="Закрыть">×</button></div>
+ <div class="db" id="dB"></div>
+</aside>
+<div class="toast" id="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
