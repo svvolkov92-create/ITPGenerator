@@ -1,0 +1,30 @@
+{
+  "code": "M30",
+  "title": "Подпитка независимых контуров",
+  "note": "Источник подпитки — магистраль, назначенная шаблоном роли source (обратный сети или водопровод, ТЗ 4.1).",
+  "steps": [
+    {"run": {"id": "mu", "pipe": "$src_pipe", "flow": "forward",
+      "start": {"main": "source", "x": "$tap_x"},
+      "legs": [
+        {"dir": "D", "to_y": "$band_y"},
+        {"dir": "R", "items": [
+          {"block": "ITP_KRAN_SHAR", "role": "mu_valve"},
+          {"block": "ITP_FILTR", "role": "mu_filter"},
+          {"block": "ITP_VODOSCHETCHIK", "role": "mu_meter"},
+          {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
+          {"parallel": {"count": "$pump_count", "side": "D", "spacing": 14, "items": [
+            {"block": "ITP_KRAN_SHAR", "role": "mu_pump_valve"},
+            {"block": "ITP_NASOS", "role": "mu_pump", "sig": "controller"},
+            {"block": "ITP_KLAPAN_OBR", "role": "mu_check"},
+            {"block": "ITP_KRAN_SHAR", "role": "mu_pump_valve"}
+          ]}},
+          {"block": "ITP_KLAPAN_EM", "role": "mu_solenoid", "sig": "controller"},
+          {"tap": {"block": "ITP_MANOMETR", "role": "pi"}}
+        ]}
+      ],
+      "end": {"feed_nodes": "$feed_nodes", "branch_items": [
+        {"block": "ITP_KRAN_SHAR", "role": "mu_branch_valve"},
+        {"block": "ITP_KLAPAN_OBR", "role": "mu_branch_check"}
+      ]}}}
+  ]
+}

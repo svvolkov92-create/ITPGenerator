@@ -1,0 +1,422 @@
+"""Сборка принципиальной схемы ИТП по шаблону топологии (ТЗ 7.3, шаги 1–10)."""
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import dataclass, field
+from itertools import pairwise
+from pathlib import Path
+
+import numpy as np
+
+from .drawing import Drawing, InsertP, PolyP, TextP
+from .dsl import LayoutError, ModuleBuilder
+from .geometry import Placement, Point, Rect, rnd, snap_up
+from .leaders import Obstacles, place_leaders
+from .manifest import Manifest
+from .model import Circuit, ProjectModel, pump_count
+from .router import PEND, Grid, RouteError, stub_out
+from .spec import SpecRow, apply_equipment, build_spec
+
+DEFAULT_LAYOUT = {
+    "grid": 2,                 # крупный шаг сетки размещения, мм (ТЗ 7.3)
+    "gap_item": 6,             # минимальный зазор между УГО по трубопроводу
+    "gap_tap": 12,             # минимальный шаг между отводами
+    "tap_stub": 4,             # длина отвода от тройника до прибора
+    "parallel_spacing": 16,
+    "manifold_offsets": [4, 10],
+    "module_top": 34,          # от нижней магистрали до начала модулей
+    "module_gap": 24,
+    "band_gap": 34,
+    "text_height": 2.5,
+    "marka_min_segment": 34,   # участок магистрали, на котором ставится обозначение в разрыве
+}
+TRANSLIT = str.maketrans({"Т": "T", "В": "V", "К": "K", "Р": "R", "П": "P", "О": "O"})
+
+
+@dataclass
+class Sheet:
+    man: Manifest
+    model: ProjectModel
+    template: dict
+    layout: dict
+    d: Drawing = field(default_factory=Drawing)
+    leaders: Drawing = field(default_factory=Drawing)
+    spec: list[SpecRow] = field(default_factory=list)
+    extra_layers: dict[str, str] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+    expected_codes: set[str] = field(default_factory=set)
+    links: list[tuple[str, float, str]] = field(default_factory=list)
+    boxes: dict[str, list[Rect]] = field(default_factory=dict)
+
+    def pipe_layer(self, code: str) -> str:
+        lay = self.man.pipe_layer(code)
+        if lay:
+            return lay
+        if code not in self.extra_layers:
+            self.extra_layers[code] = "ITP_" + code.translate(TRANSLIT)
+            self.warnings.append(f"обозначения {code} нет в pipe_styles манифеста — создан слой "
+                                 f"{self.extra_layers[code]} по образцу ITP_T11")
+        return self.extra_layers[code]
+
+    @property
+    def all(self) -> Drawing:
+        full = Drawing()
+        full.extend(self.d)
+        full.extend(self.leaders)
+        return full
+
+
+def fmt(v) -> str:
+    if v is None or v == "":
+        return ""
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return str(v).replace(".", ",")
+
+
+def load_json(path: Path) -> dict:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+# ---------------------------------------------------------------------- контексты модулей
+def _instances(sheet: Sheet, slot: dict) -> list[tuple[str, dict]]:
+    m, tmpl, mains = sheet.model, sheet.template, {x["id"]: x for x in sheet.template["mains"]}
+    net = {role: mains[mid]["pipe"] for role, mid in slot["mains"].items()}
+    mo = max(sheet.layout["manifold_offsets"])
+    base = {"net_sup": net.get("net_supply"), "net_ret": net.get("net_return")}
+    if slot["slot"] == "inlet":
+        return [("INLET", {**base, "kontur": "Ввод тепловой сети", "has_rdd": m.tech_conditions.rdd})]
+    if slot.get("for_each") == "circuit":
+        cs: list[Circuit] = [c for c in m.circuits if c.type in slot["types"]]
+        if len(cs) > slot.get("max", 6):
+            raise LayoutError(f"шаблон {tmpl['id']}: контуров {len(cs)}, допускается не более {slot['max']}")
+        out = []
+        for c in cs:
+            if c.connection not in ("auto", tmpl["connection"]):
+                raise LayoutError(f"контур {c.id}: присоединение {c.connection} не соответствует шаблону "
+                                  f"{tmpl['id']} ({tmpl['connection']})")
+            n = c.hx_count
+            out.append((c.id, {**base, "sup": c.pipes[0], "ret": c.pipes[1], "name": c.name.lower()[:1] + c.name[1:],
+                               "kontur": c.name, "hx_count": n, "hx_q": fmt(round(c.hx_unit_q, 1)),
+                               "hx_tail": 8 if n == 1 else 8 + mo, "hx_side": 6 if n == 1 else mo + 6,
+                               "pump_count": pump_count(c.pump_redundancy)}))
+            sheet.expected_codes.update(c.pipes)
+        return out
+    if slot["slot"] == "gvs":
+        g = m.gvs
+        if g is None:
+            return []
+        n = 2 if g.hx_redundancy.startswith("2") else 1
+        res = m.results.get("GVS", {})
+        sheet.expected_codes.update(g.pipes.values())
+        return [("GVS", {**base, "hot": g.pipes["hot"], "circ": g.pipes["circ"], "cold": g.pipes["cold"],
+                         "kontur": "ГВС", "hx_count": n, "hx_q": fmt(g.q_max_kw if n == 1 or g.hx_redundancy == "2x100"
+                                                                     else g.q_max_kw / 2),
+                         "hx1_q": fmt(res.get("q_stage1_kw", "")), "hx2_q": fmt(res.get("q_stage2_kw", "")),
+                         "hx_tail": 8 if n == 1 else 8 + mo, "hx_side": 6 if n == 1 else mo + 6,
+                         "pump_count": pump_count(g.circ_pump_redundancy)})]
+    raise LayoutError(f"шаблон {tmpl['id']}: неизвестный слот {slot['slot']}")
+
+
+# ---------------------------------------------------------------------- сборка
+def build_sheet(model: ProjectModel, root: Path) -> Sheet:
+    man = Manifest(root / "library" / "ITP_UGO_manifest.json")
+    tpath = root / "templates" / "topology" / f"{model.scheme.template}.json"
+    if not tpath.exists():
+        raise LayoutError(f"нет шаблона топологии {model.scheme.template}")
+    tmpl = load_json(tpath)
+    layout = {**DEFAULT_LAYOUT, **tmpl.get("layout", {})}
+    sheet = Sheet(man, model, tmpl, layout)
+    grid = float(layout["grid"])
+    mains = {x["id"]: x for x in tmpl["mains"]}
+    sheet.expected_codes.update(x["pipe"] for x in tmpl["mains"])
+    y_low = min(x["y"] for x in tmpl["mains"])
+    y_mod = math.floor((y_low - layout["module_top"]) / grid) * grid
+    x_cursor, feeds = 0.0, []
+
+    # шаги 1–3: слоты шаблона, модули цепочками вдоль трубопроводов
+    for slot in tmpl["slots"]:
+        if slot.get("band"):
+            continue
+        for inst, ctx in _instances(sheet, slot):
+            mdef = load_json(root / "templates" / "modules" / f"{slot['module']}.json")
+            mains_local = {role: mains[mid]["y"] - y_mod for role, mid in slot["mains"].items()}
+            b = ModuleBuilder(man, mdef, ctx, mains_local, layout, inst, sheet.pipe_layer).build()
+            bb = b.d.bounds(man)
+            dx = 0.0 if slot["slot"] == "inlet" else snap_up(x_cursor - bb.x0, grid)
+            sheet.d.extend(b.d.shifted(dx, y_mod))
+            x_cursor = bb.x1 + dx + layout["module_gap"]
+            sheet.links += [(slot["mains"][role], rnd((x + dx, 0))[0], kind) for role, x, kind in b.main_links]
+            sheet.boxes.setdefault(slot["slot"], []).append(bb.shift(dx, y_mod))
+            for name, (p, _) in b.nodes.items():
+                if name.endswith("." + "makeup"):
+                    feeds.append(rnd((p[0] + dx, p[1] + y_mod)))
+
+    # полоса подпитки внизу листа
+    for slot in tmpl["slots"]:
+        if slot.get("band") != "bottom" or not feeds:
+            continue
+        mdef = load_json(root / "templates" / "modules" / f"{slot['module']}.json")
+        lowest = sheet.d.bounds(man).y0
+        band_y = math.floor((lowest - layout["band_gap"]) / grid) * grid
+        tap_x = snap_up(sheet.boxes["inlet"][0].x1 + 8, grid)
+        ctx = {"src_pipe": mains[slot["mains"]["source"]]["pipe"], "tap_x": tap_x, "band_y": band_y,
+               "feed_nodes": feeds, "pump_count": pump_count(model.makeup_pump_redundancy), "kontur": "Подпитка"}
+        mains_world = {role: mains[mid]["y"] for role, mid in slot["mains"].items()}
+        b = ModuleBuilder(man, mdef, ctx, mains_world, layout, "MU", sheet.pipe_layer).build()
+        sheet.d.extend(b.d)
+        sheet.links += [(slot["mains"][role], x, kind) for role, x, kind in b.main_links]
+        sheet.d.texts.append(TextP("Подпитка независимых контуров", (tap_x - 3, band_y + 3), 2.5, "MR"))
+
+    # шаг 2: магистрали на отметках шаблона, обозначения в разрыве (шаг 7)
+    _draw_mains(sheet, mains)
+    # автоматика и учёт: устройства над магистралями
+    _place_automation(sheet, mains)
+    apply_equipment(sheet.d, model)
+    # шаг 6: импульсные и сигнальные линии
+    _route_lines(sheet)
+    # шаг 10: таблица параметров и примечания
+    _parameter_table(sheet)
+    # шаг 8: позиции по спецификации
+    sheet.spec = build_spec(sheet.d, man)
+    # шаг 9: выноски
+    sheet.leaders = place_leaders(sheet.d, man, _obstacles(sheet), sheet.warnings)
+    return sheet
+
+
+def _draw_mains(sheet: Sheet, mains: dict) -> None:
+    L = sheet.layout
+    for mid, m in mains.items():
+        xs = sorted(x for (lid, x, _) in sheet.links if lid == mid)
+        if len(xs) < 2:
+            sheet.warnings.append(f"магистраль {mid} ({m['pipe']}): присоединений меньше двух — не построена")
+            continue
+        y, code = float(m["y"]), m["pipe"]
+        layer = sheet.pipe_layer(code)
+        uniq: list[float] = []
+        for x in xs:
+            if not uniq or abs(x - uniq[-1]) > 1e-6:
+                uniq.append(x)
+        counts = {x: sum(1 for v in xs if abs(v - x) < 1e-6) for x in uniq}
+        for i, x in enumerate(uniq):
+            if 0 < i < len(uniq) - 1 or counts[x] > 1:
+                sheet.d.inserts.append(InsertP("ITP_UZEL", Placement((x, y)), {}, {"module": "MAINS"}))
+        flow = 1 if m.get("flow", "R") == "R" else -1
+        for a, b in pairwise(uniq):
+            if b - a < L["marka_min_segment"]:
+                sheet.d.polys.append(PolyP([(a, y), (b, y)], layer, "pipe", code, {"module": "MAINS"}))
+                continue
+            c = math.floor(((a + b) / 2 - 5) / L["grid"]) * L["grid"]
+            sheet.d.polys.append(PolyP([(a, y), (c, y)], layer, "pipe", code, {"module": "MAINS"}))
+            sheet.d.polys.append(PolyP([(c + 10, y), (b, y)], layer, "pipe", code, {"module": "MAINS"}))
+            sheet.d.inserts.append(InsertP("ITP_MARKA_TRUB", Placement((c, y)), {"CODE": code}, {"module": "MAINS"}))
+            tip = (c + 18, y) if flow > 0 else (c - 8, y)
+            if a + 4 < tip[0] - 3 and tip[0] + 3 < b - 4:
+                sheet.d.inserts.append(InsertP("ITP_STRELKA", Placement(tip, 0 if flow > 0 else 180), {},
+                                               {"module": "MAINS"}))
+
+
+def _devices(sheet: Sheet, target: str) -> list[InsertP]:
+    return [i for i in sheet.d.inserts if i.meta.get("sig_to") == target]
+
+
+def _place_automation(sheet: Sheet, mains: dict) -> None:
+    man, auto = sheet.man, sheet.template.get("automation", {})
+    y_top = max(m["y"] for m in mains.values())
+    grid = sheet.layout["grid"]
+
+    def put(block: str, port: str, at: Point, role: str, inst: str, attrs: dict, sig: str | None = None):
+        bd = man.block(block)
+        pl = bd.insert_for(port, rnd(at), 0)
+        a = {t["tag"]: str(t.get("default", "")) for t in bd.attributes}
+        a.update(attrs)
+        meta = {"module": inst, "role": role, "key": f"{inst}.{role}", "device": True}
+        if sig:
+            meta["sig_to"] = sig
+        ins = InsertP(block, pl, a, meta)
+        sheet.d.inserts.append(ins)
+        return ins
+
+    hm = _devices(sheet, "heatmeter")
+    if hm and "heatmeter" in auto:
+        x = snap_up(sum(i.pl.insert[0] for i in hm) / len(hm), grid)
+        put("ITP_TEPLOVYCH", "sig", (x, y_top + auto["heatmeter"]["dy"]), "heat_calc", "INLET",
+            {"KONTUR": "Узел учёта"})
+    ctl = _devices(sheet, "controller")
+    if ctl and "controller" in auto:
+        heat = sheet.boxes.get("heating") or sheet.boxes.get("gvs")
+        x = snap_up(heat[0].x0 + 40, grid) if heat else 0.0
+        put("ITP_KONTROLLER", "sig", (x, y_top + auto["controller"]["dy"]), "controller", "AUTO",
+            {"KONTUR": "Автоматика"})
+        if auto.get("outdoor_sensor"):
+            s = put("ITP_DATCHIK", "in", (x - 34, y_top + auto["controller"]["dy"] - 6), "te_outdoor", "AUTO",
+                    {"TAG": "TE", "NAIM": "Датчик температуры наружного воздуха", "KONTUR": "Автоматика"},
+                    sig="controller")
+            sheet.d.texts.append(TextP("наружный воздух", (s.pl.insert[0], s.pl.insert[1] - 2.5), 2.5, "TC"))
+
+
+def _routing_grid(sheet: Sheet) -> Grid:
+    man = sheet.man
+    area = sheet.d.bounds(man).grow(60)
+    g = Grid(area, 1.0)
+    for ins in sheet.d.inserts:
+        if ins.block in ("ITP_UZEL",):
+            g.mark_point(ins.pl.insert)
+            continue
+        r = man.block(ins.block).world_rect(ins.pl)
+        if ins.block == "ITP_MARKA_TRUB":
+            r = r.grow(2.0)
+        g.block_rect(r)
+    for p in sheet.d.polys:
+        if p.kind == "pipe":
+            g.mark_line(p.points, "pipe", p.code)
+    for t in sheet.d.texts:
+        g.block_rect(t.rect())
+    return g
+
+
+def _route_lines(sheet: Sheet) -> None:
+    man = sheet.man
+    g = _routing_grid(sheet)
+
+    def port_world(ins: InsertP, name: str):
+        pd = man.block(ins.block).ports[name]
+        return ins.pl.point(pd.pos), ins.pl.direction(pd.dir)
+
+    def clear_near(p: Point, d: Point, n: int = 3):
+        for k in range(n + 1):
+            i, j = g.ij((p[0] + d[0] * k, p[1] + d[1] * k))
+            if g.inside(i, j):
+                g.f[i, j] &= np.uint8(0xFE)
+
+    # импульсные линии РДД: imp_p — к подающему, imp_m — к обратному
+    supply = sheet.template["mains"][0]
+    for ins in [i for i in sheet.d.inserts if i.block == "ITP_RDD"]:
+        # «+» — с подающей магистрали ввода, «−» — с трубопровода, на котором стоит регулятор
+        for pname, code, y_line in (("imp_p", supply["pipe"], float(supply["y"])),
+                                    ("imp_m", None, ins.pl.insert[1])):
+            p, d = port_world(ins, pname)
+            code = code or next(pp.code or "" for pp in sheet.d.polys
+                                if pp.kind == "pipe" and any(abs(q[1] - y_line) < 1e-6 for q in pp.points))
+            s = stub_out(p, d)
+            clear_near(p, d)
+            jl = g.ij((0.0, y_line))[1]
+            targets = {c for c in g.code_cells.get(code, set()) if c[1] == jl}
+
+            def goal(i, j, nd, targets=targets):
+                if (i, j) not in targets or g.f[i, j] & (1 | PEND):
+                    return False
+                horizontal_pipe = g.f[i, j] & 2
+                return (nd in (1, 3)) if horizontal_pipe else (nd in (0, 2))
+            try:
+                path = g.route(s, d, goal, Rect.around([p]).grow(90), bend=4.0,
+                               heuristic=lambda i, j, jl=jl: abs(j - jl))
+            except RouteError:
+                sheet.warnings.append(f"импульсная линия {pname} РДД не проложена")
+                continue
+            pts = [p, *path]
+            sheet.d.polys.append(PolyP(_simplify(pts), "ITP_IMPULS", "impulse", None, {"module": "INLET"}))
+            sheet.d.inserts.append(InsertP("ITP_UZEL", Placement(path[-1]), {}, {"module": "INLET", "impulse": True}))
+            g.mark_line(_simplify(pts), "signal")
+            g.mark_point(path[-1])
+
+    # сигнальные линии: к тепловычислителю и к контроллеру
+    for target_block, target in (("ITP_TEPLOVYCH", "heatmeter"), ("ITP_KONTROLLER", "controller")):
+        dst = next((i for i in sheet.d.inserts if i.block == target_block), None)
+        devs = _devices(sheet, target)
+        if not dst or not devs:
+            continue
+        tp, td = port_world(dst, "sig")
+        ts = stub_out(tp, td)
+        clear_near(tp, td)
+        ti, tj = g.ij(ts)
+        arrive = (3 if td[1] < 0 else 1) if td[0] == 0 else (2 if td[0] < 0 else 0)
+        arrive = (arrive + 2) % 4   # движемся навстречу направлению порта
+        devs.sort(key=lambda i: abs(i.pl.insert[0] - tp[0]) + abs(i.pl.insert[1] - tp[1]))
+        for ins in devs:
+            p, d = port_world(ins, "sig")
+            s = stub_out(p, d)
+            clear_near(p, d)
+            win = Rect.around([p, tp]).grow(40)
+
+            def goal_sig(i, j, nd):
+                return i == ti and j == tj and nd == arrive
+
+            def h(i, j):
+                return abs(i - ti) + abs(j - tj)
+            try:
+                path = g.route(s, d, goal_sig, win, heuristic=h)
+            except RouteError:
+                try:
+                    path = g.route(s, d, goal_sig, win.grow(120), heuristic=h)
+                except RouteError:
+                    sheet.warnings.append(f"линия связи {ins.meta.get('key')} → {target_block} не проложена")
+                    continue
+            pts = _simplify([p, *path, tp])
+            sheet.d.polys.append(PolyP(pts, "ITP_SIGNAL", "signal", None, {"from": ins.meta.get("key")}))
+            g.mark_line(pts, "signal")
+
+
+def _simplify(pts):
+    from .drawing import simplify
+    return simplify(pts)
+
+
+def _parameter_table(sheet: Sheet) -> None:
+    m, man = sheet.model, sheet.man
+    b = sheet.d.bounds(man)
+    x0, y0 = 0.0, math.floor((b.y0 - 24) / 2) * 2
+    res = m.results
+    nc = m.tech_conditions.network_curve
+    rows = [["Контур", "Трубопроводы", "Q, кВт", "График, °C", "G (Р1), т/ч"]]
+    q_total = sum(c.q_kw for c in m.circuits) + (m.gvs.q_max_kw if m.gvs else 0)
+    rows.append(["Тепловая сеть", "Т1/Т2", fmt(round(q_total, 1)),
+                 f"{fmt(nc.get('tau1', ''))}/{fmt(nc.get('tau2', ''))}" if nc else "",
+                 fmt(res.get("network", {}).get("G_t_h", "")) or "—"])
+    for c in m.circuits:
+        rows.append([c.name, "/".join(c.pipes), fmt(c.q_kw), f"{fmt(c.t_supply)}/{fmt(c.t_return)}",
+                     fmt(res.get(c.id, {}).get("G_t_h", "")) or "—"])
+    if m.gvs:
+        g = m.gvs
+        rows.append(["Горячее водоснабжение", f"{g.pipes['hot']}/{g.pipes['circ']}", fmt(g.q_max_kw),
+                     f"{fmt(g.t_hot)}/{fmt(g.t_cold_winter)}", fmt(res.get("GVS", {}).get("G_t_h", "")) or "—"])
+    widths, h = [62, 30, 20, 26, 26], 7.0
+    tw = sum(widths)
+    sheet.d.texts.append(TextP("Таблица параметров теплоносителя (G — из расчётного ядра, «—» — расчёт не выполнен)",
+                               (x0, y0 + 3), 2.5, "BL", "ITP_TEXT", {"kind": "table"}))
+    for r_i, row in enumerate(rows + [None]):
+        y = y0 - r_i * h
+        sheet.d.polys.append(PolyP([(x0, y), (x0 + tw, y)], "ITP_TEXT", "table"))
+        if row is None:
+            break
+        x = x0
+        for w, val in zip(widths, row, strict=True):
+            sheet.d.texts.append(TextP(str(val), (x + 1.5, y - h / 2), 2.5, "ML", "ITP_TEXT", {"kind": "table"}))
+            x += w
+    yb = y0 - len(rows) * h
+    x = x0
+    for w in [0] + widths:
+        x += w
+        sheet.d.polys.append(PolyP([(x, y0), (x, yb)], "ITP_TEXT", "table"))
+    ny = y0
+    nx = x0 + tw + 20
+    sheet.d.texts.append(TextP("Примечания", (nx, ny + 3), 2.5, "BL", "ITP_TEXT", {"kind": "notes"}))
+    for k, note in enumerate(sheet.template.get("notes", []), 1):
+        sheet.d.texts.append(TextP(f"{k}. {note}", (nx, ny - 4 - (k - 1) * 5), 2.5, "ML", "ITP_TEXT",
+                                   {"kind": "notes"}))
+
+
+def _obstacles(sheet: Sheet) -> Obstacles:
+    man, ob = sheet.man, Obstacles()
+    for ins in sheet.d.inserts:
+        r = man.block(ins.block).world_rect(ins.pl)
+        if ins.block == "ITP_MARKA_TRUB":
+            r = r.grow(1.8)
+        ob.add_rect(r.grow(0.6), ins)
+    for p in sheet.d.polys:
+        for a, b in p.segments():
+            ob.add_seg(a, b, None)
+    for t in sheet.d.texts:
+        ob.add_rect(t.rect().grow(0.6), None)
+    return ob

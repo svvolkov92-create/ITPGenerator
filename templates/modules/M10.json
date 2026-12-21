@@ -1,0 +1,74 @@
+{
+  "code": "M10",
+  "title": "Контур независимый (отопление, вентиляция)",
+  "note": "Состав черновой: заказчик заменяет по типовым схемам мастерской (ТЗ 4.1).",
+  "steps": [
+    {"run": {"id": "ps", "pipe": "$net_sup", "flow": "forward",
+      "start": {"main": "net_supply", "x": 12},
+      "legs": [
+        {"dir": "D", "to_y": -24},
+        {"dir": "R", "tail": "$hx_tail", "items": [
+          {"block": "ITP_KRAN_SHAR", "role": "ps_valve"},
+          {"block": "ITP_FILTR", "role": "ps_filter"},
+          {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
+          {"block": "ITP_KLAPAN_REG_M", "role": "reg_valve", "sig": "controller"},
+          {"block": "ITP_KRAN_SHAR", "role": "ps_valve"},
+          {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
+          {"tap": {"block": "ITP_MANOMETR", "role": "pi"}}
+        ]}
+      ]}},
+
+    {"place": {"id": "HX", "block": "ITP_TO_PLAST", "anchor": "p_in", "at": {"run_end": "ps"},
+      "count": "$hx_count", "stack": [0, -46], "role": "hx",
+      "attrs": {"Q": "$hx_q"},
+      "port_pipes": {"p_in": "$net_sup", "p_out": "$net_ret", "s_in": "$ret", "s_out": "$sup"}}},
+
+    {"run": {"id": "pr", "pipe": "$net_ret", "flow": "forward",
+      "start": {"port": "HX.p_out"},
+      "legs": [
+        {"dir": "L", "len": "$hx_side"},
+        {"dir": "D", "to_y": "below:HX:12"},
+        {"dir": "L", "to_x": 4, "items": [
+          {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
+          {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
+          {"block": "ITP_KRAN_SHAR", "role": "pr_valve"}
+        ]},
+        {"dir": "U"}
+      ],
+      "end": {"to_main": "net_return"}}},
+
+    {"run": {"id": "ss", "pipe": "$sup", "flow": "forward",
+      "start": {"port": "HX.s_out"},
+      "legs": [{"dir": "R", "items": [
+        {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
+        {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
+        {"tap": {"block": "ITP_KLAPAN_PRED", "role": "safety_valve"}},
+        {"tap": {"block": "ITP_DATCHIK", "role": "te_supply", "attrs": {"TAG": "TE", "NAIM": "Датчик температуры погружной"}, "sig": "controller"}},
+        {"block": "ITP_KRAN_SHAR", "role": "ss_valve"},
+        {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$sup"}}
+      ]}],
+      "end": {"open": 14, "label": "в систему: {name}", "arrow": true}}},
+
+    {"run": {"id": "sr", "pipe": "$ret", "flow": "reverse",
+      "start": {"port": "HX.s_in"},
+      "legs": [{"dir": "R", "items": [
+        {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
+        {"parallel": {"count": "$pump_count", "side": "D", "spacing": 16, "items": [
+          {"block": "ITP_KRAN_SHAR", "role": "pump_valve"},
+          {"block": "ITP_KLAPAN_OBR", "role": "pump_check"},
+          {"block": "ITP_VSTAVKA", "role": "pump_flex"},
+          {"block": "ITP_NASOS", "role": "pump", "sig": "controller"},
+          {"block": "ITP_VSTAVKA", "role": "pump_flex"},
+          {"block": "ITP_KRAN_SHAR", "role": "pump_valve"}
+        ]}},
+        {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
+        {"tap": {"block": "ITP_BAK_RASSH", "side": "D", "stub": 8, "role": "exp_tank"}},
+        {"node": "makeup"},
+        {"block": "ITP_FILTR", "role": "sr_filter"},
+        {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
+        {"block": "ITP_KRAN_SHAR", "role": "sr_valve"},
+        {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$ret"}}
+      ]}],
+      "end": {"open": 14, "label": "из системы: {name}", "arrow": true}}}
+  ]
+}

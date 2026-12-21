@@ -1,0 +1,23 @@
+{
+  "id": "IND_GVS1",
+  "title": "Независимое отопление (1–6 контуров) + ГВС одноступенчатая",
+  "connection": "independent",
+  "mains": [
+    {"id": "T1", "pipe": "Т1", "y": 0,   "flow": "R"},
+    {"id": "T2", "pipe": "Т2", "y": -30, "flow": "L"}
+  ],
+  "slots": [
+    {"slot": "inlet",   "module": "M00_inlet", "mains": {"net_supply": "T1", "net_return": "T2"}},
+    {"slot": "heating", "module": "M10", "for_each": "circuit", "types": ["heating", "ventilation", "floor", "other"],
+     "max": 6, "mains": {"net_supply": "T1", "net_return": "T2"}},
+    {"slot": "gvs",     "module": "M20", "mains": {"net_supply": "T1", "net_return": "T2"}},
+    {"slot": "makeup",  "module": "M30", "band": "bottom", "mains": {"source": "T2"}, "feeds": "makeup"}
+  ],
+  "automation": {"heatmeter": {"dy": 34}, "controller": {"dy": 40}, "outdoor_sensor": true},
+  "layout": {},
+  "notes": [
+    "Схема собрана генератором «ИТП-Конструктор» (прототип) по шаблону IND_GVS1.",
+    "Площади теплообменников предварительные, окончательные — по расчёту производителя.",
+    "Начертания УГО — по библиотеке ITP_UGO 0.1.0 (черновик, сверяется с ГОСТ 21.205, 21.206, 21.208)."
+  ]
+}

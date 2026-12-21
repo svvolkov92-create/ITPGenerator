@@ -1,0 +1,3067 @@
+{
+  "library": {
+    "name": "ITP_UGO",
+    "version": "0.1.0",
+    "status": "черновик: начертания подлежат сверке с ГОСТ и альбомом типовых схем мастерской",
+    "dxf_file": "ITP_UGO_library.dxf",
+    "dxf_version": "R2013 (AC1027)",
+    "units": "мм на листе",
+    "conventions": {
+      "scale": "Схема без масштаба. Блоки вставляются в масштабе 1, размеры в мм на листе.",
+      "flow": "Линейные блоки нарисованы с потоком слева направо; порт in — в базовой точке (0,0), порт out — справа на оси y=0.",
+      "ports": "POINT на слое ITP_PORT с XDATA 'ITP_PORT': [1000 имя, 1000 тип, 1040 dx, 1040 dy]. Координаты — в системе блока.",
+      "port_kinds": {
+        "pipe": "трубопровод",
+        "drain": "сброс / дренаж",
+        "process": "точка отбора прибора (гильза, штуцер) на трубопроводе",
+        "impulse": "импульсная линия (слой ITP_IMPULS)",
+        "signal": "линия связи автоматики (слой ITP_SIGNAL)",
+        "junction": "узел соединения, направление не задано"
+      },
+      "dir": "Единичный вектор наружу из блока — направление, в котором к порту подходит линия.",
+      "transform": "world = insert + R(rotation)·S(mirror)·local; dir поворачивается так же. Допустимые повороты — allowed_rotations; отражение — только при mirror_allowed.",
+      "geometry_layer": "Геометрия блоков на слое 0, цвет и вес ПО СЛОЮ; блоки вставлять на слой ITP_UGO.",
+      "attributes": "Все атрибуты, кроме visible=true, невидимые и служат для связи с моделью проекта и спецификацией.",
+      "spec": "name_template — шаблон строки спецификации; {TAG} заменяется значением атрибута. counted=false — в спецификацию не попадает.",
+      "replace_graphics": "Графику блока можно перерисовать в CAD без изменения кода генератора, если сохранены имя блока, порты (координаты, имена, XDATA) и теги атрибутов. После правки — запустить validate_library.py."
+    },
+    "text": {
+      "style": "ITP_GOST",
+      "font": "isocpeur.ttf (заменить на шрифт мастерской)",
+      "height_main": 2.5,
+      "height_in_symbol": 2.0
+    },
+    "norms": [
+      "ГОСТ 21.205-2016",
+      "ГОСТ 21.206-2012",
+      "ГОСТ 21.208-2013",
+      "ГОСТ Р 21.101-2020",
+      "ГОСТ 21.110-2013"
+    ]
+  },
+  "layers": [
+    {
+      "name": "ITP_UGO",
+      "aci": 7,
+      "lineweight_mm": 0.35,
+      "linetype": "Continuous",
+      "plot": true,
+      "purpose": "Вставки блоков УГО"
+    },
+    {
+      "name": "ITP_PORT",
+      "aci": 1,
+      "lineweight_mm": 0.13,
+      "linetype": "Continuous",
+      "plot": false,
+      "purpose": "Порты блоков (служебный, не печатается)"
+    },
+    {
+      "name": "ITP_TEXT",
+      "aci": 7,
+      "lineweight_mm": 0.18,
+      "linetype": "Continuous",
+      "plot": true,
+      "purpose": "Надписи, таблица параметров"
+    },
+    {
+      "name": "ITP_VYNOSKA",
+      "aci": 7,
+      "lineweight_mm": 0.18,
+      "linetype": "Continuous",
+      "plot": true,
+      "purpose": "Выноски позиций"
+    },
+    {
+      "name": "ITP_IMPULS",
+      "aci": 7,
+      "lineweight_mm": 0.18,
+      "linetype": "ITP_IMPULS",
+      "plot": true,
+      "purpose": "Импульсные линии регуляторов"
+    },
+    {
+      "name": "ITP_SIGNAL",
+      "aci": 7,
+      "lineweight_mm": 0.18,
+      "linetype": "ITP_SIGNAL",
+      "plot": true,
+      "purpose": "Линии связи автоматики"
+    },
+    {
+      "name": "ITP_LEGEND",
+      "aci": 7,
+      "lineweight_mm": 0.18,
+      "linetype": "Continuous",
+      "plot": true,
+      "purpose": "Сетка листа условных обозначений"
+    }
+  ],
+  "linetypes": [
+    {
+      "name": "ITP_IMPULS",
+      "pattern": [
+        8.0,
+        5.0,
+        -3.0
+      ],
+      "description": "Импульсная линия ____  ____"
+    },
+    {
+      "name": "ITP_SIGNAL",
+      "pattern": [
+        10.0,
+        6.0,
+        -1.5,
+        0.0,
+        -1.5,
+        0.0,
+        -1.0
+      ],
+      "description": "Линия связи автоматики ___ . . ___"
+    },
+    {
+      "name": "ITP_HIDDEN",
+      "pattern": [
+        1.6,
+        0.8,
+        -0.8
+      ],
+      "description": "Штриховая мелкая (внутри УГО)"
+    }
+  ],
+  "pipe_styles": [
+    {
+      "code": "Т1",
+      "name": "Трубопровод тепловой сети подающий",
+      "layer": "ITP_T1",
+      "aci": 1,
+      "lineweight_mm": 0.5,
+      "note": "значение по умолчанию, сверить с ГОСТ 21.206-2012 и практикой мастерской"
+    },
+    {
+      "code": "Т2",
+      "name": "Трубопровод тепловой сети обратный",
+      "layer": "ITP_T2",
+      "aci": 5,
+      "lineweight_mm": 0.5,
+      "note": "значение по умолчанию, сверить с ГОСТ 21.206-2012 и практикой мастерской"
+    },
+    {
+      "code": "Т11",
+      "name": "Трубопровод системы отопления подающий (контур 1)",
+      "layer": "ITP_T11",
+      "aci": 6,
+      "lineweight_mm": 0.5,
+      "note": "значение по умолчанию, сверить с ГОСТ 21.206-2012 и практикой мастерской"
+    },
+    {
+      "code": "Т21",
+      "name": "Трубопровод системы отопления обратный (контур 1)",
+      "layer": "ITP_T21",
+      "aci": 4,
+      "lineweight_mm": 0.5,
+      "note": "значение по умолчанию, сверить с ГОСТ 21.206-2012 и практикой мастерской"
+    },
+    {
+      "code": "Т12",
+      "name": "Трубопровод подающий (контур 2)",
+      "layer": "ITP_T12",
+      "aci": 30,
+      "lineweight_mm": 0.5,
+      "note": "значение по умолчанию, сверить с ГОСТ 21.206-2012 и практикой мастерской"
+    },
+    {
+      "code": "Т22",
+      "name": "Трубопровод обратный (контур 2)",
+      "layer": "ITP_T22",
+      "aci": 140,
+      "lineweight_mm": 0.5,
+      "note": "значение по умолчанию, сверить с ГОСТ 21.206-2012 и практикой мастерской"
+    },
+    {
+      "code": "Т3",
+      "name": "Трубопровод горячего водоснабжения подающий",
+      "layer": "ITP_T3",
+      "aci": 10,
+      "lineweight_mm": 0.5,
+      "note": "значение по умолчанию, сверить с ГОСТ 21.206-2012 и практикой мастерской"
+    },
+    {
+      "code": "Т4",
+      "name": "Трубопровод горячего водоснабжения циркуляционный",
+      "layer": "ITP_T4",
+      "aci": 3,
+      "lineweight_mm": 0.5,
+      "note": "значение по умолчанию, сверить с ГОСТ 21.206-2012 и практикой мастерской"
+    },
+    {
+      "code": "В1",
+      "name": "Водопровод хозяйственно-питьевой (холодная вода)",
+      "layer": "ITP_V1",
+      "aci": 150,
+      "lineweight_mm": 0.5,
+      "note": "значение по умолчанию, сверить с ГОСТ 21.206-2012 и практикой мастерской"
+    },
+    {
+      "code": "К1",
+      "name": "Сброс в канализацию (дренаж)",
+      "layer": "ITP_K1",
+      "aci": 8,
+      "lineweight_mm": 0.5,
+      "note": "значение по умолчанию, сверить с ГОСТ 21.206-2012 и практикой мастерской"
+    }
+  ],
+  "blocks": [
+    {
+      "name": "ITP_KRAN_SHAR",
+      "title": "Кран шаровой",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": false,
+      "symmetric": true,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 6,
+          "y": 0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "PN",
+          "prompt": "Условное давление",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Арматура трубопроводная",
+        "name_template": "Кран шаровой {MARKA} DN{DN} PN{PN}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        -1.5,
+        6.0,
+        1.5
+      ]
+    },
+    {
+      "name": "ITP_ZADVIZHKA",
+      "title": "Задвижка",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": false,
+      "symmetric": true,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 6,
+          "y": 0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "PN",
+          "prompt": "Условное давление",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Арматура трубопроводная",
+        "name_template": "Задвижка {MARKA} DN{DN} PN{PN}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        -1.5,
+        6.0,
+        3.0
+      ]
+    },
+    {
+      "name": "ITP_ZATVOR",
+      "title": "Затвор дисковый поворотный",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": false,
+      "symmetric": true,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 6,
+          "y": 0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "PN",
+          "prompt": "Условное давление",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Арматура трубопроводная",
+        "name_template": "Затвор дисковый поворотный {MARKA} DN{DN} PN{PN}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        -1.8,
+        6.0,
+        1.8
+      ]
+    },
+    {
+      "name": "ITP_KLAPAN_ZAP",
+      "title": "Клапан (вентиль) запорный проходной",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": false,
+      "symmetric": false,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 6,
+          "y": 0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "PN",
+          "prompt": "Условное давление",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Арматура трубопроводная",
+        "name_template": "Клапан запорный {MARKA} DN{DN} PN{PN}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        -1.5,
+        6.0,
+        1.5
+      ]
+    },
+    {
+      "name": "ITP_KLAPAN_OBR",
+      "title": "Клапан обратный",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": true,
+      "symmetric": false,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 6,
+          "y": 0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "PN",
+          "prompt": "Условное давление",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Арматура трубопроводная",
+        "name_template": "Клапан обратный {MARKA} DN{DN} PN{PN}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "Залитый треугольник — по направлению потока (in → out). Сверить начертание с ГОСТ.",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        -1.5,
+        6.0,
+        1.5
+      ]
+    },
+    {
+      "name": "ITP_KLAPAN_BAL",
+      "title": "Клапан балансировочный ручной",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": true,
+      "symmetric": false,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 6,
+          "y": 0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "PN",
+          "prompt": "Условное давление",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KVS",
+          "prompt": "Kvs, м³/ч",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "NASTR",
+          "prompt": "Настройка",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Арматура трубопроводная",
+        "name_template": "Клапан балансировочный {MARKA} DN{DN} PN{PN}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        -2.4,
+        6.0,
+        3.0
+      ]
+    },
+    {
+      "name": "ITP_KLAPAN_REG_M",
+      "title": "Клапан регулирующий двухходовой с электроприводом",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016, ГОСТ 21.208-2013",
+      "flow_dependent": true,
+      "symmetric": false,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 6,
+          "y": 0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "sig",
+          "x": 3,
+          "y": 7.5,
+          "dir": [
+            0,
+            1
+          ],
+          "kind": "signal",
+          "note": "Привод — линия связи с контроллером"
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "PN",
+          "prompt": "Условное давление",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KVS",
+          "prompt": "Kvs, м³/ч",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Арматура трубопроводная",
+        "name_template": "Клапан регулирующий {MARKA} DN{DN} Kvs{KVS} с электроприводом",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        -1.5,
+        6.0,
+        7.5
+      ]
+    },
+    {
+      "name": "ITP_KLAPAN_3H_M",
+      "title": "Клапан регулирующий трёхходовой с электроприводом",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016, ГОСТ 21.208-2013",
+      "flow_dependent": true,
+      "symmetric": false,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 6,
+          "y": 0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "in_b",
+          "x": 3,
+          "y": -3.0,
+          "dir": [
+            0,
+            -1
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "sig",
+          "x": 3,
+          "y": 7.5,
+          "dir": [
+            0,
+            1
+          ],
+          "kind": "signal",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "PN",
+          "prompt": "Условное давление",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KVS",
+          "prompt": "Kvs, м³/ч",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Арматура трубопроводная",
+        "name_template": "Клапан регулирующий трёхходовой {MARKA} DN{DN} Kvs{KVS} с электроприводом",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "Порты: in (A) — слева, out (AB) — справа, in_b (B) — снизу.",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        -3.0,
+        6.0,
+        7.5
+      ]
+    },
+    {
+      "name": "ITP_RDD",
+      "title": "Регулятор перепада давления прямого действия",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": true,
+      "symmetric": false,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 6,
+          "y": 0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "imp_p",
+          "x": 0,
+          "y": 3.0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "impulse",
+          "note": "Плюсовая импульсная линия"
+        },
+        {
+          "name": "imp_m",
+          "x": 6,
+          "y": 3.0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "impulse",
+          "note": "Минусовая импульсная линия"
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "PN",
+          "prompt": "Условное давление",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KVS",
+          "prompt": "Kvs, м³/ч",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DP_SET",
+          "prompt": "Уставка перепада, кПа",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Арматура трубопроводная",
+        "name_template": "Регулятор перепада давления {MARKA} DN{DN} Kvs{KVS}, уставка {DP_SET}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "Импульсные порты: imp_p (+, плюсовая камера) слева, imp_m (−) справа.",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        -1.5,
+        6.0,
+        6.0
+      ]
+    },
+    {
+      "name": "ITP_KLAPAN_EM",
+      "title": "Клапан электромагнитный (соленоидный)",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016, ГОСТ 21.208-2013",
+      "flow_dependent": true,
+      "symmetric": false,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 6,
+          "y": 0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "sig",
+          "x": 3,
+          "y": 6.0,
+          "dir": [
+            0,
+            1
+          ],
+          "kind": "signal",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "PN",
+          "prompt": "Условное давление",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Арматура трубопроводная",
+        "name_template": "Клапан электромагнитный {MARKA} DN{DN} PN{PN}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        -1.5,
+        6.0,
+        6.0
+      ]
+    },
+    {
+      "name": "ITP_KLAPAN_PRED",
+      "title": "Клапан предохранительный пружинный угловой",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": true,
+      "symmetric": false,
+      "base_point": "порт in (вход снизу)",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            0,
+            -1
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 3,
+          "y": 3,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "drain",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "PSET",
+          "prompt": "Давление настройки, МПа",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Арматура трубопроводная",
+        "name_template": "Клапан предохранительный {MARKA} DN{DN}, Pнастр {PSET}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "Вход снизу (in), сброс вправо (out). Сброс — в дренаж с разрывом струи.",
+      "needs_gost_check": true,
+      "bbox": [
+        -1.5,
+        0.0,
+        3.0,
+        8.0
+      ]
+    },
+    {
+      "name": "ITP_FILTR",
+      "title": "Фильтр сетчатый",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": false,
+      "symmetric": true,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 8,
+          "y": 0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "PN",
+          "prompt": "Условное давление",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Арматура трубопроводная",
+        "name_template": "Фильтр сетчатый {MARKA} DN{DN} PN{PN}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        -2.5,
+        8.0,
+        2.5
+      ]
+    },
+    {
+      "name": "ITP_GRYAZEVIK",
+      "title": "Грязевик",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": false,
+      "symmetric": true,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 8,
+          "y": 0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "drain",
+          "x": 4,
+          "y": -6,
+          "dir": [
+            0,
+            -1
+          ],
+          "kind": "drain",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "PN",
+          "prompt": "Условное давление",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Арматура трубопроводная",
+        "name_template": "Грязевик {MARKA} DN{DN} PN{PN}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "Порт drain снизу — для спускника.",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        -6.0,
+        8.0,
+        4.0
+      ]
+    },
+    {
+      "name": "ITP_VSTAVKA",
+      "title": "Вставка гибкая (виброкомпенсатор)",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": false,
+      "symmetric": true,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 6,
+          "y": 0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "PN",
+          "prompt": "Условное давление",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Арматура трубопроводная",
+        "name_template": "Вставка гибкая {MARKA} DN{DN} PN{PN}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        -2.2,
+        6.0,
+        2.2
+      ]
+    },
+    {
+      "name": "ITP_PEREHOD",
+      "title": "Переход концентрический",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": false,
+      "symmetric": false,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 4,
+          "y": 0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Больший диаметр",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN2",
+          "prompt": "Меньший диаметр",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Трубопроводы и детали",
+        "name_template": "Переход {DN}×{DN2}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "in — больший диаметр (DN), out — меньший (DN2). При обратном направлении вставлять с поворотом 180°.",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        -1.5,
+        4.0,
+        1.5
+      ]
+    },
+    {
+      "name": "ITP_ZAGLUSHKA",
+      "title": "Заглушка",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": false,
+      "symmetric": false,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Трубопроводы и детали",
+        "name_template": "Заглушка DN{DN}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        -1.5,
+        1.4,
+        1.5
+      ]
+    },
+    {
+      "name": "ITP_SPUSKNIK",
+      "title": "Спускник (кран шаровой с заглушкой)",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": false,
+      "symmetric": false,
+      "base_point": "порт in (сверху)",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            0,
+            1
+          ],
+          "kind": "pipe",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Арматура трубопроводная",
+        "name_template": "Кран шаровой DN{DN} (спускник)",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        -1.5,
+        -9.6,
+        1.5,
+        0.0
+      ]
+    },
+    {
+      "name": "ITP_VOZDUHOOTV",
+      "title": "Воздухоотводчик автоматический с запорным краном",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": false,
+      "symmetric": false,
+      "base_point": "порт in (снизу)",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            0,
+            -1
+          ],
+          "kind": "pipe",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Арматура трубопроводная",
+        "name_template": "Воздухоотводчик автоматический {MARKA} DN{DN}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        -1.5,
+        0.0,
+        1.5,
+        12.6
+      ]
+    },
+    {
+      "name": "ITP_VORONKA",
+      "title": "Воронка (сброс в дренаж с разрывом струи)",
+      "category": "armatura",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": false,
+      "symmetric": false,
+      "base_point": "порт in (сверху, разрыв струи)",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            0,
+            1
+          ],
+          "kind": "drain",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 0,
+          "y": -6,
+          "dir": [
+            0,
+            -1
+          ],
+          "kind": "drain",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "counted": false
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        -2.5,
+        -6.0,
+        2.5,
+        0.0
+      ]
+    },
+    {
+      "name": "ITP_MANOMETR",
+      "title": "Манометр показывающий с краном трёхходовым",
+      "category": "kip",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": false,
+      "symmetric": false,
+      "base_point": "порт in (снизу)",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            0,
+            -1
+          ],
+          "kind": "pipe",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DIAP",
+          "prompt": "Диапазон измерений",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Контрольно-измерительные приборы и автоматика",
+        "name_template": "Манометр {MARKA}, {DIAP} с краном трёхходовым",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        -2.5,
+        0.0,
+        2.5,
+        11.0
+      ]
+    },
+    {
+      "name": "ITP_TERMOMETR",
+      "title": "Термометр показывающий в гильзе",
+      "category": "kip",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": false,
+      "symmetric": false,
+      "base_point": "порт in (снизу)",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            0,
+            -1
+          ],
+          "kind": "pipe",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DIAP",
+          "prompt": "Диапазон измерений",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Контрольно-измерительные приборы и автоматика",
+        "name_template": "Термометр {MARKA}, {DIAP}, с гильзой",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        -1.2,
+        0.0,
+        1.2,
+        11.0
+      ]
+    },
+    {
+      "name": "ITP_DATCHIK",
+      "title": "Прибор (датчик) по месту, обобщённое обозначение",
+      "category": "kip",
+      "gost": "ГОСТ 21.208-2013",
+      "flow_dependent": false,
+      "symmetric": false,
+      "base_point": "порт in (снизу, точка отбора)",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            0,
+            -1
+          ],
+          "kind": "process",
+          "note": "Точка отбора / гильза"
+        },
+        {
+          "name": "sig",
+          "x": 0,
+          "y": 12,
+          "dir": [
+            0,
+            1
+          ],
+          "kind": "signal",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "TAG",
+          "prompt": "Буквенное обозначение (ГОСТ 21.208)",
+          "default": "TE",
+          "visible": true
+        },
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "NAIM",
+          "prompt": "Наименование прибора",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DIAP",
+          "prompt": "Диапазон измерений",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Контрольно-измерительные приборы и автоматика",
+        "name_template": "{NAIM} {MARKA}, {DIAP}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "Буквенное обозначение — атрибут TAG по ГОСТ 21.208 (TE, PT, PDT, LS и т.п.).",
+      "needs_gost_check": true,
+      "bbox": [
+        -4.0,
+        0.0,
+        4.0,
+        12.0
+      ]
+    },
+    {
+      "name": "ITP_RASHODOMER",
+      "title": "Преобразователь расхода (расходомер)",
+      "category": "kip",
+      "gost": "ГОСТ 21.205-2016, ГОСТ 21.208-2013",
+      "flow_dependent": true,
+      "symmetric": false,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 8,
+          "y": 0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "sig",
+          "x": 4,
+          "y": 3,
+          "dir": [
+            0,
+            1
+          ],
+          "kind": "signal",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "TAG",
+          "prompt": "Буквенное обозначение",
+          "default": "FE",
+          "visible": true
+        },
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Контрольно-измерительные приборы и автоматика",
+        "name_template": "Преобразователь расхода {MARKA} DN{DN}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        -3.0,
+        8.0,
+        3.0
+      ]
+    },
+    {
+      "name": "ITP_VODOSCHETCHIK",
+      "title": "Счётчик воды",
+      "category": "kip",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": true,
+      "symmetric": false,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 6,
+          "y": 0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "sig",
+          "x": 3,
+          "y": 2,
+          "dir": [
+            0,
+            1
+          ],
+          "kind": "signal",
+          "note": "Импульсный выход (если есть)"
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Условный проход",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Контрольно-измерительные приборы и автоматика",
+        "name_template": "Счётчик воды {MARKA} DN{DN}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        -2.0,
+        6.0,
+        2.0
+      ]
+    },
+    {
+      "name": "ITP_TEPLOVYCH",
+      "title": "Тепловычислитель",
+      "category": "kip",
+      "gost": "ГОСТ 21.208-2013",
+      "flow_dependent": false,
+      "symmetric": false,
+      "base_point": "левый нижний угол",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "sig",
+          "x": 8,
+          "y": 0,
+          "dir": [
+            0,
+            -1
+          ],
+          "kind": "signal",
+          "note": "Шина подключения датчиков"
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "TAG",
+          "prompt": "Надпись",
+          "default": "ТВ",
+          "visible": true
+        },
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Контрольно-измерительные приборы и автоматика",
+        "name_template": "Тепловычислитель {MARKA}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        0.0,
+        16.0,
+        8.0
+      ]
+    },
+    {
+      "name": "ITP_KONTROLLER",
+      "title": "Контроллер (шкаф автоматики)",
+      "category": "kip",
+      "gost": "ГОСТ 21.208-2013",
+      "flow_dependent": false,
+      "symmetric": false,
+      "base_point": "левый нижний угол",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "sig",
+          "x": 12,
+          "y": 0,
+          "dir": [
+            0,
+            -1
+          ],
+          "kind": "signal",
+          "note": "Шина линий связи"
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "TAG",
+          "prompt": "Надпись",
+          "default": "ЩА",
+          "visible": true
+        },
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Контрольно-измерительные приборы и автоматика",
+        "name_template": "Шкаф автоматики {MARKA}",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        0.0,
+        24.0,
+        10.0
+      ]
+    },
+    {
+      "name": "ITP_NASOS",
+      "title": "Насос центробежный",
+      "category": "equipment",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": true,
+      "symmetric": false,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 8,
+          "y": 0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "sig",
+          "x": 4,
+          "y": 4,
+          "dir": [
+            0,
+            1
+          ],
+          "kind": "signal",
+          "note": "Питание / управление"
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "DN",
+          "prompt": "Присоединительный DN",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "G",
+          "prompt": "Подача, м³/ч",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "H",
+          "prompt": "Напор, м",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "N",
+          "prompt": "Мощность, кВт",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Оборудование",
+        "name_template": "Насос {MARKA}, G={G} м³/ч, H={H} м, N={N} кВт",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "Сдвоенные и резервные насосы генератор собирает из двух блоков в параллель.",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        -4.0,
+        8.0,
+        4.0
+      ]
+    },
+    {
+      "name": "ITP_TO_PLAST",
+      "title": "Теплообменник пластинчатый",
+      "category": "equipment",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": false,
+      "symmetric": false,
+      "base_point": "левый нижний угол корпуса",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": true,
+      "ports": [
+        {
+          "name": "p_in",
+          "x": 0,
+          "y": 28,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": "Греющая сторона, вход"
+        },
+        {
+          "name": "p_out",
+          "x": 0,
+          "y": 4,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": "Греющая сторона, выход"
+        },
+        {
+          "name": "s_in",
+          "x": 14,
+          "y": 4,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": "Нагреваемая сторона, вход"
+        },
+        {
+          "name": "s_out",
+          "x": 14,
+          "y": 28,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": "Нагреваемая сторона, выход"
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "Q",
+          "prompt": "Тепловая мощность, кВт",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "F",
+          "prompt": "Площадь поверхности, м²",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Оборудование",
+        "name_template": "Теплообменник пластинчатый {MARKA}, Q={Q} кВт, F={F} м²",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "Противоток: греющая сторона слева (p_in сверху, p_out снизу), нагреваемая справа (s_in снизу, s_out сверху). Отражение по горизонтали допускается.",
+      "needs_gost_check": true,
+      "bbox": [
+        0.0,
+        0.0,
+        14.0,
+        32.0
+      ]
+    },
+    {
+      "name": "ITP_BAK_RASSH",
+      "title": "Бак расширительный мембранный",
+      "category": "equipment",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": false,
+      "symmetric": true,
+      "base_point": "порт in (снизу)",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            0,
+            -1
+          ],
+          "kind": "pipe",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "V",
+          "prompt": "Объём, л",
+          "default": "",
+          "visible": false
+        }
+      ],
+      "spec": {
+        "section": "Оборудование",
+        "name_template": "Бак расширительный мембранный {MARKA}, V={V} л",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "Изображение симметрично: при подключении сверху вставлять с поворотом 180°.",
+      "needs_gost_check": true,
+      "bbox": [
+        -4.0,
+        0.0,
+        4.0,
+        16.0
+      ]
+    },
+    {
+      "name": "ITP_UZEL",
+      "title": "Узел соединения трубопроводов (точка)",
+      "category": "service",
+      "gost": "ГОСТ 21.206-2012",
+      "flow_dependent": false,
+      "symmetric": false,
+      "base_point": "центр",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "c",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            0,
+            0
+          ],
+          "kind": "junction",
+          "note": ""
+        }
+      ],
+      "attributes": [],
+      "spec": {
+        "counted": false
+      },
+      "notes": "",
+      "needs_gost_check": false,
+      "bbox": [
+        -0.6,
+        -0.6,
+        0.6,
+        0.6
+      ]
+    },
+    {
+      "name": "ITP_STRELKA",
+      "title": "Направление потока",
+      "category": "service",
+      "gost": "ГОСТ 21.206-2012",
+      "flow_dependent": false,
+      "symmetric": false,
+      "base_point": "остриё стрелки на оси трубы",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [],
+      "attributes": [],
+      "spec": {
+        "counted": false
+      },
+      "notes": "",
+      "needs_gost_check": false,
+      "bbox": [
+        -3.0,
+        -0.8,
+        0.0,
+        0.8
+      ]
+    },
+    {
+      "name": "ITP_MARKA_TRUB",
+      "title": "Обозначение трубопровода в разрыве линии",
+      "category": "service",
+      "gost": "ГОСТ 21.206-2012",
+      "flow_dependent": false,
+      "symmetric": false,
+      "base_point": "порт in",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            -1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        },
+        {
+          "name": "out",
+          "x": 10,
+          "y": 0,
+          "dir": [
+            1,
+            0
+          ],
+          "kind": "pipe",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "CODE",
+          "prompt": "Обозначение трубопровода",
+          "default": "Т1",
+          "visible": true
+        }
+      ],
+      "spec": {
+        "counted": false
+      },
+      "notes": "Вставляется в цепочку как линейный элемент длиной 10 мм; текст — атрибут CODE.",
+      "needs_gost_check": false,
+      "bbox": [
+        0.0,
+        0.0,
+        10.0,
+        0.0
+      ]
+    },
+    {
+      "name": "ITP_VYNOSKA",
+      "title": "Выноска позиции",
+      "category": "service",
+      "gost": "ГОСТ Р 21.101-2020",
+      "flow_dependent": false,
+      "symmetric": false,
+      "base_point": "точка на элементе",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Номер позиции",
+          "default": "1",
+          "visible": true
+        }
+      ],
+      "spec": {
+        "counted": false
+      },
+      "notes": "Фиксированная выноска 45°. Генератор может заменять её MLEADER при необходимости.",
+      "needs_gost_check": false,
+      "bbox": [
+        -0.4,
+        -0.4,
+        13.0,
+        5.0
+      ]
+    }
+  ]
+}

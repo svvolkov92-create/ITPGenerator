@@ -1,0 +1,501 @@
+<title>ИТП-Конструктор</title>
+<meta name="claude:search" content="Интерактивный прототип интерфейса программы ИТП-Конструктор для проектирования индивидуального теплового пункта. Инженер вводит технические условия и контуры, видит проверки, выбор схемы с журналом решений, расчёт по режимам с раскрытием формул, подбор оборудования и выпуск документов. Строгий интерфейс рабочего приложения с боковым меню шагов, таблицами и предпросмотром схемы.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f3f1,#121211);--sf:light-dark(#ffffff,#1c1b1a);--sf2:light-dark(#f8f8f6,#232220);
+--ink:light-dark(#1b1a18,#ecebe7);--mut:light-dark(#68655f,#a19d95);--ln:light-dark(#dedcd7,#34322e);
+--acc:#e8731a;--acc-ink:light-dark(#b5520a,#ff9a4d);--acc-bg:light-dark(#fdf0e6,#3a2414);
+--err:light-dark(#c2261d,#ff6b5e);--err-bg:light-dark(#fdecea,#3a1a17);
+--wrn:light-dark(#9a5b00,#f2b24d);--wrn-bg:light-dark(#fff5e0,#33280f);
+--ok:light-dark(#2d7a33,#6fcf76);--ok-bg:light-dark(#eaf5eb,#17301a);
+--sel:light-dark(#fff8f2,#2a1d13)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow:hidden;font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:Montserrat,Inter,sans-serif;margin:0;font-weight:600;letter-spacing:-.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+
+.app{display:grid;grid-template-rows:auto 1fr auto;height:100%}
+header{display:flex;align-items:center;gap:14px;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));background:var(--sf);border-bottom:1px solid var(--ln);padding-top:calc(8px + env(safe-area-inset-top,0px))}
+.logo{display:flex;align-items:center;gap:10px;font-family:Montserrat;font-weight:700;font-size:15px;white-space:nowrap}
+.logo i{width:30px;height:30px;border-radius:6px;background:var(--acc);display:grid;place-items:center;color:#fff;font-style:normal;font-size:10.5px;letter-spacing:.02em}
+.proj{display:flex;flex-direction:column;line-height:1.2;padding-left:14px;border-left:1px solid var(--ln);flex:1}
+.proj b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.proj span{color:var(--mut);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:500;background:var(--sf2);border:1px solid var(--ln);white-space:nowrap}
+.chip.draft::before,.chip.rev::before,.chip.ok::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--mut)}
+.chip.rev::before{background:var(--wrn)}.chip.ok::before{background:var(--ok)}
+.hd-right{display:flex;gap:8px;align-items:center}
+.btn{height:34px;padding:0 14px;border-radius:7px;border:1px solid var(--ln);background:var(--sf);font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--sf2)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.pri:hover{filter:brightness(.95)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{height:28px;padding:0 10px;font-size:13px}
+.btn.link{border:0;background:none;color:var(--acc-ink);padding:0 4px}
+select.role{height:34px;border:1px solid var(--ln);border-radius:7px;background:var(--sf);padding:0 8px}
+
+.body{display:grid;grid-template-columns:236px minmax(0,1fr);overflow:hidden}
+nav{background:var(--sf);border-right:1px solid var(--ln);overflow:auto;padding:12px 10px}
+nav .grp{font-size:11.5px;color:var(--mut);padding:12px 10px 6px}
+nav a{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:8px;padding:8px 10px;border-radius:7px;color:inherit;text-decoration:none;min-height:38px}
+nav a:hover{background:var(--sf2)}
+nav a.on{background:var(--acc-bg);color:var(--acc-ink);font-weight:600}
+nav a .n{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--ln);display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--mut)}
+nav a.done .n{background:var(--ok);border-color:var(--ok);color:#fff}
+nav a.on .n{border-color:var(--acc);color:var(--acc-ink)}
+nav a .badge{font-size:11px;padding:1px 7px;border-radius:999px;font-weight:600}
+.b-err{background:var(--err-bg);color:var(--err)}.b-wrn{background:var(--wrn-bg);color:var(--wrn)}.b-stale{background:var(--sf2);color:var(--mut);border:1px dashed var(--ln)}
+
+main{overflow:auto;padding:20px max(24px,env(safe-area-inset-right,0px)) 40px 24px}
+.page{max-width:1240px;margin:0 auto}
+.ph{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
+.ph h1{font-size:24px;line-height:1.15}
+.ph p{margin:4px 0 0;color:var(--mut)}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:10px;margin-bottom:16px}
+.card>h2{font-size:14.5px;padding:12px 16px;border-bottom:1px solid var(--ln);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.card>h2 small{font:400 12.5px Inter;color:var(--mut)}
+.cb{padding:16px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:16px}
+
+.f{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,1.25fr);gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--ln)}
+.f:last-child{border-bottom:0}
+.f label{color:var(--ink)}
+.f label small{display:block;color:var(--mut);font-size:12px}
+.vin{display:flex;align-items:center;gap:6px}
+.vin input,.vin select,.inp{min-width:52px;height:32px;border:1px solid var(--ln);border-radius:6px;background:var(--sf2);padding:0 8px;width:100%;font-size:14px}
+.vin input{text-align:right}
+.vin .u{color:var(--mut);font-size:12.5px;min-width:46px}
+.triple{display:grid;grid-template-columns:repeat(3,minmax(52px,1fr));gap:4px;flex:1}
+.triple input{text-align:right}
+.src{flex:none;width:72px;text-align:center;overflow:hidden;text-overflow:ellipsis;font-size:11px;padding:1px 4px;border-radius:4px;border:1px solid var(--ln);color:var(--mut);white-space:nowrap;cursor:help}
+.src.tu{color:var(--acc-ink);border-color:var(--acc)}
+.src.cfg{border-style:dashed}
+input:disabled,select:disabled{opacity:.7}
+
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-weight:500;font-size:12px;color:var(--mut);text-align:left;padding:8px 10px;border-bottom:1px solid var(--ln);white-space:nowrap;background:var(--sf2)}
+td{padding:7px 10px;border-bottom:1px solid var(--ln);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td.r,th.r{text-align:right;white-space:nowrap}
+td.mono{white-space:nowrap}
+tbody tr:hover{background:var(--sel)}
+td input,td select{height:30px;border:1px solid transparent;border-radius:5px;background:transparent;padding:0 6px;width:100%}
+td input:hover,td select:hover{border-color:var(--ln)}
+td input:focus,td select:focus{border-color:var(--acc);background:var(--sf)}
+td input.num{text-align:right}
+
+.num-l{border:0;background:none;padding:2px 4px;margin:-2px -4px;border-radius:4px;text-decoration:underline dotted var(--mut);text-underline-offset:3px;font-variant-numeric:tabular-nums}
+.num-l:hover,.num-l.on{background:var(--acc-bg);color:var(--acc-ink);text-decoration-color:var(--acc)}
+
+.banner{display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:9px;margin-bottom:16px;border:1px solid}
+.banner b{font-weight:600}
+.banner.wrn{background:var(--wrn-bg);border-color:color-mix(in srgb,var(--wrn) 40%,transparent);color:var(--wrn)}
+.banner.ok{background:var(--ok-bg);border-color:color-mix(in srgb,var(--ok) 40%,transparent);color:var(--ok)}
+.banner.err{background:var(--err-bg);border-color:color-mix(in srgb,var(--err) 40%,transparent);color:var(--err)}
+.banner span{flex:1;color:var(--ink)}
+
+.chk{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:12px;padding:10px 16px;border-bottom:1px solid var(--ln);align-items:start}
+.chk:last-child{border-bottom:0}
+.lvl{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:4px;text-align:center;justify-self:start;white-space:nowrap}
+.lvl.e{background:var(--err-bg);color:var(--err)}.lvl.w{background:var(--wrn-bg);color:var(--wrn)}.lvl.o{background:var(--ok-bg);color:var(--ok)}.lvl.n{background:var(--sf2);color:var(--mut)}
+.chk p{margin:2px 0 0;color:var(--mut);font-size:13px}
+
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--ln);padding:0 12px;overflow-x:auto}
+.tabs button{border:0;background:none;padding:10px 12px;color:var(--mut);border-bottom:2px solid transparent;font-weight:500;white-space:nowrap}
+.tabs button.on{color:var(--ink);border-color:var(--acc)}
+
+.mods{display:flex;flex-wrap:wrap;gap:8px}
+.mod{border:1px solid var(--ln);border-radius:8px;padding:8px 10px;background:var(--sf2);min-width:150px;flex:1}
+.mod b{display:block;font-size:12px;color:var(--acc-ink)}
+.mod span{font-size:13px}
+.sheet{background:#fff;border-top:1px solid var(--ln);overflow:auto;height:min(62vh,560px);cursor:grab}
+.sheet img{display:block;max-width:none}
+.zoom{display:flex;gap:6px;align-items:center}
+
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--sf);border-left:1px solid var(--ln);box-shadow:-12px 0 32px rgb(0 0 0/.12);transform:translateX(105%);transition:transform .18s;display:flex;flex-direction:column;z-index:20;padding-top:env(safe-area-inset-top,0px)}
+.drawer.open{transform:none}
+@media(min-width:1200px){body.tr main{padding-right:444px}}
+.drawer .dh{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--ln)}
+.drawer .db{padding:16px;overflow:auto}
+.big{font:600 28px Montserrat;margin:4px 0 14px}
+.big small{font:500 14px Inter;color:var(--mut)}
+.fx{background:var(--sf2);border:1px solid var(--ln);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:14px;line-height:1.7}
+.fx .lb{display:block;font-size:11.5px;color:var(--mut)}
+.srcl{margin:0;padding:0;list-style:none}
+.srcl li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;padding:7px 0;border-bottom:1px solid var(--ln);align-items:center}
+.x{border:0;background:none;font-size:20px;line-height:1;width:34px;height:34px;border-radius:6px;color:var(--mut)}
+.x:hover{background:var(--sf2)}
+
+.ovr{display:grid;gap:8px;margin-top:8px;padding:10px;border:1px solid var(--acc);border-radius:8px;background:var(--acc-bg)}
+.ovr textarea{min-height:56px;border:1px solid var(--ln);border-radius:6px;padding:6px 8px;background:var(--sf);resize:vertical}
+.ovr-note{font-size:12.5px;color:var(--acc-ink);margin-top:4px}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+.prog{height:6px;background:var(--sf2);border-radius:3px;overflow:hidden;margin:8px 0}
+.prog i{display:block;height:100%;background:var(--acc);width:0;transition:width .25s}
+footer{display:flex;gap:18px;align-items:center;padding:6px max(16px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:var(--sf);border-top:1px solid var(--ln);font-size:12px;color:var(--mut);white-space:nowrap;overflow-x:auto}
+footer b{color:var(--ink);font-weight:500}
+footer span{flex:none}
+.lock{opacity:.75;pointer-events:none}
+.muted{color:var(--mut)}
+.sample{font-size:12px;color:var(--mut);margin:-6px 0 14px}
+
+@media(max-width:860px){
+ .body{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+ nav{display:flex;gap:4px;border-right:0;border-bottom:1px solid var(--ln);padding:6px 10px;overflow-x:auto}
+ nav .grp{display:none}
+ nav a{grid-template-columns:22px auto auto;flex:none}
+ main{padding:16px max(16px,env(safe-area-inset-right,0px)) 32px max(16px,env(safe-area-inset-left,0px))}
+ .proj span{display:none}
+ .hd-right .btn:not(.pri),select.role{display:none}
+}
+@media(max-width:520px){.f{grid-template-columns:1fr}.logo b{display:none}.chk{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.drawer,.prog i{transition:none}}
+</style>
+
+<div class="app">
+ <header>
+  <div class="logo"><i>ИТП</i><b>ИТП-Конструктор</b></div>
+  <div class="proj"><b id="hProj">00.00.00-ИТП · Жилой дом со встроенными помещениями</b><span id="hSub">Хабаровск · стадия Р · заказчик ООО «Пример»</span></div>
+  <span class="chip draft" id="hVer">Версия 3 · черновик</span>
+  <div class="hd-right">
+   <select class="role" id="role" aria-label="Роль"><option value="eng">Инженер</option><option value="gip">ГИП</option><option value="adm">Администратор</option></select>
+   <button class="btn" id="bSend">На проверку</button>
+   <button class="btn pri" id="bCalc">Пересчитать</button>
+  </div>
+ </header>
+ <div class="body">
+  <nav id="nav"></nav>
+  <main><div class="page" id="page"></div></main>
+ </div>
+ <footer id="foot"></footer>
+</div>
+
+<aside class="drawer" id="drawer" aria-label="Происхождение значения">
+ <div class="dh"><h3 id="dT">Происхождение значения</h3><button class="x" id="dX" aria-label="Закрыть">×</button></div>
+ <div class="db" id="dB"></div>
+</aside>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(x,d=1)=>Number.isFinite(x)?x.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
+const CP=4.19;
+
+const S={
+ step:'object',role:'eng',calcRev:1,inRev:1,status:'draft',ver:3,approved:false,
+ punit:'МПа',regime:'P1',traceOpen:null,docsBuilt:false,
+ project:{code:'00.00.00-ИТП',name:'Жилой дом со встроенными помещениями',addr:'г. Хабаровск, ул. Примерная, 1',city:'Хабаровск',tout:-29,stage:'Р',customer:'ООО «Пример»',tso:'АО «ДГК»',tuNo:'ТУ-1234 от 02.12.2026',tuFile:'ТУ_1234.pdf'},
+ tu:{p1:[.70,.65,.75],p2:[.35,.30,.40],pst:.45,tau1:130,tau2:70,cut:110,brk:70,brkT:8,
+  table:[[-29,110,59],[0,82,46],[8,70,41]],sumTau1:70,sumP1:.60,sumP2:.40,
+  reqHeat:'independent',reqGvs:'',qHeat:610,qGvs:380,meter:'электромагнитные, класс 1'},
+ circuits:[
+  {id:'C1',type:'Отопление',name:'Отопление жилой части',pipes:'Т11/Т21',q:450,t1:80,t2:60,conn:'авто',dp:25,h:48,v:4500,pa:1.0,hx:'2×100 %',pump:'1 раб. + 1 рез.',meter:'общий'},
+  {id:'C2',type:'Отопление',name:'Отопление встроенных помещений',pipes:'Т12/Т22',q:120,t1:80,t2:60,conn:'авто',dp:20,h:6,v:900,pa:0.6,hx:'1×100 %',pump:'1 раб. + 1 рез.',meter:'общий'}],
+ gvs:{qmax:380,qavg:140,th:60,tcw:5,tcs:15,circ:30,hcw:30,hreq:42,zones:1,dis:true},
+ cfg:{k:5000,z:10,dmin:5,auth:0.5,pmarg:10,dpHx:20,dpItp:15,tol:5},
+ dec:{},
+ hx:{},
+ docs:[
+  {n:'Принципиальная схема ИТП',f:'DXF, PDF',t:'Лист мастерской А1'},
+  {n:'Опросный лист на теплообменники (4 шт.)',f:'XLSX, PDF',t:'Форма мастерской'},
+  {n:'Опросный лист на насосы (3 группы)',f:'XLSX, PDF',t:'Форма мастерской'},
+  {n:'Опросный лист на узел учёта',f:'XLSX, PDF',t:'Форма мастерской'},
+  {n:'Спецификация оборудования',f:'XLSX, PDF',t:'ГОСТ 21.110-2013'},
+  {n:'Расчёт для пояснительной записки',f:'DOCX, PDF',t:'Шаблон ПЗ мастерской'}]
+};
+
+const STEPS=[
+ ['g','Исходные данные'],['object','Объект и ТУ'],['circuits','Контуры'],['gvs','ГВС и ХВС'],['check','Проверка данных'],
+ ['g','Решения и расчёт'],['scheme','Схема'],['calc','Расчёт'],['equip','Оборудование'],
+ ['g','Выпуск'],['docs','Документы']];
+
+const stale=()=>S.inRev>S.calcRev;
+const touch=()=>{if(S.approved)return;S.inRev++;S.docsBuilt=false;render(false)};
+
+/* ---------- графики и расчёт (упрощённые формулы прототипа) ---------- */
+function netAt(tn){const T=S.tu.table.slice().sort((a,b)=>a[0]-b[0]);
+ if(tn<=T[0][0])return{t1:T[0][1],t2:T[0][2]};
+ for(let i=1;i<T.length;i++){const[a,b]=[T[i-1],T[i]];if(tn<=b[0]){const k=(tn-a[0])/(b[0]-a[0]);return{t1:a[1]+k*(b[1]-a[1]),t2:a[2]+k*(b[2]-a[2])}}}
+ return{t1:T.at(-1)[1],t2:T.at(-1)[2]}}
+const REG={P1:{n:'Р1 · зимний расчётный',tn:()=>S.project.tout},P2:{n:'Р2 · точка излома',tn:()=>S.tu.brkT},P3:{n:'Р3 · летний',tn:()=>null}};
+const lmtd=(a,b)=>Math.abs(a-b)<1e-6?a:(a-b)/Math.log(a/b);
+const KVS=[1,1.6,2.5,4,6.3,10,16,25,40,63,100];
+
+function calc(rk){
+ const tn=REG[rk].tn(),tv=20,out=[];
+ const net=rk==='P3'?{t1:S.tu.sumTau1,t2:null}:netAt(tn);
+ for(const c of S.circuits){
+  if(rk==='P3'){out.push({c,off:true});continue}
+  const qb=(tv-tn)/(tv-S.project.tout);
+  const dtp=(c.t1+c.t2)/2-tv,th=c.t1-c.t2;
+  const s1=tv+dtp*qb**0.8+0.5*th*qb,s2=tv+dtp*qb**0.8-0.5*th*qb;
+  const Q=c.q*qb,tau2=s2+S.cfg.dmin;
+  const G2=Q*3.6/(CP*(s1-s2)),G1=Q*3.6/(CP*(net.t1-tau2));
+  const db=net.t1-s1,dm=tau2-s2,L=lmtd(db,dm);
+  const n=c.hx.startsWith('2×50')?2:1,Qu=Q/n;
+  const F=Qu*1000/(S.cfg.k*L)*(1+S.cfg.z/100);
+  const dpu=S.cfg.dpHx+10,dkl=S.cfg.auth/(1-S.cfg.auth)*dpu;
+  const Kv=(G1/0.97)/Math.sqrt(dkl/100),Kvs=KVS.find(k=>k>=Kv)||KVS.at(-1);
+  const H=(c.dp+S.cfg.dpHx+S.cfg.dpItp)/9.81*(1+S.cfg.pmarg/100);
+  out.push({c,qb,Q,s1,s2,tau1:net.t1,tau2,G1,G2,db,dm,L,F,n,Qu,dkl,Kv,Kvs,H,tn,tbl2:net.t2,dtp,th});
+ }
+ return out}
+
+/* ---------- трассировка ---------- */
+const TR=new Map();let trN=0;
+function T(val,d,unit,info){const id='t'+(++trN);TR.set(id,{val,d,unit,...info});return`<button class="num-l" data-tr="${id}">${fmt(val,d)}</button>`}
+function openTrace(id){const t=TR.get(id);if(!t)return;S.traceOpen=id;
+ document.querySelectorAll('.num-l.on').forEach(b=>b.classList.remove('on'));
+ document.querySelector(`[data-tr="${id}"]`)?.classList.add('on');
+ $('#dT').textContent=t.title;
+ $('#dB').innerHTML=`<div class="big">${fmt(t.val,t.d)} <small>${esc(t.unit)}</small></div>
+ <div class="fx"><span class="lb">Формула</span>${t.f}</div>
+ <div class="fx"><span class="lb">Подстановка</span>${t.s}</div>
+ ${t.note?`<div class="fx"><span class="lb">Примечание</span>${t.note}</div>`:''}
+ <h3 style="font-size:13px;margin:16px 0 4px">Исходные значения</h3>
+ <ul class="srcl">${t.src.map(([n,v,s])=>`<li><span>${n}</span><b>${v}</b><span class="src ${s==='ТУ'?'tu':s==='настройка'?'cfg':''}">${s}</span></li>`).join('')}</ul>
+ <p class="muted" style="font-size:12.5px;margin-top:14px">Свойства воды в прототипе — константа c = 4,19 кДж/(кг·К). В программе — IAPWS-IF97 при средней температуре потока.</p>`;
+ $('#drawer').classList.add('open');document.body.classList.add('tr')}
+
+/* ---------- проверки ---------- */
+function checks(){const t=S.tu,r=[],sumQ=S.circuits.reduce((a,c)=>a+c.q,0),dq=Math.abs(sumQ-t.qHeat)/t.qHeat*100;
+ const n1=netAt(S.project.tout);
+ r.push(['o','Обязательные поля заполнены, единицы корректны','Все разделы исходных данных заполнены.']);
+ r.push([t.p1[1]>t.p2[2]?'o':'e','Давление в подающем больше, чем в обратном, во всех режимах',`Мин. P1 = ${fmt(t.p1[1],2)} МПа, макс. P2 = ${fmt(t.p2[2],2)} МПа; лето ${fmt(t.sumP1,2)} > ${fmt(t.sumP2,2)} МПа.`]);
+ for(const c of S.circuits){const ok=c.t1<=n1.t1-S.cfg.dmin;r.push([ok?'o':'e',`${c.name}: температура подачи достижима`,`t11 = ${c.t1} °C, τ1 − δmin = ${fmt(n1.t1-S.cfg.dmin,0)} °C (Р1, с учётом срезки).`])}
+ r.push(['n','Давление в обратном и статическое не превышает допустимое для системы','Не применяется: присоединение независимое по ТУ.']);
+ r.push([dq>S.cfg.tol?'w':'o','Сумма нагрузок контуров совпадает с нагрузкой по ТУ',`Контуры ${fmt(sumQ,0)} кВт, по ТУ ${fmt(t.qHeat,0)} кВт — расхождение ${fmt(dq,1)} % при допуске ${S.cfg.tol} %.`]);
+ const dpa=(t.p1[1]-t.p2[2])*1000;r.push([dpa>=100?'o':'w','Располагаемый напор на вводе достаточен',`Располагаемый ${fmt(dpa,0)} кПа при требуемом ≈ 100 кПа для принятой схемы.`]);
+ const gv=S.gvs.th+S.cfg.dmin;r.push([t.brk>=gv&&t.sumTau1>=gv?'o':'w','Температура сети в точке излома и летом достаточна для ГВС',`τ1 излом ${t.brk} °C, лето ${t.sumTau1} °C при требуемых ${gv} °C.`]);
+ const rho=S.gvs.qmax/sumQ;r.push([rho>=.2&&rho<=1?'o':'w','Отношение нагрузок ГВС и отопления в рекомендуемом диапазоне',`ρ = ${fmt(S.gvs.qmax,0)} / ${fmt(sumQ,0)} = ${fmt(rho,2)}; диапазон правила R-GVS-01: 0,20…1,00.`]);
+ return r}
+const cnt=r=>({e:r.filter(x=>x[0]==='e').length,w:r.filter(x=>x[0]==='w').length});
+
+/* ---------- поля ---------- */
+const PK={МПа:1,'кгс/см²':10.197,'м вод. ст.':101.97};
+const pv=v=>fmt(v*PK[S.punit],S.punit==='МПа'?2:1);
+function fld(lbl,inner,src='ТУ',hint=''){return`<div class="f"><label>${lbl}${hint?`<small>${hint}</small>`:''}</label><div class="vin">${inner}<span class="src ${src==='ТУ'?'tu':src==='настройка'?'cfg':''}" title="Источник значения">${src}</span></div></div>`}
+const num=(path,v,u='')=>`<input inputmode="decimal" data-p="${path}" value="${esc(v)}" aria-label="${path}"><span class="u">${u}</span>`;
+const p3=(k)=>`<div class="triple">${S.tu[k].map((v,i)=>`<input inputmode="decimal" data-pp="${k}.${i}" value="${pv(v)}" aria-label="${k} ${['расч.','мин.','макс.'][i]}">`).join('')}</div><span class="u">${esc(S.punit)}</span>`;
+
+/* ---------- страницы ---------- */
+const P={};
+P.object=()=>{const p=S.project,t=S.tu;return`
+<div class="ph"><div><h1>Объект и технические условия</h1><p>Данные из ТУ теплоснабжающей организации. Внутри программы всё хранится в СИ.</p></div>
+<div class="zoom"><span class="muted">Давление в</span><select class="inp" id="punit" style="width:auto">${Object.keys(PK).map(u=>`<option${u===S.punit?' selected':''}>${u}</option>`).join('')}</select></div></div>
+<div class="grid2">
+<section class="card"><h2>Объект</h2><div class="cb">
+${fld('Шифр',`<input class="inp" data-s="project.code" value="${esc(p.code)}">`,'ввод')}
+${fld('Наименование',`<input class="inp" data-s="project.name" value="${esc(p.name)}">`,'ввод')}
+${fld('Город',`<select class="inp" data-s="project.city"><option>Хабаровск</option><option>Владивосток</option><option>Комсомольск-на-Амуре</option></select>`,'справочник')}
+${fld('Расчётная температура наружного воздуха',num('project.tout',p.tout,'°C'),'СП 131','по справочнику городов, можно уточнить')}
+${fld('Стадия',`<select class="inp" data-s="project.stage"><option>П</option><option selected>Р</option></select>`,'ввод')}
+${fld('ТСО',`<input class="inp" data-s="project.tso" value="${esc(p.tso)}">`,'ввод')}
+${fld('Номер и дата ТУ',`<input class="inp" data-s="project.tuNo" value="${esc(p.tuNo)}">`,'ввод')}
+${fld('Файл ТУ',`<span style="flex:1">${esc(p.tuFile)}</span><button class="btn sm">Заменить</button>`,'ТУ')}
+</div></section>
+<section class="card"><h2>Давления в точке подключения <small>расч. · мин. · макс.</small></h2><div class="cb">
+${fld('Подающий трубопровод P1',p3('p1'))}
+${fld('Обратный трубопровод P2',p3('p2'))}
+${fld('Статическое давление',`<input inputmode="decimal" data-pq="pst" value="${pv(t.pst)}"><span class="u">${esc(S.punit)}</span>`)}
+${fld('Летний режим: P1 / P2',`<input inputmode="decimal" data-pq="sumP1" value="${pv(t.sumP1)}"><input inputmode="decimal" data-pq="sumP2" value="${pv(t.sumP2)}"><span class="u">${esc(S.punit)}</span>`)}
+</div></section>
+<section class="card"><h2>Температурный график сети</h2><div class="cb">
+${fld('График τ1/τ2 при tн.р',`<input data-p="tu.tau1" value="${t.tau1}"><input data-p="tu.tau2" value="${t.tau2}"><span class="u">°C</span>`)}
+${fld('Срезка / точка излома',`<input data-p="tu.cut" value="${t.cut}"><input data-p="tu.brk" value="${t.brk}"><span class="u">°C</span>`)}
+${fld('Летом τ1',num('tu.sumTau1',t.sumTau1,'°C'))}
+<p class="muted" style="margin:12px 0 6px;font-size:12.5px">График таблицей ТСО — приоритетнее формулы, между точками линейная интерполяция</p>
+<div class="tw"><table><thead><tr><th class="r">tн, °C</th><th class="r">τ1, °C</th><th class="r">τ2, °C</th></tr></thead><tbody>
+${t.table.map((r,i)=>`<tr>${r.map((v,j)=>`<td><input class="num" data-tb="${i}.${j}" value="${v}"></td>`).join('')}</tr>`).join('')}
+</tbody></table></div></div></section>
+<section class="card"><h2>Требования ТУ</h2><div class="cb">
+${fld('Схема присоединения отопления',`<select class="inp" data-s="tu.reqHeat"><option value="independent"${t.reqHeat==='independent'?' selected':''}>Независимая</option><option value="dependent"${t.reqHeat==='dependent'?' selected':''}>Зависимая</option><option value=""${!t.reqHeat?' selected':''}>Не задана</option></select>`)}
+${fld('Схема ГВС',`<select class="inp" data-s="tu.reqGvs"><option value="">Не задана</option><option value="M20">Одноступенчатая</option><option value="M21">Двухступенчатая смешанная</option></select>`)}
+${fld('Нагрузка по ТУ: отопление / ГВС макс.',`<input data-p="tu.qHeat" value="${t.qHeat}"><input data-p="tu.qGvs" value="${t.qGvs}"><span class="u">кВт</span>`,'ТУ','для сверки с контурами')}
+${fld('Требования к учёту',`<input class="inp" data-s="tu.meter" value="${esc(t.meter)}">`)}
+</div></section></div>`};
+
+P.circuits=()=>`
+<div class="ph"><div><h1>Контуры</h1><p>До 6 вторичных контуров. Значения — из раздела ОВ, способ присоединения «авто» выбирают правила.</p></div>
+<button class="btn" id="addC"${S.circuits.length>=6?' disabled':''}>Добавить контур</button></div>
+<section class="card"><div class="tw"><table><thead><tr>
+<th>Тип</th><th>Наименование</th><th>Трубы</th><th class="r">Q, кВт</th><th class="r">t1, °C</th><th class="r">t2, °C</th><th>Присоединение</th><th class="r">Δp сист., кПа</th><th class="r">Отметка, м</th><th class="r">V, л</th><th>Теплообменники</th><th>Насосы</th><th></th></tr></thead><tbody>
+${S.circuits.map((c,i)=>`<tr>
+<td><select data-c="${i}.type">${['Отопление','Вентиляция','Тёплые полы','Прочее'].map(o=>`<option${o===c.type?' selected':''}>${o}</option>`).join('')}</select></td>
+<td style="min-width:220px"><input data-c="${i}.name" value="${esc(c.name)}"></td>
+<td><input data-c="${i}.pipes" value="${esc(c.pipes)}" style="width:80px"></td>
+${['q','t1','t2'].map(k=>`<td><input class="num" data-c="${i}.${k}" value="${c[k]}" style="width:64px"></td>`).join('')}
+<td><select data-c="${i}.conn">${['авто','независимое','зависимое'].map(o=>`<option${o===c.conn?' selected':''}>${o}</option>`).join('')}</select></td>
+${['dp','h','v'].map(k=>`<td><input class="num" data-c="${i}.${k}" value="${c[k]}" style="width:64px"></td>`).join('')}
+<td><select data-c="${i}.hx">${['1×100 %','2×50 %','2×100 %'].map(o=>`<option${o===c.hx?' selected':''}>${o}</option>`).join('')}</select></td>
+<td><select data-c="${i}.pump">${['1 раб. + 1 рез.','сдвоенный','1 раб.'].map(o=>`<option${o===c.pump?' selected':''}>${o}</option>`).join('')}</select></td>
+<td><button class="btn link" data-del="${i}" aria-label="Удалить контур">Удалить</button></td></tr>`).join('')}
+</tbody></table></div></section>
+<p class="sample">Пример: условные значения по Приложению А ТЗ.</p>`;
+
+P.gvs=()=>{const g=S.gvs;return`
+<div class="ph"><div><h1>ГВС и ХВС</h1><p>Закрытая система. Нагрузка ГВС в первой версии вводится, расчёт по водопотреблению — во второй.</p></div></div>
+<div class="grid2"><section class="card"><h2>Нагрузки и температуры</h2><div class="cb">
+${fld('Нагрузка ГВС максимальная',num('gvs.qmax',g.qmax,'кВт'),'ВК')}
+${fld('Нагрузка ГВС средняя',num('gvs.qavg',g.qavg,'кВт'),'ВК')}
+${fld('Температура ГВС у теплообменника',num('gvs.th',g.th,'°C'),'ВК')}
+${fld('Холодная вода зимой / летом',`<input data-p="gvs.tcw" value="${g.tcw}"><input data-p="gvs.tcs" value="${g.tcs}"><span class="u">°C</span>`,'ВК')}
+${fld('Теплопотери циркуляции',num('gvs.circ',g.circ,'кВт'),'ВК')}
+</div></section><section class="card"><h2>Напоры и зоны</h2><div class="cb">
+${fld('Гарантированный напор ХВС на вводе',num('gvs.hcw',g.hcw,'м'),'ВК')}
+${fld('Требуемый напор ГВС',num('gvs.hreq',g.hreq,'м'),'ВК')}
+${fld('Число зон ГВС',num('gvs.zones',g.zones,''),'ВК')}
+${fld('Термическая дезинфекция',`<select class="inp" data-s="gvs.dis"><option value="1">Требуется</option><option value="">Не требуется</option></select>`,'ВК')}
+</div></section></div>`};
+
+P.check=()=>{const r=checks(),c=cnt(r);return`
+<div class="ph"><div><h1>Проверка данных</h1><p>Ошибки блокируют расчёт, предупреждения попадают в отчёт.</p></div></div>
+${c.e?`<div class="banner err"><b>${c.e} ош.</b><span>Расчёт заблокирован до исправления.</span></div>`:`<div class="banner ok"><b>Ошибок нет</b><span>${c.w?`Предупреждений: ${c.w}. Расчёт можно выполнять.`:'Расчёт можно выполнять.'}</span></div>`}
+<section class="card">${r.map(([l,t,p])=>`<div class="chk"><span class="lvl ${l}">${{e:'Ошибка',w:'Предупреждение',o:'Выполнено',n:'Не применяется'}[l]}</span><div><b style="font-weight:500">${t}</b><p>${p}</p></div><span></span></div>`).join('')}</section>`};
+
+const DEC=()=>{const sumQ=S.circuits.reduce((a,c)=>a+c.q,0),rho=S.gvs.qmax/sumQ;return[
+ {k:'scheme.heating',r:'R-TU-01',n:'Схема присоединения отопления',cond:`tu.required_scheme.heating = «${S.tu.reqHeat==='independent'?'независимая':S.tu.reqHeat||'не задана'}»`,res:S.tu.reqHeat==='dependent'?'Зависимая (M11)':'Независимая (M10) для всех контуров',b:'Требование ТУ',opts:['Независимая (M10) для всех контуров','Зависимая (M11)']},
+ {k:'scheme.indep',r:'R-IND-02',n:'Независимое присоединение по давлениям',cond:`P2 макс. ${fmt(S.tu.p2[2],2)} МПа, Pст ${fmt(S.tu.pst,2)} МПа; Pдоп системы мин. ${fmt(Math.min(...S.circuits.map(c=>c.pa)),1)} МПа`,res:'Не применялось — решено требованием ТУ (выше приоритет)',b:'Правило норм, пункт — указывает заказчик',opts:null},
+ {k:'scheme.gvs',r:'R-GVS-01',n:'Схема ГВС по отношению нагрузок',cond:`ρ = Qгвс.макс / Qот = ${fmt(S.gvs.qmax,0)} / ${fmt(sumQ,0)} = ${fmt(rho,2)} ∈ [0,20; 1,00]`,res:rho>=.2&&rho<=1?'Двухступенчатая смешанная (M21)':'Одноступенчатая (M20)',b:'СП 41-101-95 (справочно), пункт — указывает заказчик',opts:['Двухступенчатая смешанная (M21)','Одноступенчатая (M20)']},
+ {k:'meter',r:'R-MET-01',n:'Отдельный узел учёта для контура с другим собственником',cond:`Встроенные помещения: узел учёта «${S.circuits[1]?.meter||'—'}»`,res:'Общий узел учёта (M02)',b:'Практика мастерской',opts:['Общий узел учёта (M02)','Отдельный узел учёта для встроенных']},
+ {k:'redund',r:'R-RES-01',n:'Резервирование по настройкам контуров',cond:S.circuits.map(c=>`${c.id}: ТО ${c.hx}, насосы ${c.pump}`).join('; '),res:'По настройкам контуров',b:'Настройки контура',opts:null}]};
+
+P.scheme=()=>{const d=DEC(),gv=S.dec['scheme.gvs']?.v||d[2].res,two=gv.includes('M21');return`
+<div class="ph"><div><h1>Схема ИТП</h1><p>Решения программы с основаниями. Любое можно переопределить с комментарием — это попадёт в журнал.</p></div></div>
+<section class="card"><h2>Шаблон топологии <small>${two?'IND_GVS2M':'IND_GVS1'}</small></h2><div class="cb">
+<p style="margin:0 0 12px">${two?'Независимое отопление (1–6 контуров) + ГВС двухступенчатая смешанная':'Независимое отопление (1–6 контуров) + ГВС одноступенчатая'}</p>
+<div class="mods">${[['M01–M03','Ввод, учёт, РДД'],...S.circuits.map(c=>['M10 · '+c.id,c.name]),[two?'M21 + M23':'M20 + M23',two?'ГВС двухступенчатая, циркуляция':'ГВС одноступенчатая, циркуляция'],['M30','Подпитка от Т2'],['M40','Автоматика']].map(([a,b])=>`<div class="mod"><b>${a}</b><span>${esc(b)}</span></div>`).join('')}</div></div></section>
+<section class="card"><h2>Журнал решений</h2><div class="tw"><table><thead><tr><th>Правило</th><th>Решение</th><th>Условие и значения</th><th>Основание</th><th></th></tr></thead><tbody>
+${d.map(x=>{const o=S.dec[x.k];return`<tr><td class="mono">${x.r}</td><td style="min-width:240px"><b style="font-weight:500">${esc(o?o.v:x.res)}</b><div class="muted" style="font-size:12.5px">${esc(x.n)}</div>${o?`<div class="ovr-note">Переопределено: ${S.role==='gip'?'Волков С. В.':'инженер'} — «${esc(o.c)}»</div>`:''}
+${S.editDec===x.k?`<div class="ovr"><select class="inp" id="ovV">${x.opts.map(v=>`<option${v===(o?.v||x.res)?' selected':''}>${esc(v)}</option>`).join('')}</select><textarea id="ovC" placeholder="Комментарий — обязателен">${esc(o?.c||'')}</textarea><div style="display:flex;gap:8px"><button class="btn sm pri" data-ovs="${x.k}">Сохранить</button><button class="btn sm" data-ovx>Отмена</button></div></div>`:''}</td>
+<td style="min-width:240px;font-size:13px">${esc(x.cond)}</td><td style="font-size:13px;min-width:180px">${esc(x.b)}</td>
+<td>${x.opts&&!S.approved?`<button class="btn sm" data-ov="${x.k}">${o?'Изменить':'Переопределить'}</button>`:''}</td></tr>`}).join('')}
+</tbody></table></div></section>
+<section class="card"><h2>Предпросмотр схемы <span class="zoom"><button class="btn sm" data-z="-1" aria-label="Уменьшить">−</button><span id="zv" class="muted">100 %</span><button class="btn sm" data-z="1" aria-label="Увеличить">+</button><button class="btn sm" id="dlDxf">Скачать DXF</button></span></h2>
+<div class="sheet" id="sheet"><img id="schImg" src="scheme.svg" alt="Принципиальная схема ИТП, собранная генератором из библиотеки ITP_UGO" width="1360"></div></section>
+<p class="sample">Схема — настоящий результат генератора-прототипа на примере из Приложения А (шаблон IND_GVS2M).</p>`};
+
+P.calc=()=>{TR.clear();trN=0;const R=calc(S.regime),cf=S.cfg,blocked=cnt(checks()).e>0;return`
+<div class="ph"><div><h1>Расчёт по режимам</h1><p>Нажмите на любое подчёркнутое число — откроется формула, подстановка и источник каждого значения.</p></div></div>
+${blocked?`<div class="banner err"><b>Расчёт заблокирован</b><span>Есть ошибки в исходных данных.</span><button class="btn sm" data-go="check">К проверке</button></div>`:stale()?`<div class="banner wrn"><b>Результаты устарели</b><span>Исходные данные изменены после расчёта. Документы не выпускаются до пересчёта.</span><button class="btn sm pri" data-recalc>Пересчитать</button></div>`:''}
+<section class="card"><div class="tabs">${Object.entries(REG).map(([k,v])=>`<button class="${k===S.regime?'on':''}" data-reg="${k}">${v.n}</button>`).join('')}</div>
+<div class="tw" style="${stale()?'opacity:.55':''}"><table><thead><tr><th>Контур</th><th class="r">Q, кВт</th><th class="r">t11/t21, °C</th><th class="r">τ1/τ2, °C</th><th class="r">G втор., т/ч</th><th class="r">G сети, т/ч</th><th class="r">Δtср, °C</th><th class="r">F ТО, м²</th><th class="r">Kv клапана</th><th class="r">H насоса, м</th></tr></thead><tbody>
+${R.map(x=>{if(x.off)return`<tr><td>${esc(x.c.name)}</td><td colspan="9" class="muted">Отопление в летнем режиме не работает</td></tr>`;const c=x.c;
+const srcQ=[['Расчётная нагрузка контура',`${fmt(c.q,0)} кВт`,'ОВ'],['tн режима',`${fmt(x.tn,0)} °C`,S.regime==='P1'?'СП 131':'ТУ'],['tн.р',`${S.project.tout} °C`,'СП 131'],['tв','20 °C','допущение']];
+return`<tr><td style="min-width:200px">${esc(c.name)}<div class="muted" style="font-size:12px">${esc(c.pipes)} · ТО ${esc(c.hx)}</div></td>
+<td class="r">${T(x.Q,0,'кВт',{title:'Тепловая нагрузка в режиме',f:'Q = Qр · (tв − tн) / (tв − tн.р)',s:`Q = ${fmt(c.q,0)} · (20 − (${fmt(x.tn,0)})) / (20 − (${S.project.tout})) = ${fmt(x.Q,1)} кВт`,src:srcQ})}</td>
+<td class="r">${T(x.s1,1,'°C',{title:'Температура подачи вторичного контура',f:'t11 = tв + Δt′·Q̄<sup>0,8</sup> + 0,5·θ′·Q̄',s:`t11 = 20 + ${fmt(x.dtp,1)}·${fmt(x.qb,3)}<sup>0,8</sup> + 0,5·${fmt(x.th,0)}·${fmt(x.qb,3)} = ${fmt(x.s1,1)} °C`,note:'Качественное регулирование по ТЗ 5.3, n = 0,25.',src:[['График контура',`${c.t1}/${c.t2} °C`,'ОВ'],['Q̄ режима',fmt(x.qb,3),'расчёт']]})} / ${fmt(x.s2,1)}</td>
+<td class="r">${fmt(x.tau1,0)} / ${T(x.tau2,1,'°C',{title:'Температура сетевой воды после ТО',f:'τ2 = t21 + δmin',s:`τ2 = ${fmt(x.s2,1)} + ${cf.dmin} = ${fmt(x.tau2,1)} °C`,note:`По графику ТСО τ2 = ${fmt(x.tbl2,1)} °C — ниже t21 + δmin, поэтому принято по минимальному напору. Проверить допустимость по ТУ.`,src:[['t21 режима',`${fmt(x.s2,1)} °C`,'расчёт'],['δmin',`${cf.dmin} °C`,'настройка']]})}</td>
+<td class="r">${T(x.G2,2,'т/ч',{title:'Расход во вторичном контуре',f:'G = 3,6 · Q / (c · (t11 − t21))',s:`G = 3,6 · ${fmt(x.Q,1)} / (4,19 · (${fmt(x.s1,1)} − ${fmt(x.s2,1)})) = ${fmt(x.G2,2)} т/ч`,src:[['Q режима',`${fmt(x.Q,1)} кВт`,'расчёт'],['t11/t21',`${fmt(x.s1,1)}/${fmt(x.s2,1)} °C`,'расчёт']]})}</td>
+<td class="r">${T(x.G1,2,'т/ч',{title:'Расход сетевой воды через ТО',f:'G = 3,6 · Q / (c · (τ1 − τ2))',s:`G = 3,6 · ${fmt(x.Q,1)} / (4,19 · (${fmt(x.tau1,0)} − ${fmt(x.tau2,1)})) = ${fmt(x.G1,2)} т/ч`,src:[['τ1 по графику ТСО',`${fmt(x.tau1,0)} °C`,'ТУ'],['τ2',`${fmt(x.tau2,1)} °C`,'расчёт']]})}</td>
+<td class="r">${T(x.L,1,'°C',{title:'Среднелогарифмический температурный напор',f:'Δtср = (Δtб − Δtм) / ln(Δtб / Δtм)',s:`Δtср = (${fmt(x.db,1)} − ${fmt(x.dm,1)}) / ln(${fmt(x.db,1)} / ${fmt(x.dm,1)}) = ${fmt(x.L,2)} °C`,src:[['Δtб = τ1 − t11',`${fmt(x.db,1)} °C`,'расчёт'],['Δtм = τ2 − t21',`${fmt(x.dm,1)} °C`,'расчёт']]})}</td>
+<td class="r">${T(x.F,1,'м²',{title:'Площадь теплообменника (предварительная)',f:'F = Q<sub>ед</sub> / (k · Δtср) · (1 + z)',s:`F = ${fmt(x.Qu*1000,0)} / (${cf.k} · ${fmt(x.L,2)}) · (1 + ${fmt(cf.z/100,2)}) = ${fmt(x.F,2)} м²`,note:`Предварительно. Окончательная площадь — из расчёта производителя (импорт на шаге «Оборудование»). Резервирование ${esc(c.hx)}: каждый аппарат на ${fmt(x.Qu,1)} кВт.`,src:[['k ориентировочный',`${cf.k} Вт/(м²·К)`,'настройка'],['Запас поверхности z',`${cf.z} %`,'настройка'],['Q на аппарат',`${fmt(x.Qu,1)} кВт`,'расчёт']]})}</td>
+<td class="r">${T(x.Kv,1,'м³/ч',{title:'Пропускная способность регулирующего клапана',f:'Kv = G / √Δpкл;  Δpкл = a / (1 − a) · Δpуч',s:`Δpкл = ${cf.auth} / (1 − ${cf.auth}) · ${cf.dpHx+10} = ${fmt(x.dkl,0)} кПа;  Kv = ${fmt(x.G1/0.97,2)} / √${fmt(x.dkl/100,2)} = ${fmt(x.Kv,2)} → Kvs ${fmt(x.Kvs,1)}`,note:'Kvs выбран из ряда базы оборудования, после выбора пересчитываются потеря и авторитет.',src:[['Авторитет a мин.',fmt(cf.auth,2),'настройка'],['Потери участка (ТО + арматура)',`${cf.dpHx+10} кПа`,'настройка'],['G сети',`${fmt(x.G1,2)} т/ч`,'расчёт']]})}</td>
+<td class="r">${T(x.H,1,'м',{title:'Напор циркуляционного насоса',f:'H = (Δpсист + ΔpТО + ΔpИТП) / 9,81 · (1 + запас)',s:`H = (${c.dp} + ${cf.dpHx} + ${cf.dpItp}) / 9,81 · (1 + ${fmt(cf.pmarg/100,2)}) = ${fmt(x.H,2)} м`,src:[['Сопротивление системы',`${c.dp} кПа`,'ОВ'],['Потери ТО (втор.)',`${cf.dpHx} кПа`,'настройка'],['Потери в ИТП',`${cf.dpItp} кПа`,'настройка'],['Запас напора',`${cf.pmarg} %`,'настройка']]})}</td></tr>`}).join('')}
+<tr><td>Горячее водоснабжение<div class="muted" style="font-size:12px">Т3/Т4 · ${S.regime==='P1'?'проверочный режим':'расчётный режим'}</div></td>
+<td class="r">${fmt(S.gvs.qmax,0)}</td><td class="r">${S.gvs.th} / ${S.regime==='P3'?S.gvs.tcs:S.gvs.tcw}</td><td class="r">${S.regime==='P3'?S.tu.sumTau1:S.regime==='P2'?S.tu.brk:fmt(netAt(S.project.tout).t1,0)} / —</td>
+<td class="r">${(()=>{const tc=S.regime==='P3'?S.gvs.tcs:S.gvs.tcw,G=S.gvs.qmax*3.6/(CP*(S.gvs.th-tc));return T(G,2,'т/ч',{title:'Расход нагреваемой воды ГВС',f:'Gh = 3,6 · Qгвс / (c · (th − tc))',s:`Gh = 3,6 · ${S.gvs.qmax} / (4,19 · (${S.gvs.th} − ${tc})) = ${fmt(G,2)} т/ч`,src:[['Qгвс.макс',`${S.gvs.qmax} кВт`,'ВК'],['th',`${S.gvs.th} °C`,'ВК'],['tc',`${tc} °C`,'ВК']]})})()}</td>
+<td colspan="5" class="muted" style="font-size:13px">Распределение по ступеням — решение системы уравнений ТЗ 5.6 (расчётное ядро, этап 1)</td></tr>
+</tbody></table></div></section>
+<p class="sample">Упрощённые формулы прототипа; методики утверждает заказчик до этапа 2.</p>`};
+
+P.equip=()=>{const R=calc('P1').filter(x=>!x.off),hx=[];
+R.forEach(x=>{for(let i=1;i<=(x.c.hx.startsWith('2')?2:1);i++)hx.push({id:`${x.c.id}-ТО${i}`,name:`ТО ${x.c.name.toLowerCase()}`,q:x.Qu,F:x.F})});
+hx.push({id:'ГВС-I',name:'ТО ГВС, I ступень',q:170,F:null},{id:'ГВС-II',name:'ТО ГВС, II ступень',q:210,F:null});
+return`<div class="ph"><div><h1>Оборудование</h1><p>Подбор из базы по рабочим параметрам. Теплообменники — по расчёту производителя.</p></div></div>
+<section class="card"><h2>Теплообменники <small>опросный лист → расчёт производителя</small></h2><div class="tw"><table><thead><tr><th>Позиция</th><th class="r">Q, кВт</th><th class="r">F предв., м²</th><th>Статус</th><th class="r">F произв., м²</th><th></th></tr></thead><tbody>
+${hx.map(h=>{const im=S.hx[h.id];return`<tr><td>${esc(h.id)}<div class="muted" style="font-size:12px">${esc(h.name)}</div></td><td class="r">${fmt(h.q,0)}</td><td class="r">${h.F?fmt(h.F,1):'—'}</td>
+<td>${im?`<span class="lvl o">Расчёт импортирован</span> <span class="muted" style="font-size:12.5px">расхождение мощности ${fmt(im.d,1)} %</span>`:`<span class="lvl n">Ждёт расчёт производителя</span>`}</td>
+<td class="r">${im?fmt(im.F,1):'—'}</td><td style="white-space:nowrap"><button class="btn sm">Опросный лист</button> <button class="btn sm${im?'':' pri'}" data-imp="${h.id}" data-f="${h.F||6}">${im?'Заменить':'Импорт XLSX'}</button></td></tr>`}).join('')}
+</tbody></table></div></section>
+<section class="card"><h2>Подобрано из базы</h2><div class="tw"><table><thead><tr><th>Позиция</th><th>Рабочая точка</th><th>Модель</th><th>Источник данных</th></tr></thead><tbody>
+${R.map(x=>`<tr><td>Клапан регулирующий, ${esc(x.c.id)}</td><td>Kv ${fmt(x.Kv,1)} м³/ч → Kvs ${fmt(x.Kvs,1)}, авторитет ${fmt(S.cfg.auth,2)}</td><td>по опросному листу</td><td class="muted">каталог не загружен</td></tr>
+<tr><td>Насосы циркуляционные, ${esc(x.c.id)}</td><td>G ${fmt(x.G2,1)} м³/ч, H ${fmt(x.H,1)} м · ${esc(x.c.pump)}</td><td>по опросному листу</td><td class="muted">каталог не загружен</td></tr>`).join('')}
+<tr><td>Расходомеры Т1/Т2</td><td>Gмакс ${fmt(calc('P1').reduce((a,x)=>a+(x.G1||0),0)+8,1)} т/ч, Gмин лето ${fmt(S.gvs.qavg*3.6/(CP*40),1)} т/ч</td><td>DN50 по диапазону</td><td class="muted">каталог не загружен</td></tr>
+</tbody></table></div></section>
+<p class="sample">Каталоги оборудования передаёт заказчик (ТЗ 6); до загрузки позиции идут «по опросному листу».</p>`};
+
+P.docs=()=>{const blk=stale()||cnt(checks()).e>0;return`
+<div class="ph"><div><h1>Документы</h1><p>Все документы строятся из одной версии модели. В каждом — шифр, номер версии и дата выпуска.</p></div>
+<button class="btn pri" id="build"${blk||S.building?' disabled':''}>Сформировать комплект</button></div>
+${blk?`<div class="banner wrn"><b>Выпуск недоступен</b><span>${stale()?'Результаты расчёта устарели — пересчитайте проект.':'Есть ошибки в исходных данных.'}</span></div>`:''}
+<div id="bprog" ${S.building?'':'hidden'}><div class="prog"><i id="pbar"></i></div><p class="muted" id="ptxt" style="margin:0 0 12px"></p></div>
+<section class="card"><div class="tw"><table><thead><tr><th>Документ</th><th>Формат</th><th>Шаблон</th><th>Статус</th><th></th></tr></thead><tbody>
+${S.docs.map((d,i)=>`<tr><td>${esc(d.n)}</td><td>${esc(d.f)}</td><td class="muted">${esc(d.t)}</td>
+<td>${S.docsBuilt?`<span class="lvl o">Актуален · версия ${S.ver}</span>`:d.old?`<span class="lvl w">Устарел · версия ${S.ver-1}</span>`:`<span class="lvl n">Не выпущен</span>`}</td>
+<td>${S.docsBuilt||d.old?`<button class="btn sm">Скачать</button>`:''}</td></tr>`).join('')}
+</tbody></table></div></section>`};
+
+/* ---------- рендер ---------- */
+function render(full=true){
+ const r=checks(),c=cnt(r);
+ const badge={check:c.e?`<span class="badge b-err">${c.e}</span>`:c.w?`<span class="badge b-wrn">${c.w}</span>`:'',calc:stale()?'<span class="badge b-stale">устарел</span>':''};
+ const done={object:1,circuits:1,gvs:1,check:!c.e,scheme:1,calc:!stale(),equip:Object.keys(S.hx).length>=6,docs:S.docsBuilt};
+ let n=0;
+ $('#nav').innerHTML=STEPS.map(([k,t])=>{if(k==='g')return`<div class="grp">${t}</div>`;n++;const ok=done[k]&&k!==S.step;
+  return`<a href="#${k}" class="${k===S.step?'on':''} ${ok?'done':''}"><span class="n">${ok?'✓':n}</span><span>${t}</span>${badge[k]||''}</a>`}).join('');
+ const st={draft:['draft','черновик'],rev:['rev','на проверке'],ok:['ok','утверждена']}[S.status];
+ $('#hVer').className='chip '+st[0];$('#hVer').textContent=`Версия ${S.ver} · ${st[1]}`;
+ $('#hProj').textContent=`${S.project.code} · ${S.project.name}`;
+ $('#bCalc').disabled=S.approved||c.e>0||!stale();
+ $('#bCalc').textContent=stale()?'Пересчитать':'Рассчитано';
+ const gip=S.role==='gip';
+ $('#bSend').textContent=gip?(S.approved?'Создать версию '+(S.ver+1):'Утвердить версию'):'На проверку';
+ $('#bSend').disabled=!gip&&S.status!=='draft'||gip&&!S.approved&&(stale()||c.e>0);
+ $('#foot').innerHTML=`<span>Профиль настроек: <b>Тандем · по умолчанию</b></span><span>Библиотека УГО: <b>ITP_UGO 0.1.0</b></span><span>Расчёт: <b>${stale()?'устарел':'актуален'}</b></span><span>Изменения: <b>ред. ${S.inRev}</b></span>`;
+ if(full){const pg=$('#page');pg.innerHTML=(S.approved?`<div class="banner ok"><b>Версия ${S.ver} утверждена</b><span>Данные заблокированы. Изменения создадут новую версию.</span></div>`:'')+P[S.step]();
+  pg.classList.toggle('lock',false);if(S.approved)pg.querySelectorAll('input,select,textarea').forEach(e=>e.disabled=true);
+  bindPage()}
+ else if(['calc','docs','check'].includes(S.step))render(true)
+}
+
+function setPath(path,val){const ks=path.split('.');let o=S;for(const k of ks.slice(0,-1))o=o[k];const old=o[ks.at(-1)];o[ks.at(-1)]=typeof old==='number'?parseFloat(String(val).replace(',','.')):val}
+
+function bindPage(){
+ const pg=$('#page');
+ pg.querySelectorAll('[data-p]').forEach(e=>e.onchange=()=>{const v=parseFloat(e.value.replace(',','.'));if(!Number.isFinite(v)){e.value='';return}setPath(e.dataset.p,v);touch()});
+ pg.querySelectorAll('[data-s]').forEach(e=>{const ks=e.dataset.s.split('.');let o=S;ks.forEach(k=>o=o?.[k]);if(e.tagName==='SELECT'&&o!==undefined)e.value=o===true?'1':o===false?'':o;e.onchange=()=>{setPath(e.dataset.s,e.value);touch()}});
+ pg.querySelectorAll('[data-pp]').forEach(e=>e.onchange=()=>{const[k,i]=e.dataset.pp.split('.');S.tu[k][+i]=parseFloat(e.value.replace(',','.'))/PK[S.punit];touch()});
+ pg.querySelectorAll('[data-pq]').forEach(e=>e.onchange=()=>{S.tu[e.dataset.pq]=parseFloat(e.value.replace(',','.'))/PK[S.punit];touch()});
+ pg.querySelectorAll('[data-tb]').forEach(e=>e.onchange=()=>{const[i,j]=e.dataset.tb.split('.');S.tu.table[+i][+j]=parseFloat(e.value.replace(',','.'));touch()});
+ pg.querySelectorAll('[data-c]').forEach(e=>e.onchange=()=>{const[i,k]=e.dataset.c.split('.');const c=S.circuits[+i];c[k]=typeof c[k]==='number'?parseFloat(e.value.replace(',','.')):e.value;touch()});
+ pg.querySelectorAll('[data-del]').forEach(e=>e.onclick=()=>{S.circuits.splice(+e.dataset.del,1);touch();render()});
+ $('#addC')&&($('#addC').onclick=()=>{const k=S.circuits.length+1;S.circuits.push({id:'C'+k,type:'Вентиляция',name:'Новый контур',pipes:`Т1${k}/Т2${k}`,q:100,t1:80,t2:60,conn:'авто',dp:20,h:10,v:500,pa:.6,hx:'1×100 %',pump:'1 раб. + 1 рез.',meter:'общий'});touch();render()});
+ $('#punit')&&($('#punit').onchange=e=>{S.punit=e.target.value;render()});
+ pg.querySelectorAll('[data-tr]').forEach(b=>b.onclick=()=>openTrace(b.dataset.tr));
+ pg.querySelectorAll('[data-reg]').forEach(b=>b.onclick=()=>{S.regime=b.dataset.reg;$('#drawer').classList.remove('open');document.body.classList.remove('tr');render()});
+ pg.querySelectorAll('[data-recalc]').forEach(b=>b.onclick=recalc);
+ pg.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+ pg.querySelectorAll('[data-ov]').forEach(b=>b.onclick=()=>{S.editDec=b.dataset.ov;render()});
+ pg.querySelectorAll('[data-ovx]').forEach(b=>b.onclick=()=>{S.editDec=null;render()});
+ pg.querySelectorAll('[data-ovs]').forEach(b=>b.onclick=()=>{const c=$('#ovC').value.trim();if(!c){$('#ovC').focus();$('#ovC').placeholder='Без комментария переопределение не сохраняется';$('#ovC').style.borderColor='var(--err)';return}S.dec[b.dataset.ovs]={v:$('#ovV').value,c};S.editDec=null;touch();render()});
+ pg.querySelectorAll('[data-imp]').forEach(b=>b.onclick=()=>{const f=parseFloat(b.dataset.f);S.hx[b.dataset.imp]={F:Math.round(f*1.04*10)/10,d:0.4+Math.random()*1.2};render()});
+ pg.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{S.zoom=Math.min(3,Math.max(.4,(S.zoom||1)*(b.dataset.z>0?1.25:0.8)));const im=$('#schImg');im.width=1360*S.zoom;$('#zv').textContent=Math.round(S.zoom*100)+' %'});
+ const sh=$('#sheet');if(sh){if(S.zoom){$('#schImg').width=1360*S.zoom;$('#zv').textContent=Math.round(S.zoom*100)+' %'}let d=null;sh.onpointerdown=e=>{d={x:e.clientX,y:e.clientY,l:sh.scrollLeft,t:sh.scrollTop};sh.style.cursor='grabbing'};sh.onpointermove=e=>{if(d){sh.scrollLeft=d.l-(e.clientX-d.x);sh.scrollTop=d.t-(e.clientY-d.y)}};sh.onpointerup=sh.onpointerleave=()=>{d=null;sh.style.cursor='grab'}}
+ $('#dlDxf')&&($('#dlDxf').onclick=e=>{e.target.textContent='DXF — в программе';setTimeout(()=>e.target.textContent='Скачать DXF',1600)});
+ $('#build')&&($('#build').onclick=build);
+}
+
+function recalc(){if(S.approved||cnt(checks()).e)return;S.calcRev=S.inRev;S.docs.forEach(d=>d.old=S.docsBuilt||d.old);render()}
+function build(){S.building=true;render();const steps=['Схема DXF: сборка по шаблону IND_GVS2M','Схема DXF: проверки 7.4','Опросные листы на теплообменники','Опросные листы на насосы и узел учёта','Спецификация по ГОСТ 21.110','Расчёт для ПЗ','Готово'];let i=0;
+ const tick=()=>{const bar=$('#pbar'),tx=$('#ptxt');if(!bar){S.building=false;return}bar.style.width=Math.round((i+1)/steps.length*100)+'%';tx.textContent=steps[i];i++;if(i<steps.length)setTimeout(tick,420);else{S.building=false;S.docsBuilt=true;S.docs.forEach(d=>d.old=false);setTimeout(render,300)}};tick()}
+
+function go(step){if(!P[step])step='object';S.step=step;$('#drawer').classList.remove('open');document.body.classList.remove('tr');S.editDec=null;render();$('main').scrollTop=0;if(location.hash!=='#'+step)history.replaceState(null,'','#'+step)}
+window.addEventListener('hashchange',()=>go(location.hash.slice(1)));
+$('#dX').onclick=()=>{$('#drawer').classList.remove('open');document.body.classList.remove('tr');document.querySelectorAll('.num-l.on').forEach(b=>b.classList.remove('on'))};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#dX').click()});
+$('#bCalc').onclick=recalc;
+$('#role').onchange=e=>{S.role=e.target.value;render()};
+$('#bSend').onclick=()=>{if(S.role!=='gip'){S.status='rev'}else if(!S.approved){S.approved=true;S.status='ok'}else{S.approved=false;S.ver++;S.status='draft';S.docsBuilt=false;S.docs.forEach(d=>d.old=true)}render()};
+go(location.hash.slice(1)||'object');
+}
+</script>

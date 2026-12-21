@@ -1,0 +1,236 @@
+"""Проверки результата (ТЗ 7.4). Протокол сохраняется рядом со схемой."""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import cast
+
+import ezdxf
+
+from .assemble import Sheet
+from .drawing import InsertP, TextP
+from .geometry import Rect
+from .leaders import Obstacles
+
+SKIP_OVERLAP = {"ITP_UZEL", "ITP_STRELKA"}
+REQUIRED_ATTRS = ("DN",)
+
+
+@dataclass
+class Protocol:
+    checks: list[dict] = field(default_factory=list)
+
+    def add(self, name: str, errors: list[str], warnings: list[str] | None = None) -> None:
+        self.checks.append({"check": name, "ok": not errors, "errors": errors, "warnings": warnings or []})
+
+    @property
+    def ok(self) -> bool:
+        return all(c["ok"] for c in self.checks)
+
+    def text(self) -> str:
+        lines = []
+        for c in self.checks:
+            lines.append(f"[{'OK' if c['ok'] else 'ОШИБКА'}] {c['check']}")
+            lines += [f"    ошибка: {e}" for e in c["errors"]]
+            lines += [f"    предупреждение: {w}" for w in c["warnings"]]
+        lines.append(f"ИТОГ: {'проверки пройдены' if self.ok else 'есть ошибки'}")
+        return "\n".join(lines)
+
+
+def _k(p) -> tuple[float, float]:
+    return (round(p[0], 3), round(p[1], 3))
+
+
+def run_checks(sheet: Sheet, dxf_path: Path | None = None) -> Protocol:
+    man, full = sheet.man, sheet.all
+    pr = Protocol()
+
+    # 1. порты типа pipe соединены с трубопроводом или заглушены
+    pipe_pts: dict[tuple, int] = {}
+    pipe_polys = [p for p in full.polys if p.kind == "pipe"]
+    for p in pipe_polys:
+        for q in (p.points[0], p.points[-1]):
+            pipe_pts[_k(q)] = pipe_pts.get(_k(q), 0) + 1
+    port_pts: dict[tuple, list[str]] = {}
+    for ins in full.inserts:
+        bd = man.block(ins.block)
+        for pd in bd.ports.values():
+            if pd.kind == "pipe":
+                port_pts.setdefault(_k(ins.pl.point(pd.pos)), []).append(f"{ins.block}.{pd.name}")
+    errs = []
+    for ins in full.inserts:
+        bd = man.block(ins.block)
+        for pd in bd.ports.values():
+            if pd.kind != "pipe" or ins.block == "ITP_ZAGLUSHKA":
+                continue
+            k = _k(ins.pl.point(pd.pos))
+            if k in pipe_pts or len(port_pts.get(k, [])) > 1:
+                continue
+            errs.append(f"{ins.block}.{pd.name} ({ins.meta.get('key') or ins.meta.get('module')}) в {k} не соединён")
+    # висящие концы трубопроводов: конец — порт (в том числе отбор прибора), точка на другом
+    # трубопроводе или открытый конец
+    for ins in full.inserts:
+        for pd in man.block(ins.block).ports.values():
+            if pd.kind in ("process", "drain"):
+                port_pts.setdefault(_k(ins.pl.point(pd.pos)), []).append(f"{ins.block}.{pd.name}")
+    warns = []
+    segs = [(a, b) for p in pipe_polys for a, b in p.segments()]
+    for p in pipe_polys:
+        for q in (p.points[0], p.points[-1]):
+            k = _k(q)
+            if k in port_pts or pipe_pts.get(k, 0) > 1:
+                continue
+            if p.meta.get("open_end") and q == p.points[-1]:
+                continue
+            if any(_on_seg(q, a, b) for a, b in segs if not (_k(a) == k or _k(b) == k)):
+                continue
+            if p.meta.get("module") == "INLET" and q == p.points[0]:
+                continue      # начало ввода — открытый конец с надписью
+            warns.append(f"висящий конец трубопровода {p.code} в {k}")
+    pr.add("Порты pipe соединены с трубопроводами или заглушены", errs, warns)
+
+    # 2. наложение габаритов УГО и пересечение текста с геометрией
+    errs = []
+    ob = Obstacles()
+    items = [i for i in full.inserts if i.block not in SKIP_OVERLAP and i.block != "ITP_VYNOSKA"]
+    rects = [(man.block(i.block).world_rect(i.pl), i) for i in items]
+    for r, i in rects:
+        ob.add_rect(r, i)
+    for r, i in rects:
+        if r.x1 - r.x0 < 1e-6 or r.y1 - r.y0 < 1e-6:
+            continue
+        for k in ob._cells(r):
+            for idx in ob.rb.get(k, ()):
+                r2, jo = ob.rects[idx]
+                j = cast(InsertP, jo)
+                if j is i or id(j) < id(i):
+                    continue
+                if r.overlaps(r2, 0.05):
+                    msg = f"наложение {i.block} ({i.meta.get('key')}) и {j.block} ({j.meta.get('key')})"
+                    if msg not in errs:
+                        errs.append(msg)
+    # трубопровод не проходит сквозь чужое УГО
+    for p in full.polys:
+        if p.kind not in ("pipe", "signal", "impulse"):
+            continue
+        for a, b in p.segments():
+            box = Rect.around([a, b]).grow(0.1)
+            for k in ob._cells(box):
+                for idx in ob.rb.get(k, ()):
+                    r, io = ob.rects[idx]
+                    i = cast(InsertP, io)
+                    if i.block == "ITP_MARKA_TRUB":
+                        continue
+                    if r.hits_segment(a, b, 0.3):
+                        msg = f"линия {p.code or p.kind} проходит сквозь {i.block} ({i.meta.get('key')})"
+                        if msg not in errs:
+                            errs.append(msg)
+    # тексты: надписи, позиции, таблица — не пересекают УГО, линии и друг друга
+    texts: list[tuple[Rect, TextP | InsertP]] = [(t.rect(), t) for t in full.texts]
+    for ins in full.inserts:
+        if ins.block == "ITP_VYNOSKA":
+            x, y = ins.pl.insert
+            texts.append((Rect(x + 6, y + 5.3, x + 12, y + 8.3), ins))
+        if ins.block == "ITP_MARKA_TRUB":
+            x, y = ins.pl.insert
+            w = len(ins.attrs.get("CODE", "")) * 2.5 * 0.72
+            texts.append((Rect(x + 5 - w / 2, y - 1.25, x + 5 + w / 2, y + 1.25), ins))
+    line_segs = [(a, b) for p in full.polys if p.kind in ("pipe", "signal", "impulse", "leader")
+                 for a, b in p.segments()]
+    for n, (tr, t) in enumerate(texts):
+        if t.meta.get("kind") == "table":
+            continue
+        own = t if isinstance(t, InsertP) else None
+        for r, i in rects:
+            if i is own:
+                continue
+            if tr.overlaps(r, 0.1):
+                errs.append(f"текст «{_txt(t)}» "
+                            f"пересекает {i.block} ({i.meta.get('key')})")
+        if isinstance(t, TextP):
+            for a, b in line_segs:
+                if tr.hits_segment(a, b, 0.1):
+                    errs.append(f"текст «{t.text}» пересекает линию")
+                    break
+        for tr2, t2 in texts[n + 1:]:
+            if tr.overlaps(tr2, 0.1):
+                errs.append(f"тексты «{_txt(t)}» и «{_txt(t2)}» пересекаются")
+    pr.add("Нет наложения УГО и пересечения текста с геометрией", errs, list(sheet.warnings))
+
+    # 3. позиции схемы ↔ спецификация
+    errs = []
+    spec_pos = {str(r.pos) for r in sheet.spec}
+    scheme_pos = set()
+    for ins in full.inserts:
+        if man.block(ins.block).counted:
+            pos = ins.attrs.get("POS", "")
+            if not pos:
+                errs.append(f"{ins.block} ({ins.meta.get('key')}) без позиции")
+            elif pos not in spec_pos:
+                errs.append(f"позиция {pos} на схеме отсутствует в спецификации")
+            scheme_pos.add(pos)
+    errs += [f"позиция {p} спецификации отсутствует на схеме" for p in sorted(spec_pos - scheme_pos, key=int)]
+    leader_pos = {i.attrs.get("POS") for i in sheet.leaders.inserts} | {t.text for t in sheet.leaders.texts}
+    errs += [f"позиция {p} без выноски" for p in sorted(scheme_pos - leader_pos - {""}, key=lambda s: int(s or 0))]
+    qty = sum(r.qty for r in sheet.spec)
+    counted = sum(1 for i in full.inserts if man.block(i.block).counted)
+    if qty != counted:
+        errs.append(f"количество по спецификации {qty} ≠ числу элементов на схеме {counted}")
+    warns = sorted({f"{i.meta.get('key')}: не заполнен атрибут {t}" for i in full.inserts
+                    if man.block(i.block).counted for t in REQUIRED_ATTRS if t in i.attrs and not i.attrs[t]})
+    pr.add("Каждая позиция схемы есть в спецификации и наоборот", errs, warns)
+
+    # 4. обозначения трубопроводов соответствуют контурам модели
+    errs = []
+    used = {p.code for p in pipe_polys if p.code}
+    errs += [f"на схеме трубопровод {c}, которого нет в модели проекта" for c in sorted(used - sheet.expected_codes)]
+    errs += [f"трубопровод {c} модели не показан на схеме" for c in sorted(sheet.expected_codes - used)]
+    for ins in full.inserts:
+        if ins.block != "ITP_MARKA_TRUB":
+            continue
+        code = ins.attrs.get("CODE")
+        bd = man.block(ins.block)
+        for pd in bd.ports.values():
+            k = _k(ins.pl.point(pd.pos))
+            codes = {p.code for p in pipe_polys if p.code and (_k(p.points[0]) == k or _k(p.points[-1]) == k)}
+            if codes and code not in codes:
+                errs.append(f"обозначение {code} в разрыве линии {sorted(codes)}")
+    for p in pipe_polys:
+        code_ = p.code or ""
+        lay = sheet.man.pipe_layer(code_) or sheet.extra_layers.get(code_)
+        if p.layer != lay:
+            errs.append(f"трубопровод {p.code} на слое {p.layer}, ожидается {lay}")
+    pr.add("Обозначения трубопроводов соответствуют контурам модели", sorted(set(errs)))
+
+    # 5. контроль DXF (ezdxf audit) и открытие сохранённого файла
+    if dxf_path is not None:
+        errs = []
+        doc = ezdxf.readfile(dxf_path)
+        aud = doc.audit()
+        errs += [str(e.message) for e in aud.errors]
+        if doc.dxfversion != "AC1027":
+            errs.append(f"версия DXF {doc.dxfversion}, ожидается AC1027 (R2013)")
+        n = len(doc.modelspace())
+        pr.add(f"DXF открывается, audit без ошибок ({n} объектов, {doc.dxfversion})", errs,
+               [f"audit исправил: {f.message}" for f in aud.fixes])
+    return pr
+
+
+def _txt(t: TextP | InsertP) -> str:
+    if isinstance(t, TextP):
+        return t.text
+    return t.attrs.get("POS") or t.attrs.get("CODE", "")
+
+
+def _on_seg(q, a, b, tol: float = 1e-3) -> bool:
+    if abs(a[0] - b[0]) < tol:
+        return abs(q[0] - a[0]) < tol and min(a[1], b[1]) - tol <= q[1] <= max(a[1], b[1]) + tol
+    if abs(a[1] - b[1]) < tol:
+        return abs(q[1] - a[1]) < tol and min(a[0], b[0]) - tol <= q[0] <= max(a[0], b[0]) + tol
+    return False
+
+
+def save_protocol(pr: Protocol, base: Path) -> None:
+    Path(f"{base}.checks.json").write_text(json.dumps(pr.checks, ensure_ascii=False, indent=2), encoding="utf-8")
+    Path(f"{base}.checks.txt").write_text(pr.text(), encoding="utf-8")

@@ -1,0 +1,311 @@
+{
+  "_note": "Условный пример по Приложению А ТЗ. Числа и DN условные, марки оборудования не указаны (подбор — модуль 4).",
+  "project": {
+    "code": "00.00.01-ИТП",
+    "object": "Жилой дом (пример, один контур)",
+    "city": "Хабаровск",
+    "stage": "Р"
+  },
+  "version": "черновик 1",
+  "tech_conditions": {
+    "network_curve": {
+      "t_out_design": -29,
+      "tau1": 130,
+      "tau2": 70,
+      "cutoff": 110,
+      "break_point": 70,
+      "table": [
+        [
+          -29,
+          110,
+          59
+        ],
+        [
+          0,
+          82,
+          46
+        ],
+        [
+          8,
+          70,
+          41
+        ]
+      ]
+    },
+    "required_scheme": {
+      "heating": "independent",
+      "gvs": null
+    },
+    "rdd": false
+  },
+  "circuits": [
+    {
+      "id": "C1",
+      "type": "heating",
+      "name": "Отопление жилой части",
+      "pipes": [
+        "Т11",
+        "Т21"
+      ],
+      "q_kw": 450,
+      "t_supply": 80,
+      "t_return": 60,
+      "dp_system_kpa": 25,
+      "h_top_m": 48,
+      "volume_l": 4500,
+      "connection": "auto",
+      "hx_redundancy": "1x100",
+      "pump_redundancy": "1+1"
+    }
+  ],
+  "gvs": {
+    "q_max_kw": 380,
+    "q_avg_kw": 140,
+    "t_hot": 60,
+    "t_cold_winter": 5,
+    "t_cold_summer": 15,
+    "pipes": {
+      "hot": "Т3",
+      "circ": "Т4",
+      "cold": "В1"
+    },
+    "circ_pump_redundancy": "1+1",
+    "hx_redundancy": "2x100"
+  },
+  "scheme": {
+    "template": "IND_GVS1"
+  },
+  "makeup_pump_redundancy": "1+1",
+  "equipment_defaults": {
+    "ITP_KRAN_SHAR": {
+      "PN": "16"
+    },
+    "ITP_ZADVIZHKA": {
+      "PN": "16"
+    },
+    "ITP_FILTR": {
+      "PN": "16"
+    },
+    "ITP_GRYAZEVIK": {
+      "PN": "16"
+    },
+    "ITP_KLAPAN_OBR": {
+      "PN": "16"
+    },
+    "ITP_VSTAVKA": {
+      "PN": "16"
+    },
+    "ITP_KLAPAN_REG_M": {
+      "PN": "16"
+    },
+    "ITP_KLAPAN_EM": {
+      "PN": "16"
+    },
+    "ITP_MANOMETR": {
+      "DIAP": "0–1,6 МПа"
+    },
+    "ITP_TERMOMETR": {
+      "DIAP": "0–160 °C"
+    }
+  },
+  "equipment": {
+    "INLET.inlet_valve": {
+      "DN": "100"
+    },
+    "INLET.mud": {
+      "DN": "100"
+    },
+    "INLET.drain_valve": {
+      "DN": "25"
+    },
+    "INLET.meter_valve_1": {
+      "DN": "65"
+    },
+    "INLET.meter_valve_2": {
+      "DN": "65"
+    },
+    "INLET.fe1": {
+      "DN": "50"
+    },
+    "INLET.fe2": {
+      "DN": "50"
+    },
+    "INLET.rdd": {
+      "DN": "65",
+      "KVS": "40",
+      "DP_SET": "0,1 МПа"
+    },
+    "INLET.rdd_valve": {
+      "DN": "65"
+    },
+    "C1.ps_valve": {
+      "DN": "50"
+    },
+    "C1.ps_filter": {
+      "DN": "50"
+    },
+    "C1.reg_valve": {
+      "DN": "32",
+      "KVS": "16"
+    },
+    "C1.pr_valve": {
+      "DN": "50"
+    },
+    "C1.ss_valve": {
+      "DN": "100"
+    },
+    "C1.sr_valve": {
+      "DN": "100"
+    },
+    "C1.sr_filter": {
+      "DN": "100"
+    },
+    "C1.pump_valve": {
+      "DN": "80"
+    },
+    "C1.pump_check": {
+      "DN": "80"
+    },
+    "C1.pump_flex": {
+      "DN": "80"
+    },
+    "C1.pump": {
+      "DN": "80",
+      "G": "19,4",
+      "H": "12",
+      "N": "1,5"
+    },
+    "C1.safety_valve": {
+      "DN": "25",
+      "PSET": "0,6 МПа"
+    },
+    "C1.exp_tank": {
+      "V": "300"
+    },
+    "C2.ps_valve": {
+      "DN": "25"
+    },
+    "C2.ps_filter": {
+      "DN": "25"
+    },
+    "C2.reg_valve": {
+      "DN": "20",
+      "KVS": "4"
+    },
+    "C2.pr_valve": {
+      "DN": "25"
+    },
+    "C2.ss_valve": {
+      "DN": "50"
+    },
+    "C2.sr_valve": {
+      "DN": "50"
+    },
+    "C2.sr_filter": {
+      "DN": "50"
+    },
+    "C2.pump_valve": {
+      "DN": "40"
+    },
+    "C2.pump_check": {
+      "DN": "40"
+    },
+    "C2.pump_flex": {
+      "DN": "40"
+    },
+    "C2.pump": {
+      "DN": "40",
+      "G": "5,2",
+      "H": "8",
+      "N": "0,25"
+    },
+    "C2.safety_valve": {
+      "DN": "20",
+      "PSET": "0,4 МПа"
+    },
+    "C2.exp_tank": {
+      "V": "80"
+    },
+    "GVS.ps_valve": {
+      "DN": "40"
+    },
+    "GVS.ps_filter": {
+      "DN": "40"
+    },
+    "GVS.reg_valve": {
+      "DN": "25",
+      "KVS": "10"
+    },
+    "GVS.pr_valve": {
+      "DN": "65"
+    },
+    "GVS.hw_valve": {
+      "DN": "65"
+    },
+    "GVS.cw_valve": {
+      "DN": "65"
+    },
+    "GVS.cw_check": {
+      "DN": "65"
+    },
+    "GVS.circ_valve": {
+      "DN": "32"
+    },
+    "GVS.circ_check": {
+      "DN": "32"
+    },
+    "GVS.circ_filter": {
+      "DN": "32"
+    },
+    "GVS.circ_valve_in": {
+      "DN": "32"
+    },
+    "GVS.circ_pump": {
+      "DN": "32",
+      "G": "2,6",
+      "H": "6",
+      "N": "0,15"
+    },
+    "GVS.safety_valve": {
+      "DN": "25",
+      "PSET": "0,9 МПа"
+    },
+    "MU.mu_valve": {
+      "DN": "25"
+    },
+    "MU.mu_filter": {
+      "DN": "25"
+    },
+    "MU.mu_meter": {
+      "DN": "20"
+    },
+    "MU.mu_pump_valve": {
+      "DN": "25"
+    },
+    "MU.mu_pump": {
+      "DN": "25",
+      "G": "0,5",
+      "H": "30",
+      "N": "0,37"
+    },
+    "MU.mu_check": {
+      "DN": "25"
+    },
+    "MU.mu_solenoid": {
+      "DN": "20"
+    },
+    "MU.mu_branch_valve": {
+      "DN": "20"
+    },
+    "MU.mu_branch_check": {
+      "DN": "20"
+    }
+  },
+  "results": {
+    "_note": "Заглушка вместо расчётного ядра: значения условные.",
+    "GVS": {
+      "q_stage1_kw": 170,
+      "q_stage2_kw": 210
+    }
+  }
+}

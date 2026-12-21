@@ -1,0 +1,42 @@
+{
+  "code": "M00",
+  "title": "Ввод тепловой сети, узел учёта, регулятор перепада (M01 + M02 + M03)",
+  "note": "Состав черновой: заказчик заменяет по типовым схемам мастерской (ТЗ 4.1).",
+  "steps": [
+    {"run": {"id": "t1", "pipe": "$net_sup", "flow": "forward",
+      "start": {"at": [0, "main:net_supply"], "label": "Т1 от тепловой сети"},
+      "legs": [{"dir": "R", "items": [
+        {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$net_sup"}},
+        {"block": "ITP_ZADVIZHKA", "role": "inlet_valve"},
+        {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "drain_valve"}},
+        {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
+        {"block": "ITP_GRYAZEVIK", "role": "mud"},
+        {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
+        {"block": "ITP_KRAN_SHAR", "role": "meter_valve_1"},
+        {"block": "ITP_RASHODOMER", "role": "fe1", "attrs": {"TAG": "FE"}, "sig": "heatmeter"},
+        {"tap": {"block": "ITP_DATCHIK", "role": "te1", "attrs": {"TAG": "TE", "NAIM": "Термопреобразователь сопротивления"}, "sig": "heatmeter"}},
+        {"tap": {"block": "ITP_DATCHIK", "role": "pe1", "attrs": {"TAG": "PE", "NAIM": "Преобразователь давления"}, "sig": "heatmeter"}},
+        {"block": "ITP_KRAN_SHAR", "role": "meter_valve_1"}
+      ]}],
+      "end": {"join_main": "net_supply"}}},
+
+    {"run": {"id": "t2", "pipe": "$net_ret", "flow": "reverse",
+      "start": {"at": [0, "main:net_return"], "label": "Т2 в тепловую сеть"},
+      "legs": [{"dir": "R", "items": [
+        {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$net_ret"}},
+        {"block": "ITP_ZADVIZHKA", "role": "inlet_valve"},
+        {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "drain_valve"}},
+        {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
+        {"block": "ITP_GRYAZEVIK", "role": "mud"},
+        {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
+        {"block": "ITP_KRAN_SHAR", "role": "meter_valve_2"},
+        {"block": "ITP_RASHODOMER", "role": "fe2", "attrs": {"TAG": "FE"}, "sig": "heatmeter"},
+        {"tap": {"block": "ITP_DATCHIK", "role": "te2", "attrs": {"TAG": "TE", "NAIM": "Термопреобразователь сопротивления"}, "sig": "heatmeter"}},
+        {"tap": {"block": "ITP_DATCHIK", "role": "pe2", "attrs": {"TAG": "PE", "NAIM": "Преобразователь давления"}, "sig": "heatmeter"}},
+        {"block": "ITP_KRAN_SHAR", "role": "meter_valve_2"},
+        {"block": "ITP_RDD", "role": "rdd", "if": "$has_rdd"},
+        {"block": "ITP_KRAN_SHAR", "role": "rdd_valve", "if": "$has_rdd"}
+      ]}],
+      "end": {"join_main": "net_return"}}}
+  ]
+}
