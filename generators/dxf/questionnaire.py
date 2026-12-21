@@ -161,8 +161,8 @@ def write_questionnaires(rows: list[SpecRow], path: Path, model: ProjectModel, a
     ms = wb.create_sheet(META_SHEET)
     ms.append([META_FORMAT, 1, app_version, p.code, today])
     ms.append(["sheet", "pos", "block", "keys", "kind", "name"])
-    for line in meta:
-        ms.append(line)
+    for entry in meta:
+        ms.append(entry)
     ms.sheet_state = "hidden"
     path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(path)
