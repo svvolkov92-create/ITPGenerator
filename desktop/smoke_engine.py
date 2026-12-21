@@ -31,6 +31,9 @@ with tempfile.TemporaryDirectory() as d:
     for k in ("dxf", "xlsx", "checks"):
         assert Path(out[k]).stat().st_size > 0, k
     print("export ok", out["checks_ok"])
+    ol = call("questionnaires", model=model, path=str(Path(d) / "Опросные листы.xlsx"))
+    assert Path(ol["path"]).stat().st_size > 0 and ol["count"] > 0
+    print("questionnaires ok", ol["count"])
 p.stdin.close()
 assert p.wait(timeout=10) == 0
 print("OK")
