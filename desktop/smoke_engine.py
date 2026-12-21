@@ -6,6 +6,7 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.stdout.reconfigure(encoding="utf-8")  # консоль Windows по умолчанию cp1252
 exe, example = sys.argv[1], Path(sys.argv[2])
 model = json.loads(example.read_text(encoding="utf-8"))
 t0 = time.perf_counter()
