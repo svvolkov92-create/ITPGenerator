@@ -438,7 +438,7 @@ P.gvs = () => {
   ${fld('Требуемый напор ГВС зоны', num('gvs.z2.hreq', z.hreq, 'м'), 'in', 'на выходе из ИТП, по разделу ВК')}
   ${fld('Трубопроводы: подающий / циркуляционный / ХВС', txt('gvs.z2.pipes', z.pipes), 'in', 'обозначения на схеме')}
   ${fld('Циркуляционные насосы', `<select data-s="gvs.z2.circPump">${opts(PUMPS, z.circPump)}</select>`)}
-  ${fld('Повысительные насосы ХВС зоны', `<select data-s="gvs.z2.booster"><option value="itp"${z.booster === 'itp' ? ' selected' : ''}>В составе ИТП — подбираются</option><option value="external"${z.booster === 'external' ? ' selected' : ''}>В насосной водоснабжения — ИД</option></select>`, 'in', 'где стоят насосы, повышающие давление ХВС 2-й зоны')}
+  ${fld('Повысительные насосы ХВС зоны', `<select data-s="gvs.z2.booster"><option value="itp"${z.booster === 'itp' ? ' selected' : ''}>В составе ИТП</option><option value="external"${z.booster === 'external' ? ' selected' : ''}>В насосной водоснабжения</option></select>`, 'in', 'в ИТП — подбираются здесь; в насосной — давление и расход вводятся как ИД')}
   ${z.booster === 'itp' ? `${fld('Резервирование насосов', `<select data-s="gvs.z2.bstPump">${opts(PUMPS, z.bstPump)}</select>`)}
   ${calcRow('Подача повысительных насосов', 'GVS2.bst_pump', 'Подача Q')}
   ${calcRow('Напор повысительных насосов', 'GVS2.bst_pump', 'Напор H')}`
