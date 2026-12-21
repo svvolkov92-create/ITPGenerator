@@ -27,6 +27,9 @@ class TechConditions(_Open):
     network_curve: dict = Field(default_factory=dict)
     required_scheme: dict = Field(default_factory=dict)
     rdd: bool = True                    # регулятор перепада давления на вводе (M03)
+    p1: float | None = None             # давление в подающем в точке подключения, МПа (расчётное)
+    p2: float | None = None             # давление в обратном, МПа
+    pst: float | None = None            # статическое давление, МПа
 
 
 class Circuit(_Open):
@@ -41,6 +44,9 @@ class Circuit(_Open):
     hx_redundancy: str = "1x100"        # 1x100 | 2x50 | 2x100
     pump_redundancy: str = "1+1"        # 1+1 | twin | 1
     metering: str = "common"
+    dp_system_kpa: float | None = None  # сопротивление системы (по ОВ)
+    h_top_m: float | None = None        # отметка верхней точки системы над ИТП
+    volume_l: float | None = None       # объём воды в системе
 
     @field_validator("pipes")
     @classmethod
@@ -67,11 +73,27 @@ class Gvs(_Open):
     pipes: dict[str, str] = Field(default_factory=lambda: {"hot": "Т3", "circ": "Т4", "cold": "В1"})
     hx_redundancy: str = "1x100"
     circ_pump_redundancy: str = "1+1"
+    q_circ_kw: float | None = None      # теплопотери циркуляции
+    h_cold_m: float | None = None       # гарантированный напор ХВС на вводе
 
 
 class Scheme(_Open):
     template: str                       # результат модуля выбора схемы (ТЗ 4)
     sheet_format: str = "auto"          # формат листа по ГОСТ 2.301 («А1», «А2×3» …) или auto
+
+
+class CalcSettings(_Open):
+    """Допущения предварительного расчёта (страница «Расчёт» программы)."""
+    v_max: float = 1.2                  # скорость воды для выбора DN, м/с
+    dp_valve_kpa: float = 25            # потери на регулирующем клапане
+    dp_hx_kpa: float = 20               # допустимые потери в теплообменнике по каждой стороне
+    dp_itp_kpa: float = 15              # потери в трубопроводах и арматуре ИТП
+    auth_min: float = 0.5               # минимальный авторитет регулирующего клапана
+    hx_k: float = 5000                  # коэффициент теплопередачи для оценки площади, Вт/(м²·К)
+    hx_reserve_pct: float = 10          # запас поверхности теплообмена
+    dt_min: float = 5                   # недогрев на теплообменнике, °C
+    pump_margin_pct: float = 10         # запас напора насоса
+    t_gvs_return: float = 30            # греющая вода после ТО ГВС в точке излома, °C
 
 
 class ProjectModel(_Open):
@@ -85,6 +107,7 @@ class ProjectModel(_Open):
     equipment_defaults: dict[str, dict[str, str]] = Field(default_factory=dict)  # по имени блока
     equipment: dict[str, dict[str, str]] = Field(default_factory=dict)           # по ключу «экземпляр.роль»
     results: dict = Field(default_factory=dict)                                 # результаты расчётного ядра
+    calc: CalcSettings = Field(default_factory=CalcSettings)
 
 
 def pump_count(redundancy: str) -> int:

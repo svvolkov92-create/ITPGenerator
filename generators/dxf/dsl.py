@@ -462,6 +462,7 @@ class ModuleBuilder:
             self.d.polys.append(PolyP([c, e], pen.layer, "pipe", pen.code, {"module": self.instance}))
             self.junctions.append(c)
         meta = {"sig_to": t.get("sig")} if t.get("sig") else {}
+        meta["tap_on"] = pen.code           # отвод: прибор показывает среду этого трубопровода
         self.add_insert(blk, pl, t.get("attrs"), t.get("role"), meta)
         st.edge, st.last_tap, st.has_items = s + hi, s, True
 

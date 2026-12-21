@@ -35,23 +35,18 @@ def _result_dn(m: ProjectModel, key: str, pipe: str) -> int | None:
 
 
 def pipe_dns(m: ProjectModel) -> dict[str, str]:
-    """Подписи «DN …» по коду трубопровода (контекст модулей: $dn_<код>)."""
-    out: dict[str, int | None] = {}
-    nc = m.tech_conditions.network_curve
-    tau1, tau2 = float(nc.get("tau1") or 0), float(nc.get("tau2") or 0)
-    q_total = sum(c.q_kw for c in m.circuits) + (m.gvs.q_max_kw if m.gvs else 0.0)
-    g_net = m.results.get("network", {}).get("G_t_h") or flow_t_h(q_total, tau1 - tau2)
+    """Подписи «DN …» по коду трубопровода (контекст модулей: $dn_<код>).
+
+    Расходы — из предварительного расчёта (calcparams.Hydro), DN из результатов ядра важнее."""
+    from .calcparams import Hydro
+
+    out: dict[str, int | None] = dict(Hydro(m).dns())
     for code in ("Т1", "Т2"):
-        out[code] = _result_dn(m, "network", code) or dn_for(g_net)
+        out[code] = _result_dn(m, "network", code) or out.get(code)
     for c in m.circuits:
-        g = m.results.get(c.id, {}).get("G_t_h") or flow_t_h(c.q_kw, c.t_supply - c.t_return)
         for code in c.pipes:
-            out[code] = _result_dn(m, c.id, code) or dn_for(g)
+            out[code] = _result_dn(m, c.id, code) or out.get(code)
     if m.gvs:
-        g = m.results.get("GVS", {}).get("G_t_h") or flow_t_h(m.gvs.q_max_kw, m.gvs.t_hot - m.gvs.t_cold_winter)
-        for role in ("hot", "cold"):
-            code = m.gvs.pipes[role]
-            out[code] = _result_dn(m, "GVS", code) or dn_for(g)
-        circ = m.gvs.pipes["circ"]                  # циркуляция — только из расчётного ядра
-        out[circ] = _result_dn(m, "GVS", circ)
+        for code in m.gvs.pipes.values():
+            out[code] = _result_dn(m, "GVS", code) or out.get(code)
     return {code: f"DN {dn}" for code, dn in out.items() if dn}

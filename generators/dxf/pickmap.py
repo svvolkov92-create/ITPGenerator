@@ -17,6 +17,17 @@ ATTR_NAMES = {"MARKA": "Тип, марка", "DN": "Условный прохо�
               "F": "Площадь поверхности, м²", "V": "Объём, л"}
 
 
+def spec_rows(sheet: Sheet) -> list[dict]:
+    """Строки спецификации для программы: с состоянием подбора и расчётными параметрами."""
+    out = []
+    for r in sheet.spec:
+        out.append({"pos": r.pos, "section": r.section, "name": r.name, "marka": r.marka, "code": r.code,
+                    "vendor": r.vendor, "unit": r.unit, "qty": r.qty, "mass": r.mass, "note": r.note,
+                    "status": r.status, "summary": r.summary, "kontur": r.kontur, "block": r.block,
+                    "keys": sorted(set(r.keys)), "calc": r.calc.as_dict() if r.calc is not None else None})
+    return out
+
+
 def pick_map(sheet: Sheet, margin: float = MARGIN) -> dict:
     man = sheet.man
     fmt = sheet.format
@@ -37,6 +48,8 @@ def pick_map(sheet: Sheet, margin: float = MARGIN) -> dict:
             "pos": pos, "tag": ins.attrs.get("TAG", ""), "kontur": ins.attrs.get("KONTUR", ""),
             "spec": row.name if row else "", "unit": row.unit if row else "", "qty": row.qty if row else None,
             "params": params, "rect": [round(r.x0, 2), round(r.y0, 2), round(r.x1, 2), round(r.y1, 2)],
+            "module": ins.meta.get("module", ""), "pipe": ins.meta.get("pipe") or ins.meta.get("tap_on") or "",
+            "calc": ins.meta["calc"].as_dict() if ins.meta.get("calc") is not None else None,
         })
     pipes: dict[str, dict] = {}
     for p in sheet.d.polys:

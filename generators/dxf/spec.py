@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from .drawing import Drawing
 from .manifest import Manifest
@@ -29,6 +30,15 @@ class SpecRow:
     mass: str = ""
     note: str = ""
     keys: list[str] = field(default_factory=list)
+    status: str = "pre"              # ok — подобрано, pre — по предварительному расчёту, none — нет данных
+    summary: str = ""                # расчётные параметры одной строкой
+    kontur: list[str] = field(default_factory=list)
+    calc: Any = None                 # ElementCalc представительного элемента (calcparams.py)
+    block: str = ""
+    rep_key: str = ""                # элемент, чьи параметры показаны у строки
+
+
+STATUS_RANK = {"none": 0, "pre": 1, "ok": 2}
 
 
 UNIT_TOKEN = re.compile(r"^(м²|м³/ч|м|л|кВт|кПа|МПа|бар|°C|т/ч)[,;]?$")
@@ -107,6 +117,9 @@ def build_spec(d: Drawing, man: Manifest) -> list[SpecRow]:
             continue
         sp = bd.spec
         name = render_name(sp["name_template"], ins.attrs)
+        ec = ins.meta.get("calc")
+        if ec is not None and ec.spec_extra:
+            name = f"{name}, {ec.spec_extra}"
         extra = ins.meta.get("extra", {})
         key = (sp["section"], name, ins.attrs.get("MARKA", ""), ins.attrs.get("KOD_BD", ""), sp.get("unit", "шт"))
         if key not in groups:
@@ -114,8 +127,21 @@ def build_spec(d: Drawing, man: Manifest) -> list[SpecRow]:
                                   ins.attrs.get("KOD_BD", ""), extra.get("ZAVOD", ""), sp.get("unit", "шт"), 0,
                                   extra.get("MASSA", ""), extra.get("PRIM", ""))
             order.append(key)
-        groups[key].qty += 1
-        groups[key].keys.append(ins.meta.get("key") or "")
+        row = groups[key]
+        row.qty += 1
+        row.keys.append(ins.meta.get("key") or "")
+        row.block = ins.block
+        kontur = ins.attrs.get("KONTUR", "")
+        if kontur and kontur not in row.kontur:
+            row.kontur.append(kontur)
+        if ec is not None:
+            first = row.calc is None
+            k = str(ins.meta.get("key") or "")
+            # у строки — параметры элемента контура, если он есть: у него больше расчётных данных
+            better = not first and not row.rep_key.startswith("C") and k.startswith("C")
+            if first or better:
+                row.calc, row.summary, row.rep_key = ec, ec.summary, k
+            row.status = ec.status if first else min(row.status, ec.status, key=STATUS_RANK.__getitem__)
         ins.meta["spec_key"] = key
     rows = sorted((groups[k] for k in order),
                   key=lambda r: (SECTION_ORDER.index(r.section) if r.section in SECTION_ORDER else 99,
@@ -155,7 +181,9 @@ def write_xlsx(rows: list[SpecRow], path: Path, model: ProjectModel, lib_version
             section = r.section
             ws.append(["", section])
             ws.cell(ws.max_row, 2).font = Font(bold=True, underline="single")
-        ws.append([r.pos, r.name, r.marka, r.code, r.vendor, r.unit, r.qty, r.mass, r.note])
+        note = r.note or {"none": f"нет данных подбора — опросный лист ОЛ-{r.pos}",
+                          "pre": "по предварительному расчёту"}.get(r.status, "")
+        ws.append([r.pos, r.name, r.marka, r.code, r.vendor, r.unit, r.qty, r.mass, note])
     for name in RESERVED:
         ws.append(["", name])
         ws.cell(ws.max_row, 2).font = Font(bold=True, underline="single")
@@ -168,4 +196,56 @@ def write_xlsx(rows: list[SpecRow], path: Path, model: ProjectModel, lib_version
     for cell in ws[2]:
         cell.font = Font(bold=True)
     ws.freeze_panes = "A4"
+    ws.append([])
+    ws.append(["", "Технические характеристики без марки — по предварительному расчёту «ИТП-Конструктор», "
+                   "уточняются при подборе оборудования. Расчётные параметры позиций — на листе "
+                   "«Расчётные параметры»."])
+    ws.cell(ws.max_row, 2).alignment = Alignment(wrap_text=True, vertical="top")
+    _calc_sheet(wb, rows)
     wb.save(path)
+
+
+STATUS_TEXT = {"ok": "подобрано", "pre": "предварительно", "none": "нет данных"}
+
+
+def _calc_sheet(wb, rows: list[SpecRow]) -> None:
+    """Лист «Расчётные параметры»: по каждой позиции — параметры элемента с источником и формулой."""
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+
+    from .calcparams import SRC_NAMES
+
+    ws = wb.create_sheet("Расчётные параметры")
+    thin = Side(style="thin")
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    head = ["Поз.", "Наименование", "Кол.", "Контуры", "Состояние", "Группа", "Параметр", "Значение", "Источник",
+            "Как получено"]
+    ws.append(["Параметры предварительные: упрощённый расчёт до подключения расчётного ядра. "
+               "«нет данных» — заполняет производитель по опросному листу."])
+    ws.append(head)
+    for c in ws[2]:
+        c.font, c.border = Font(bold=True), border
+    for w, col in zip([6, 44, 6, 26, 14, 22, 34, 22, 12, 60], "ABCDEFGHIJ", strict=True):
+        ws.column_dimensions[col].width = w
+    shade = PatternFill("solid", fgColor="F2F2F2")
+    for r in rows:
+        ec = r.calc
+        if ec is None:
+            continue
+        first = True
+        for group, rs in ec.groups:
+            for row in rs:
+                ws.append([r.pos if first else "", r.name if first else "", r.qty if first else "",
+                           ", ".join(r.kontur) if first else "", STATUS_TEXT.get(r.status, "") if first else "",
+                           group, row.name, row.value, SRC_NAMES.get(row.src, row.src) or "ввод", row.formula])
+                for c in ws[ws.max_row]:
+                    c.border = border
+                    c.alignment = Alignment(wrap_text=True, vertical="top")
+                    if first:
+                        c.fill = shade
+                if row.bad:
+                    ws.cell(ws.max_row, 8).font = Font(color="C0392B", bold=True)
+                first = False
+        for w in ec.warnings:
+            ws.append(["", "", "", "", "", "Внимание", w])
+            ws.cell(ws.max_row, 7).font = Font(color="C0392B")
+    ws.freeze_panes = "A3"

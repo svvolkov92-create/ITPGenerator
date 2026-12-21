@@ -10,10 +10,11 @@ from pathlib import Path
 import numpy as np
 
 from . import fontmetrics
+from .calcparams import Hydro, element_calc, f
 from .drawing import Drawing, InsertP, PolyP, TextP
 from .dsl import LayoutError, ModuleBuilder
 from .geometry import Placement, Point, Rect, rnd, snap_up
-from .hydraulics import V_MAX, pipe_dns
+from .hydraulics import pipe_dns
 from .leaders import Obstacles, place_leaders
 from .manifest import Manifest
 from .model import Circuit, ProjectModel, pump_count
@@ -54,6 +55,8 @@ class Sheet:
     dns: dict[str, str] = field(default_factory=dict)          # код трубопровода → «DN …» (hydraulics.py)
     frame: Drawing = field(default_factory=Drawing)            # рамка и основная надпись (sheetformat.py)
     format: SheetFormat | None = None
+    hydro: Hydro | None = None                                 # предварительный расчёт (calcparams.py)
+    branch_dn: dict[tuple[str, str], str] = field(default_factory=dict)   # (модуль, код) → «DN …» по арматуре
 
     def pipe_layer(self, code: str) -> str:
         lay = self.man.pipe_layer(code)
@@ -103,7 +106,8 @@ def _instances(sheet: Sheet, slot: dict) -> list[tuple[str, dict]]:
                 raise LayoutError(f"контур {c.id}: присоединение {c.connection} не соответствует шаблону "
                                   f"{tmpl['id']} ({tmpl['connection']})")
             n = c.hx_count
-            out.append((c.id, {**base, "sup": c.pipes[0], "ret": c.pipes[1], "name": c.name.lower()[:1] + c.name[1:],
+            out.append((c.id, {**base, "dn": _module_dn(sheet, c.id),
+                               "sup": c.pipes[0], "ret": c.pipes[1], "name": c.name.lower()[:1] + c.name[1:],
                                "kontur": c.name, "hx_count": n, "hx_q": fmt(round(c.hx_unit_q, 1)),
                                "hx_tail": 8 if n == 1 else 8 + mo, "hx_side": 6 if n == 1 else mo + 6,
                                "pump_count": pump_count(c.pump_redundancy)}))
@@ -116,13 +120,21 @@ def _instances(sheet: Sheet, slot: dict) -> list[tuple[str, dict]]:
         n = 2 if g.hx_redundancy.startswith("2") else 1
         res = m.results.get("GVS", {})
         sheet.expected_codes.update(g.pipes.values())
-        return [("GVS", {**base, "hot": g.pipes["hot"], "circ": g.pipes["circ"], "cold": g.pipes["cold"],
+        return [("GVS", {**base, "dn": _module_dn(sheet, "GVS"),
+                         "hot": g.pipes["hot"], "circ": g.pipes["circ"], "cold": g.pipes["cold"],
                          "kontur": "ГВС", "hx_count": n, "hx_q": fmt(g.q_max_kw if n == 1 or g.hx_redundancy == "2x100"
                                                                      else g.q_max_kw / 2),
                          "hx1_q": fmt(res.get("q_stage1_kw", "")), "hx2_q": fmt(res.get("q_stage2_kw", "")),
                          "hx_tail": 8 if n == 1 else 8 + mo, "hx_side": 6 if n == 1 else mo + 6,
                          "pump_count": pump_count(g.circ_pump_redundancy)})]
     raise LayoutError(f"шаблон {tmpl['id']}: неизвестный слот {slot['slot']}")
+
+
+def _module_dn(sheet: Sheet, module: str) -> dict[str, str]:
+    """Подписи DN внутри модуля: ответвления сети на теплообменник — по расходу этого контура."""
+    assert sheet.hydro is not None
+    own = {code: f"DN {dn}" for code, dn in sheet.hydro.module_dns(module).items()}
+    return {**sheet.dns, **own}
 
 
 # ---------------------------------------------------------------------- сборка
@@ -135,6 +147,7 @@ def build_sheet(model: ProjectModel, root: Path) -> Sheet:
     tmpl = load_json(tpath)
     layout = {**DEFAULT_LAYOUT, **tmpl.get("layout", {})}
     sheet = Sheet(man, model, tmpl, layout)
+    sheet.hydro = Hydro(model)
     sheet.dns = pipe_dns(model)
     grid = float(layout["grid"])
     mains = {x["id"]: x for x in tmpl["mains"]}
@@ -184,12 +197,17 @@ def build_sheet(model: ProjectModel, root: Path) -> Sheet:
     _place_automation(sheet, mains)
     apply_equipment(sheet.d, model)
     _dn_from_equipment(sheet)
+    _apply_calc(sheet)
     # шаг 6: импульсные и сигнальные линии
     _route_lines(sheet)
     # шаг 10: таблица параметров и примечания
     _parameter_table(sheet)
     # шаг 8: позиции по спецификации
     sheet.spec = build_spec(sheet.d, man)
+    pos_by_key = {i.meta.get("key"): i.attrs.get("POS", "") for i in sheet.d.inserts if i.meta.get("key")}
+    for t in sheet.d.texts:
+        if t.meta.get("pos_of"):
+            t.text = pos_by_key.get(t.meta["pos_of"], "")
     # шаг 9: выноски
     sheet.leaders = place_leaders(sheet.d, man, _obstacles(sheet), sheet.warnings)
     # лист: формат ГОСТ 2.301, рамка и основная надпись (ГОСТ Р 21.101, форма 3)
@@ -253,18 +271,57 @@ def _draw_mains(sheet: Sheet, mains: dict) -> None:
                                                {"module": "MAINS"}))
 
 
+OWN_DN = {"ITP_KLAPAN_REG_M", "ITP_KLAPAN_3H_M", "ITP_RDD", "ITP_KLAPAN_PRED", "ITP_SPUSKNIK", "ITP_RASHODOMER",
+          "ITP_VODOSCHETCHIK"}   # DN по своему расчёту, а не по трубопроводу
+
+
 def _dn_from_equipment(sheet: Sheet) -> None:
-    """DN, заданный инженером у арматуры на трубопроводе, важнее оценки по скорости: подписи — по нему."""
+    """DN, заданный инженером у арматуры на трубопроводе, важнее оценки по скорости: подписи — по нему.
+    Учитывается по модулю: ответвление контура на сеть (Т1 в модуле C2) — не магистраль Т1."""
     found: dict[str, int] = {}
+    local: dict[tuple[str, str], int] = {}
     for ins in sheet.d.inserts:
         code, dn = ins.meta.get("pipe"), ins.attrs.get("DN", "")
-        if code and dn.isdigit():
+        if code and dn.isdigit() and ins.block not in OWN_DN:
             found[code] = max(found.get(code, 0), int(dn))
+            k = (ins.meta.get("module", ""), code)
+            local[k] = max(local.get(k, 0), int(dn))
     for code, size in found.items():
+        if code in ("Т1", "Т2"):            # магистраль — по арматуре ввода, ответвления не в счёт
+            if ("INLET", code) in local:
+                sheet.dns[code] = f"DN {local[('INLET', code)]}"
+            continue
         sheet.dns[code] = f"DN {size}"
+    for k, size in local.items():
+        sheet.branch_dn[k] = f"DN {size}"
     for t in sheet.d.texts:
-        if t.meta.get("dn_line") and t.meta.get("pipe") in found:
-            t.text = sheet.dns[t.meta["pipe"]]
+        k = (t.meta.get("module", ""), t.meta.get("pipe"))
+        if t.meta.get("dn_line") and k in sheet.branch_dn:
+            t.text = sheet.branch_dn[k]
+
+
+def _apply_calc(sheet: Sheet) -> None:
+    """Расчётные параметры каждого элемента: пустые атрибуты (DN, G, H, Kvs, V …) — из расчёта,
+    подобранное оборудование не трогается. Параметры с источниками — в meta["calc"]."""
+    from .pickmap import SKIP
+
+    assert sheet.hydro is not None
+    for ins in sheet.d.inserts:
+        if ins.block in SKIP:
+            continue
+        bd = sheet.man.block(ins.block)
+        ec = element_calc(ins, sheet.hydro, bd.title)
+        code = ins.meta.get("pipe")
+        branch = sheet.branch_dn.get((ins.meta.get("module", ""), code or ""))
+        if "DN" in ec.fill and branch and ins.block not in OWN_DN:
+            ec.fill["DN"] = branch.split()[-1]
+            for r in ec.rows():
+                if r.name == "Условный проход DN" and r.src == "pre":
+                    r.value, r.src, r.formula = ec.fill["DN"], "pick", "по DN арматуры на этом участке"
+        for k, v in ec.fill.items():
+            if k in ins.attrs and not ins.attrs[k] and v:
+                ins.attrs[k] = v
+        ins.meta["calc"] = ec
 
 
 def _devices(sheet: Sheet, target: str) -> list[InsertP]:
@@ -413,29 +470,17 @@ def _simplify(pts):
     return simplify(pts)
 
 
-def _parameter_table(sheet: Sheet) -> None:
-    m, man = sheet.model, sheet.man
-    b = sheet.d.bounds(man)
-    x0, y0 = 0.0, math.floor((b.y0 - 24) / 2) * 2
-    res = m.results
-    nc = m.tech_conditions.network_curve
-    rows = [["Контур", "Трубопроводы", "Q, кВт", "График, °C", "G (Р1), т/ч"]]
-    q_total = sum(c.q_kw for c in m.circuits) + (m.gvs.q_max_kw if m.gvs else 0)
-    rows.append(["Тепловая сеть", "Т1/Т2", fmt(round(q_total, 1)),
-                 f"{fmt(nc.get('tau1', ''))}/{fmt(nc.get('tau2', ''))}" if nc else "",
-                 fmt(res.get("network", {}).get("G_t_h", "")) or "-"])
-    for c in m.circuits:
-        rows.append([c.name, "/".join(c.pipes), fmt(c.q_kw), f"{fmt(c.t_supply)}/{fmt(c.t_return)}",
-                     fmt(res.get(c.id, {}).get("G_t_h", "")) or "-"])
-    if m.gvs:
-        g = m.gvs
-        rows.append(["Горячее водоснабжение", f"{g.pipes['hot']}/{g.pipes['circ']}", fmt(g.q_max_kw),
-                     f"{fmt(g.t_hot)}/{fmt(g.t_cold_winter)}", fmt(res.get("GVS", {}).get("G_t_h", "")) or "-"])
-    # ГОСТ 2.316: заголовок таблицы над таблицей; высота строк 8 мм, текст 2,5 мм, заголовки 3,5 мм (ГОСТ 2.304)
-    widths, h = [64, 30, 20, 28, 26], 8.0
+def _table(sheet: Sheet, x0: float, y0: float, title: str, widths: list[float], rows: list[list],
+           foot: str = "") -> tuple[float, float]:
+    """Таблица на листе (ГОСТ 2.316: заголовок над таблицей; строки 8 мм, текст 2,5 мм, заголовок 3,5 мм).
+    Ячейка — строка или пара (текст, meta); столбец не уже текста. Возвращает (низ с примечанием, ширину)."""
+    h = 8.0
+    fm = fontmetrics.current()
+    widths = [max(w, max(fm.width(str(r[i][0] if isinstance(r[i], tuple) else r[i]), 2.5) + 3 for r in rows))
+              for i, w in enumerate(widths)]
+    widths = [math.ceil(w / 2) * 2 for w in widths]
     tw = sum(widths)
-    sheet.d.texts.append(TextP("Таблица параметров теплоносителя",
-                               (x0, y0 + 3), 3.5, "BL", "ITP_TEXT", {"kind": "table"}))
+    sheet.d.texts.append(TextP(title, (x0, y0 + 3), 3.5, "BL", "ITP_TEXT", {"kind": "table"}))
     for r_i, row in enumerate(rows + [None]):
         y = y0 - r_i * h
         sheet.d.polys.append(PolyP([(x0, y), (x0 + tw, y)], "ITP_TEXT", "table"))
@@ -443,21 +488,66 @@ def _parameter_table(sheet: Sheet) -> None:
             break
         x = x0
         for w, val in zip(widths, row, strict=True):
-            sheet.d.texts.append(TextP(str(val), (x + 1.5, y - h / 2), 2.5, "ML", "ITP_TEXT", {"kind": "table"}))
+            text, extra = (val if isinstance(val, tuple) else (val, {}))
+            sheet.d.texts.append(TextP(str(text), (x + 1.5, y - h / 2), 2.5, "ML", "ITP_TEXT",
+                                       {"kind": "table", **extra}))
             x += w
     yb = y0 - len(rows) * h
-    sheet.d.texts.append(TextP("G — из расчётного ядра; «-» — расчёт не выполнен", (x0, yb - 4), 2.5, "ML",
-                               "ITP_TEXT", {"kind": "table"}))
     x = x0
     for w in [0] + widths:
         x += w
         sheet.d.polys.append(PolyP([(x, y0), (x, yb)], "ITP_TEXT", "table"))
+    if foot:
+        sheet.d.texts.append(TextP(foot, (x0, yb - 4), 2.5, "ML", "ITP_TEXT", {"kind": "table"}))
+        yb -= 4
+    return yb, tw
+
+
+def _parameter_table(sheet: Sheet) -> None:
+    m, man, hy = sheet.model, sheet.man, sheet.hydro
+    assert hy is not None
+    b = sheet.d.bounds(man)
+    x0, y0 = 0.0, math.floor((b.y0 - 24) / 2) * 2
+    res = m.results
+    nc = m.tech_conditions.network_curve
+
+    def g_of(key: str, calc: float | None) -> str:
+        core = res.get(key, {}).get("G_t_h")
+        return fmt(core) if core else (f(calc, 2) if calc else "-")
+
+    rows: list[list] = [["Контур", "Трубопроводы", "Q, кВт", "График, °C", "G (Р1), т/ч"]]
+    q_total = sum(c.q_kw for c in m.circuits) + (m.gvs.q_max_kw if m.gvs else 0)
+    rows.append(["Тепловая сеть", "Т1/Т2", fmt(round(q_total, 1)),
+                 f"{fmt(nc.get('tau1', ''))}/{fmt(nc.get('tau2', ''))}" if nc else "", g_of("network", hy.g_net)])
+    for c in m.circuits:
+        rows.append([c.name, "/".join(c.pipes), fmt(c.q_kw), f"{fmt(c.t_supply)}/{fmt(c.t_return)}",
+                     g_of(c.id, hy.circ[c.id].g_sec)])
+    if m.gvs:
+        g = m.gvs
+        rows.append(["Горячее водоснабжение", f"{g.pipes['hot']}/{g.pipes['circ']}", fmt(g.q_max_kw),
+                     f"{fmt(g.t_hot)}/{fmt(g.t_cold_winter)}", g_of("GVS", hy.g_hot)])
+    yb, tw = _table(sheet, x0, y0, "Таблица параметров теплоносителя", [64, 30, 20, 28, 26], rows,
+                "G — предварительный расчёт; при наличии — результаты расчётного ядра")
+    # теплообменники: параметры, по которым их подбирает производитель
+    hx_rows: list[list] = [["Поз.", "Назначение", "Q, кВт", "Греющая, °C", "G гр., т/ч",
+                            "Нагреваемая, °C", "G нагр., т/ч", "Кол., шт.", "Запас F, %"]]
+    items = [(f"{cid}.hx", cc.hx) for cid, cc in hy.circ.items()] + [(f"GVS.{r}", hx) for r, hx in hy.gvs_hx.items()]
+    for key, hx in items:
+        hx_rows.append([("", {"pos_of": key}), hx.title, f(hx.q, 0), f"{f(hx.tg1, 0)}/{f(hx.tg2, 0)}",
+                        f(hx.g_heat, 2), f"{f(hx.th1, 0)}/{f(hx.th2, 0)}", f(hx.g_cold, 2), str(hx.count),
+                        f(m.calc.hx_reserve_pct, 0)])
+    if len(hx_rows) > 1:
+        _table(sheet, x0, yb - 14, "Параметры, принятые для расчёта теплообменников",
+               [12, 40, 14, 20, 18, 20, 18, 14, 16], hx_rows,
+               "Температуры — на входе / выходе аппарата. "
+               f"Допустимые потери давления — {f(m.calc.dp_hx_kpa, 0)} кПа по каждой стороне. "
+               "Площадь и компоновка — по расчёту производителя (опросный лист).")
     ny = y0
     nx = x0 + tw + 20
     sheet.d.texts.append(TextP("Примечания", (nx, ny + 3), 3.5, "BL", "ITP_TEXT", {"kind": "notes"}))
     notes = list(sheet.template.get("notes", []))
     if sheet.dns:
-        notes.append(f"Условные проходы (DN) — предварительные, по скорости воды не более {fmt(V_MAX)} м/с; "
+        notes.append(f"Условные проходы (DN) — предварительные, по скорости воды не более {fmt(m.calc.v_max)} м/с; "
                      "уточняются гидравлическим расчётом.")
     for k, note in enumerate(notes, 1):
         note = note.replace("{library_version}", sheet.man.version)

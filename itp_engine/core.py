@@ -7,7 +7,6 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable
-from dataclasses import asdict
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -18,7 +17,8 @@ from generators.dxf.dsl import LayoutError
 from generators.dxf.emit import build_doc
 from generators.dxf.manifest import Manifest
 from generators.dxf.model import ProjectModel
-from generators.dxf.pickmap import pick_map
+from generators.dxf.pickmap import pick_map, spec_rows
+from generators.dxf.questionnaire import pending, write_questionnaires
 from generators.dxf.spec import write_xlsx
 from generators.dxf.svgview import render_svg
 
@@ -79,7 +79,8 @@ class Engine:
             "template_title": sheet.template["title"],
             "checks": pr.checks,
             "checks_ok": pr.ok,
-            "spec": [{k: v for k, v in asdict(r).items() if k != "keys"} for r in sheet.spec],
+            "spec": spec_rows(sheet),
+            "questionnaires": len(pending(sheet.spec)),
             "warnings": sheet.warnings,
             "counts": {"elements": len(counted), "positions": len(sheet.spec)},
             "format": sheet.format.name if sheet.format else "",
@@ -106,6 +107,21 @@ class Engine:
         save_protocol(pr, Path(f"{stem} проверки"))
         return {"dxf": str(dxf), "xlsx": str(xlsx), "checks": f"{stem} проверки.checks.txt",
                 "checks_ok": pr.ok, "folder": str(dxf.parent)}
+
+    def questionnaires(self, model: dict, path: str) -> dict:
+        """Опросные листы производителям по позициям без данных подбора — один файл XLSX."""
+        m = _model(model)
+        try:
+            sheet = build_sheet(m, self.root)
+        except LayoutError as exc:
+            raise UserError(str(exc), "layout") from exc
+        target = Path(path)
+        if target.suffix.lower() != ".xlsx":
+            target = target.with_name(target.name + ".xlsx")
+        n = write_questionnaires(sheet.spec, target, m, VERSION)
+        if not n:
+            raise UserError("Опросные листы не нужны: у всех позиций есть данные подбора или расчёта.", "empty")
+        return {"path": str(target), "count": n, "folder": str(target.parent)}
 
     def save(self, path: str, project: dict) -> dict:
         data = {"format": FILE_FORMAT, "format_version": 1, "app_version": VERSION, "project": project}
@@ -137,7 +153,8 @@ class Engine:
         cmd = str(req.get("cmd"))
         args = req.get("args") or {}
         commands: dict[str, Callable[..., dict]] = {"ping": self.ping, "generate": self.generate,
-                                                    "export": self.export, "save": self.save, "open": self.open}
+                                                    "export": self.export, "save": self.save, "open": self.open,
+                                                    "questionnaires": self.questionnaires}
         fn = commands.get(cmd)
         if fn is None:
             return {"id": rid, "ok": False, "kind": "protocol", "error": f"неизвестная команда {cmd!r}"}
