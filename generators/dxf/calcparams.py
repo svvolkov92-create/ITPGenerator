@@ -346,7 +346,8 @@ class Hydro:
                 warnings.append(str(exc))
         for r in regimes.values():
             if r.tau2_sched is not None and r.tau2 > r.tau2_sched + 0.5:
-                warnings.append(f"Контур {c.id} «{c.name}», возврат в сеть в режиме {r.name}: τ2 после ТО {f(r.tau2, 1)} °C выше графика ТСО "
+                warnings.append(f"Контур {c.id} «{c.name}», возврат в сеть в режиме {r.name}: "
+                                f"τ2 после ТО {f(r.tau2, 1)} °C выше графика ТСО "
                                 f"{f(r.tau2_sched, 1)} °C. Согласуйте с ТСО или снизьте температуру обратной "
                                 f"воды контура (t2 + δmin ≤ τ2 графика).")
         decisive = max(regimes.values(), key=lambda r: r.f_est or 0)
