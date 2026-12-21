@@ -9,6 +9,7 @@ const view = $('#sView');
 let g = {state: 'start', svg: '', msg: 'Ожидание данных от главного окна…|', at: 0};
 let zoom = 1;
 
+view._after = () => SchemeView.overlays(view);      // рамка выбранного элемента
 function draw() {
   SchemeView.draw(view, g, zoom);
 }

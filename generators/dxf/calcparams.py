@@ -562,11 +562,13 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
                                     else Row("Мощность N", "—", "none")]))
         if g:
             e.fill["G"] = f(g, 1)
-            e.fill["DN"] = str(dn_for(g, s.v_max) or "")
+        g_pipe = h.flow(module, code)[0] if code else None
+        if g or g_pipe:
+            e.fill["DN"] = str(dn_for(g or g_pipe, s.v_max) or "")
         if head:
             e.fill["H"] = f(head, 0)
         e.required = ["Подача G", "Напор H"]
-        e.summary = f"G {f(g, 2)} м³/ч · H {f(head, 1)} м" if g else ""
+        e.summary = " · ".join(x for x in (g and f"G {f(g, 2)} м³/ч", head and f"H {f(head, 1)} м") if x)
         e.ask = ASK["pump"]
     elif blk in ("ITP_KLAPAN_REG_M", "ITP_KLAPAN_3H_M"):
         e.kind = "valve"
@@ -682,7 +684,9 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
         e.groups.append(("Режим", rows))
         e.groups.append(("Подбор", pick_rows()))
         e.required = ["Давление настройки"]
-        e.summary = " · ".join(r.value for r in rows if r.name in ("Давление настройки", "Условный проход DN"))
+        e.summary = " · ".join(f"DN {r.value}" if r.name == "Условный проход DN" else f"Pнастр {r.value}"
+                               for r in rows
+                               if r.name in ("Давление настройки", "Условный проход DN") and r.value != "—")
         e.ask = ASK["safety"]
     elif blk == "ITP_MANOMETR" or (blk == "ITP_DATCHIK" and ins.attrs.get("TAG", "").startswith("P")):
         e.kind = "generic"
@@ -772,7 +776,8 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
             rows.append(Row("PN", pn, "pick" if pn else "none"))
         e.groups.append(("Режим", rows))
         e.groups.append(("Подбор", pick_rows()))
-        e.summary = " · ".join(r.value for r in rows if r.name in ("Условный проход DN", "Расход")) or title
+        e.summary = " · ".join(f"DN {r.value}" if r.name == "Условный проход DN" else r.value
+                               for r in rows if r.name in ("Условный проход DN", "Расход") and r.value != "—") or title
         e.required = ["Условный проход DN"] if "DN" in ins.attrs else []
         e.ask = ASK["generic"]
     # статус

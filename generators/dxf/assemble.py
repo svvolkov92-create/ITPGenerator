@@ -536,14 +536,15 @@ def _parameter_table(sheet: Sheet) -> None:
         hx_rows.append([("", {"pos_of": key}), hx.title, f(hx.q, 0), f"{f(hx.tg1, 0)}/{f(hx.tg2, 0)}",
                         f(hx.g_heat, 2), f"{f(hx.th1, 0)}/{f(hx.th2, 0)}", f(hx.g_cold, 2), str(hx.count),
                         f(m.calc.hx_reserve_pct, 0)])
-    if len(hx_rows) > 1:
-        _table(sheet, x0, yb - 14, "Параметры, принятые для расчёта теплообменников",
+    nx = x0 + tw + 20
+    if len(hx_rows) > 1:                    # справа от таблицы теплоносителя: высота листа не растёт
+        _, hw = _table(sheet, nx, y0, "Параметры, принятые для расчёта теплообменников",
                [12, 40, 14, 20, 18, 20, 18, 14, 16], hx_rows,
                "Температуры — на входе / выходе аппарата. "
                f"Допустимые потери давления — {f(m.calc.dp_hx_kpa, 0)} кПа по каждой стороне. "
                "Площадь и компоновка — по расчёту производителя (опросный лист).")
+        nx += hw + 20
     ny = y0
-    nx = x0 + tw + 20
     sheet.d.texts.append(TextP("Примечания", (nx, ny + 3), 3.5, "BL", "ITP_TEXT", {"kind": "notes"}))
     notes = list(sheet.template.get("notes", []))
     if sheet.dns:

@@ -9,35 +9,44 @@
 <body>
 <div class="app">
  <header>
-  <div class="logo"><i>ИТП</i><b>ИТП-Конструктор</b></div>
-  <div class="file">
-   <button class="btn" id="bNew" title="Новый проект (Ctrl+N)">Новый</button>
-   <button class="btn" id="bOpen" title="Открыть проект (Ctrl+O)">Открыть</button>
-   <button class="btn" id="bSave" title="Сохранить (Ctrl+S)">Сохранить</button>
+  <div class="logo" aria-hidden="true">ИТП</div>
+  <div class="menu" id="fileMenu">
+   <button class="btn" id="bFile" aria-haspopup="menu" aria-expanded="false">Файл <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+   <div class="menu-list" role="menu">
+    <button role="menuitem" data-file="new">Новый <kbd>Ctrl+N</kbd></button>
+    <button role="menuitem" data-file="open">Открыть… <kbd>Ctrl+O</kbd></button>
+    <button role="menuitem" data-file="save">Сохранить <kbd>Ctrl+S</kbd></button>
+    <button role="menuitem" data-file="saveas">Сохранить как… <kbd>Ctrl+Shift+S</kbd></button>
+    <button role="menuitem" data-file="export">Экспорт схемы и спецификации… <kbd></kbd></button>
+    <button role="menuitem" data-file="window">Схема в отдельном окне <kbd>Ctrl+Shift+W</kbd></button>
+   </div>
   </div>
-  <div class="proj"><b id="hProj"></b><span id="hSub"></span></div>
+  <div class="ttl"><b id="hProj"></b><span id="hSub"></span></div>
   <span class="chip draft" id="hVer"></span>
-  <div class="hd-right">
-   <select class="role" id="role" aria-label="Роль"><option value="eng">Инженер</option><option value="gip">ГИП</option></select>
-   <button class="btn" id="bSend">На проверку</button>
-   <button class="btn" id="bPane" title="Показать или скрыть живую схему">Скрыть схему</button>
+  <div class="seg" role="group" aria-label="Режим окна" id="modes">
+   <button data-mode="data" title="Только данные">Данные</button><button data-mode="split" title="Данные и схема">Вместе</button><button data-mode="scheme" title="Только схема">Схема</button>
   </div>
+  <select class="inp role" id="role" aria-label="Роль"><option value="eng">Инженер</option><option value="gip">ГИП</option></select>
+  <button class="btn pri" id="bSend">На проверку</button>
  </header>
  <div class="body">
-  <nav id="nav"></nav>
-  <div class="work">
-  <main><div class="page" id="page"></div></main>
-  <aside class="pane" id="pane" aria-label="Живая схема">
-   <div class="grip" id="grip" title="Потяните, чтобы изменить высоту"></div>
-   <div class="ph2"><h2>Схема</h2><span class="st" id="pSt"><i></i><span>запуск…</span></span>
-    <span style="flex:1"></span>
-    <button class="btn sm" id="bWin" title="Открыть схему в отдельном окне — например, на втором мониторе (Ctrl+Shift+W)">Отдельное окно</button>
-    <button class="btn sm" data-zoom="-1" aria-label="Уменьшить">−</button>
-    <button class="btn sm" data-zoom="0">Вписать</button>
-    <button class="btn sm" data-zoom="1" aria-label="Увеличить">+</button></div>
-   <div class="view" id="pView"></div>
-   <div class="pf" id="pFoot"></div>
-  </aside>
+  <nav id="nav" aria-label="Шаги проекта"></nav>
+  <div class="work split" id="work">
+   <main class="data"><div class="page" id="page"></div></main>
+   <section class="pane" id="pane" aria-label="Живая схема">
+    <div class="ph2"><b>Схема</b><span class="st" id="pSt"><i></i><span>запуск…</span></span>
+     <span style="flex:1"></span>
+     <span class="hint">Щелчок по элементу — параметры</span>
+     <button class="btn sm" id="bWin" title="Открыть схему в отдельном окне — например, на втором мониторе (Ctrl+Shift+W)">Отдельное окно</button>
+     <button class="btn sm" data-zoom="-1" aria-label="Уменьшить">−</button>
+     <button class="btn sm" data-zoom="0">Вписать</button>
+     <button class="btn sm" data-zoom="1" aria-label="Увеличить">+</button></div>
+    <div class="pbody">
+     <div class="view" id="pView"></div>
+     <aside class="card2" id="card" aria-label="Параметры элемента"></aside>
+    </div>
+    <div class="pf" id="pFoot"></div>
+   </section>
   </div>
  </div>
  <footer id="foot"></footer>
