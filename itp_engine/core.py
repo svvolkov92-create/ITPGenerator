@@ -14,7 +14,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from generators.dxf import roomplan, tasks
+from generators.dxf import pumpselect, roomplan, tasks
 from generators.dxf.answers import match_catalog, read_answers, reconcile
 from generators.dxf.assemble import build_sheet
 from generators.dxf.calcparams import CalcError
@@ -255,6 +255,15 @@ class Engine:
         out, n = write_protocol(self._sheet(_model(model)), self.root, Path(path), VERSION)
         return {"path": str(out), "folder": str(out.parent), "count": n}
 
+    def pump_select(self, model: dict) -> dict:
+        """Насосы схемы с предварительным подбором по каталогам CNP TD и Ридан."""
+        return pumpselect.as_dict(self._sheet(_model(model)), self.root)
+
+    def pump_protocol(self, model: dict, path: str) -> dict:
+        """Протокол подбора насосов DOCX."""
+        out, n = pumpselect.write_protocol(self._sheet(_model(model)), self.root, Path(path), VERSION)
+        return {"path": str(out), "folder": str(out.parent), "count": n}
+
     def release(self, model: dict, project: dict, folder: str, name: str) -> dict:
         """Комплект выпуска в одну папку: схема DXF, спецификация, протокол проверок, опросные листы,
         расчётная записка и файл проекта той же версии."""
@@ -280,6 +289,9 @@ class Engine:
         files.append(str(write_report(sheet, base / f"{code} расчётная записка.docx", VERSION)))
         if any(i.block == "ITP_TO_PLAST" for i in sheet.d.inserts):
             files.append(str(write_protocol(sheet, self.root, base / f"{code} протокол подбора ТО.docx", VERSION)[0]))
+        if any(i.block == "ITP_NASOS" for i in sheet.d.inserts):
+            files.append(str(pumpselect.write_protocol(sheet, self.root, base / f"{code} протокол подбора насосов.docx",
+                                                       VERSION)[0]))
         files.append(self.save(str(base / f"{code}.itp"), project)["path"])
         return {"folder": str(base), "files": files, "checks_ok": pr.ok}
 
@@ -389,6 +401,8 @@ class Engine:
                                                     "report": self.report,
                                                     "release": self.release,
                                                     "hx_select": self.hx_select, "hx_protocol": self.hx_protocol,
+                                                    "pump_select": self.pump_select,
+                                                    "pump_protocol": self.pump_protocol,
                                                     "parse_tu": self.parse_tu,
                                                     "catalog_get": self.catalog_get, "catalog_put": self.catalog_put,
                                                     "catalog_match": self.catalog_match, "templates": self.templates,

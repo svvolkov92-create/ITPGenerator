@@ -31,6 +31,7 @@ from .calcparams import (
     num,
 )
 
+RUN_OUT = 1.3                   # рабочая подача больше расчётной во столько раз — нужно регулирование
 P_ATM = 0.1013                  # МПа
 METER_DN = tuple(d for d in DN_SERIES if d <= 200)
 # доля потерь ИТП до модулей (грязевик и узел учёта на подающем) и после них — поровну
@@ -86,6 +87,7 @@ class PumpCheck:
     h_net: float | None                # потери сети при q0 (без запаса), м
     h_stat: float = 0.0                # статическая часть (подъём), м
     curve: list[tuple[float, float]] = field(default_factory=list)
+    nominal: tuple[float, float] | None = None      # номинальная точка, если характеристики нет
     qw: float | None = None            # рабочая точка
     hw: float | None = None
     reserve: float | None = None       # запас напора при q0 к потребному, %
@@ -99,7 +101,7 @@ class PumpCheck:
 
 
 def pump_check(key: str, title: str, q0: float | None, h0: float | None, h_net: float | None, h_stat: float,
-               curve_text: str | None) -> PumpCheck:
+               curve_text: str | None, nominal: str | None = None) -> PumpCheck:
     c = PumpCheck(key, title, q0, h0, h_net, h_stat)
     try:
         c.curve = parse_curve(curve_text)
@@ -108,6 +110,15 @@ def pump_check(key: str, title: str, q0: float | None, h0: float | None, h_net: 
         return c
     if not q0 or h_net is None or h0 is None:
         c.text = "Нет требуемых подачи или напора — рабочую точку не найти."
+        return c
+    nom = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?):(\d+(?:[.,]\d+)?)\s*", nominal or "")
+    if not c.curve and nom:
+        qn, hn = c.nominal = (float(nom[1].replace(",", ".")), float(nom[2].replace(",", ".")))
+        ok = q0 <= qn + 1e-6 and h0 <= hn + 1e-6
+        c.status = "ok" if ok else "warn" if q0 <= qn * 1.2 and h0 <= hn * 1.2 else "bad"
+        c.text = (f"Номинал {f(qn, 1)} м³/ч, {f(hn, 1)} м "
+                  + ("не меньше требуемых " if ok else "меньше требуемых ") + f"{f(q0, 2)} м³/ч, {f(h0, 1)} м. "
+                  + ("Рабочая точка — по графику изготовителя." if c.status != "bad" else "Насос не подходит."))
         return c
     if not c.curve:
         c.text = "Характеристика насоса не введена: показана только характеристика сети."
@@ -140,18 +151,26 @@ def pump_check(key: str, title: str, q0: float | None, h0: float | None, h_net: 
             lo, hi = (mid, hi) if diff(mid) > 0 else (lo, mid)
         c.qw, c.hw = lo, c.net(lo)
         c.text += f" Рабочая точка: {f(c.qw, 2)} м³/ч, {f(c.hw, 1)} м."
-        if c.status == "ok" and c.qw > q0 * 1.3:
+        if c.status == "ok" and c.qw > q0 * RUN_OUT:
             c.status = "warn"
             c.text += " Подача больше расчётной более чем на 30 % — нужны частотное регулирование или меньший насос."
+    elif c.status == "ok":
+        c.status = "warn"
+        c.text += (" Без регулирования рабочая точка — правее конца характеристики: нужны частотное регулирование "
+                   "или балансировка.")
     return c
 
 
 def pump_checks(h: Hydro) -> list[PumpCheck]:
-    s, out = h.s, []
+    s = h.s
+    out: list[PumpCheck] = []
     k = 1 + s.pump_margin_pct / 100
 
-    def qh(key: str) -> str | None:
-        return h.m.equipment.get(key, {}).get("QH")
+    def eq(key: str, code: str) -> str | None:
+        return h.m.equipment.get(key, {}).get(code)
+
+    def add(key: str, title: str, q0: float | None, h0: float | None, h_net: float | None, stat: float) -> None:
+        out.append(pump_check(key, title, q0, h0, h_net, stat, eq(key, "QH"), eq(key, "NOM")))
     for cid, cc in h.circ.items():
         if cc.c.connection == "direct":
             continue
@@ -161,13 +180,21 @@ def pump_checks(h: Hydro) -> list[PumpCheck]:
         q0 = m3h(g, cc.c.t_return) if g else None
         what = "насос смешения" if dep else "циркуляционный насос"
         h_net = None if cc.head is None else cc.head - MIX_HEAD if dep else cc.head / k
-        out.append(pump_check(key, f"{cid} · {cc.c.name}: {what}", q0, cc.head, h_net, 0.0, qh(key)))
+        add(key, f"{cid} · {cc.c.name}: {what}", q0, cc.head, h_net, 0.0)
     for z in h.zones.values():
         if z.booster == "itp":
             key = f"{z.id}.bst_pump"
             h_net = z.bst_h / k if z.bst_h else None
             stat = max(0.0, h_net - z.losses_m) if h_net else 0.0
-            out.append(pump_check(key, f"{z.name}: повысительный насос", z.bst_g, z.bst_h, h_net, stat, qh(key)))
+            add(key, f"{z.name}: повысительный насос", z.bst_g, z.bst_h, h_net, stat)
+    # циркуляция ГВС и подпитка: подачу и напор задаёт инженер в подборе позиции
+    given = [(f"{z.id}.circ_pump", f"{z.name}: насос циркуляции", 0.0) for z in h.zones.values()]
+    if h.v_total:
+        given.append(("MU.mu_pump", "Насос подпитки", 1.0))         # напор почти весь — подъём
+    for key, title, share in given:
+        q0, h0 = num(eq(key, "G")), num(eq(key, "H"))
+        if q0 and h0:
+            add(key, title, q0, h0, h0, h0 * share)
     return out
 
 
@@ -399,6 +426,12 @@ class Analysis:
     def annotate(self, key: str | None, e: ElementCalc) -> None:
         """Карточка элемента: рабочая точка насоса, допустимый перепад клапана, диапазон расходомера."""
         for p in self.pumps:
+            if p.key == key and p.nominal:
+                e.groups.append(("Проверка по номиналу", [
+                    Row("Номинальная точка", f"{f(p.nominal[0], 1)} м³/ч, {f(p.nominal[1], 1)} м", "ref", p.text,
+                        p.status != "ok")]))
+                if p.status != "ok":
+                    e.warnings.append(p.text)
             if p.key == key and p.curve:
                 bad = p.status in ("bad", "warn")
                 rows = [Row("Рабочая точка", f"{f(p.qw, 2)} м³/ч, {f(p.hw, 1)} м" if p.qw is not None else "—",

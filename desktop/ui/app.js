@@ -748,7 +748,7 @@ function flat(o, pre = '', out = {}) {
   return out;
 }
 const CIRC_COL = {name: 'наименование', q: 'нагрузка, кВт', t1: 't подачи', t2: 't обратки', dp: 'Δp системы, кПа', h: 'отметка, м', v: 'объём, л', pa: 'Pдоп, МПа', pipes: 'трубы', conn: 'присоединение', hx: 'теплообменники', pump: 'насосы', type: 'тип', id: 'обозначение'};
-const EQ_NAME = {MARKA: 'марка', ZAVOD: 'изготовитель', MASSA: 'масса', PRIM: 'примечание', INFO: 'сведения', F: 'F', G: 'Q', H: 'H', N: 'N', KVS: 'Kvs', DN: 'DN', DP_SET: 'уставка', PSET: 'Pнастр', V: 'V', DIAP: 'шкала', PREDV: 'пластин (предварительно)', QH: 'характеристика', Z: 'z', GAB: 'габариты'};
+const EQ_NAME = {MARKA: 'марка', ZAVOD: 'изготовитель', MASSA: 'масса', PRIM: 'примечание', INFO: 'сведения', F: 'F', G: 'Q', H: 'H', N: 'N', KVS: 'Kvs', DN: 'DN', DP_SET: 'уставка', PSET: 'Pнастр', V: 'V', DIAP: 'шкала', PREDV: 'предварительный подбор', NOM: 'номинал Q:H', QH: 'характеристика', Z: 'z', GAB: 'габариты'};
 function pathLabel(p, d, idx) {
   const ks = p.split('.');
   if (ks[0] === 'circuits') return `${d.circuits[+ks[1]]?.id || 'Контур'} · ${CIRC_COL[ks[2]] || ks[2]}`;
@@ -927,7 +927,7 @@ const ACTIONS = () => [
   [S.statusMap ? 'Скрыть статус подбора на схеме' : 'Показать статус подбора на схеме', '', toggleStatus],
   ['Сравнить варианты решения', '', () => go('scheme')], [UI.compact ? 'Обычная плотность' : 'Компактный режим', '', () => setUi({compact: !UI.compact})],
   ['Мастер нового проекта', '', FILE.wizard], ['ТУ из PDF…', '', () => tuFromPdf()], ['Сохранить как шаблон…', '', saveTemplate],
-  ['Каталог оборудования мастерской…', '', openCatalog], ['Расчётная записка…', '', doReport], ['Протокол подбора теплообменников…', '', doHxProtocol], ['Выпустить комплект…', '', doRelease],
+  ['Каталог оборудования мастерской…', '', openCatalog], ['Расчётная записка…', '', doReport], ['Протокол подбора теплообменников…', '', doHxProtocol], ['Протокол подбора насосов…', '', doPmpProtocol], ['Выпустить комплект…', '', doRelease],
   ['Задания смежникам', '', () => go('docs')], ['Правка положения на схеме', '', toggleMove], ['Проверить обновление программы', '', () => updCheck(true)],
   ['Готовность к выпуску', '', () => go('ready')], [orient() === 'right' ? 'Схема снизу' : 'Схема справа', '', toggleOrient],
   ...LAYERS.map(([k, l]) => [`${S.hidden.includes(k) ? 'Показать' : 'Скрыть'} на схеме: ${l}`, '', () => toggleLayer(k)])];
@@ -999,10 +999,12 @@ function eqValue(code, raw) {
   const v = plain(x, EQ_DEC[code]);
   return code === 'PSET' ? `${v} МПа` : code === 'DP_SET' ? `${v} кПа` : v;
 }
+const PMP_MARK = 'каталог насосов';
 function setEquipment(keys, code, value) {
   for (const k of keys) {
     const eq = (D().equipment[k] ||= {});
     if (value) eq[code] = value; else delete eq[code];
+    if (code === 'MARKA' && eq.PREDV === PMP_MARK) for (const c of ['QH', 'NOM', 'INFO']) delete eq[c];   // характеристика прежнего насоса
     if (['MARKA', 'ZAVOD', 'F'].includes(code)) delete eq.PREDV;     // изменили вручную или по ответу — уже не предварительный подбор
     if (!Object.keys(eq).length) delete D().equipment[k];
   }
@@ -1035,6 +1037,7 @@ P.pick = () => {
     <button class="btn pri" data-ans${approved() ? ' disabled' : ''}>Загрузить ответы производителей…</button></div>
   ${rows.length ? `<div class="prog"><div style="width:${(n('ok') / rows.length * 100).toFixed(1)}%"></div></div><p class="sub" style="margin:-6px 0 12px">Подобрано ${n('ok')} из ${rows.length} позиций</p>` : ''}
   <div id="hxCard">${hxCard()}</div>
+  <div id="pmpCard">${pmpCard()}</div>
   <section class="card"><div class="bar"><b style="font-weight:600">Позиции спецификации</b><span style="flex:1"></span>
     <div class="chips">${PICK_F.map(([k, l]) => `<button class="chip ${S.pickFilter === k ? 'on' : ''}" data-pkf="${k}">${l}${k === 'all' ? '' : ` · ${n(k)}`}</button>`).join('')}</div></div>
     <div class="tw" data-eng>${rows.length ? `<table style="min-width:900px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Наименование и техническая характеристика</th><th>Тип, марка</th><th>Изготовитель</th><th class="r">Кол.</th><th style="width:130px">Подбор</th><th style="width:30px"></th></tr></thead><tbody>${body}</tbody></table>`
@@ -1499,11 +1502,11 @@ async function openProject() {
   if (path) openPath(path);
 }
 async function openPath(path) {
-  try { const r = await call('open', {path}); S.d = fromFile(r.project); S.path = path; S.dirty = false; S.exportRes = S.olRes = S.relRes = S.repRes = S.hxRes = S.hx = null; addRecent(path); resetView(); S.opened = r.calc_changes ? {ver: r.app_version, changes: r.calc_changes, snap: r.project.calcSnap || null} : null; go('home'); scheduleGen(0); }
+  try { const r = await call('open', {path}); S.d = fromFile(r.project); S.path = path; S.dirty = false; S.exportRes = S.olRes = S.relRes = S.repRes = S.hxRes = S.hx = S.pmpRes = S.pmp = null; addRecent(path); resetView(); S.opened = r.calc_changes ? {ver: r.app_version, changes: r.calc_changes, snap: r.project.calcSnap || null} : null; go('home'); scheduleGen(0); }
   catch (e) { toast(e.message, 6000); }
 }
 function startProject(d, dirty = false, step = 'object') {
-  S.d = fromFile(d); S.path = null; S.dirty = dirty; S.exportRes = S.olRes = S.relRes = S.repRes = S.hxRes = S.hx = null; resetView(); go(step); scheduleGen(0);
+  S.d = fromFile(d); S.path = null; S.dirty = dirty; S.exportRes = S.olRes = S.relRes = S.repRes = S.hxRes = S.hx = S.pmpRes = S.pmp = null; resetView(); go(step); scheduleGen(0);
 }
 async function newProject() {
   let tpl = [];
@@ -1572,7 +1575,7 @@ $('#dX').onclick = () => { $('#drawer').classList.remove('open'); };
 const menu = $('#fileMenu');
 const closeMenu = () => { menu.classList.remove('open'); $('#bFile').setAttribute('aria-expanded', 'false'); };
 const FILE = {new: newProject, open: openProject, save: () => saveProject(false), saveas: () => saveProject(true), export: () => go('docs'), window: openSchemeWindow, answers: importAnswers, log: openLog,
-  tasks: () => go('docs'), update: () => updCheck(true), wizard: () => confirmDiscard().then(ok => ok && wizard()), tpl: saveTemplate, tu: () => tuFromPdf(), catalog: openCatalog, report: doReport, release: doRelease, hxprot: doHxProtocol};
+  tasks: () => go('docs'), update: () => updCheck(true), wizard: () => confirmDiscard().then(ok => ok && wizard()), tpl: saveTemplate, tu: () => tuFromPdf(), catalog: openCatalog, report: doReport, release: doRelease, hxprot: doHxProtocol, pmpprot: doPmpProtocol};
 document.addEventListener('click', e => {
   const f = e.target.closest('[data-file]'); if (f) { closeMenu(); FILE[f.dataset.file](); return; }
   if (e.target.closest('#bFile')) { const o = !menu.classList.contains('open'); menu.classList.toggle('open', o); $('#bFile').setAttribute('aria-expanded', String(o)); return; }
@@ -2046,7 +2049,7 @@ P.ready = () => {
   ${relBanner()}${repBanner()}
   <section class="card">${it.map(rdRow).join('')}</section>
   <section class="card"><h2>Комплект выпуска <small>одна папка: шифр, версия, дата</small></h2><div class="cb kit">${[D().sheet.album !== false ? 'Комплект листов DXF: общие данные, схема, спецификация' + (D().room ? ', план ИТП' : '') : 'Схема DXF', 'Спецификация XLSX с листом «Расчётные параметры»', 'Протокол проверок ТЗ 7.4',
-    'Опросные листы XLSX — если есть позиции без данных подбора', 'Расчётная записка DOCX', 'Протокол подбора теплообменников DOCX', 'Файл проекта .itp этой версии'].map(t => `<div>${t}</div>`).join('')}</div></section>`;
+    'Опросные листы XLSX — если есть позиции без данных подбора', 'Расчётная записка DOCX', 'Протоколы подбора теплообменников и насосов DOCX', 'Файл проекта .itp этой версии'].map(t => `<div>${t}</div>`).join('')}</div></section>`;
 };
 async function doReport() {
   if (S.gen.state !== 'ok') { toast('Записка строится по собранной схеме — сначала устраните ошибку схемы', 5000); return; }
@@ -2201,8 +2204,74 @@ function bindHx(pg) {
   pg.querySelectorAll('[data-hxrev]').forEach(b => { b.onclick = () => TAURI.opener.revealItemInDir(S.hxRes.path).catch(e => toast(String(e))); });
 }
 
+/* ---------- насосы: предварительный подбор по каталогам CNP TD и Ридан ---------- */
+const PMP_V = {ok: 'подходит', vfd: 'с регулированием', chart: 'проверить по графику', head: 'мал напор', flow: 'мала подача', large: 'велик', temp: 'вода горячее допустимой', pressure: 'давление выше допустимого'};
+const PMP_VEND = ['CNP', 'Ридан'];
+function loadPmp() {
+  const at = S.gen.at; if (loadPmp.at === at) return;
+  loadPmp.at = at;
+  call('pump_select', {model: toModel()}).then(r => ({at, ...r}), e => ({at, items: [], sources: [], err: e.message})).then(r => {
+    if (S.gen.at !== at) return;       // схема уже пересобрана — придёт свежий ответ
+    S.pmp = r;
+    const c = $('#pmpCard');
+    if (S.step === 'pick' && c) { c.innerHTML = pmpCard(); bindPmp(c); }
+  });
+}
+const pmpGood = m => ['ok', 'vfd', 'chart'].includes(m.verdict);
+function pmpCard() {
+  if (S.gen.state !== 'ok') return '';
+  if (S.pmp?.at !== S.gen.at) loadPmp();
+  const h = S.pmp, fresh = h?.at === S.gen.at, off = approved() || !fresh ? ' disabled' : '';
+  if (!h) return '<section class="card"><h2>Насосы · каталоги CNP и Ридан</h2><p class="muted" style="padding:10px 16px;margin:0">Подбираю…</p></section>';
+  const opt = (m, sel) => `<option value="${esc(m.model)}"${m === sel ? ' selected' : ''}>${esc(m.model)} · ${plain(m.n, 2)} кВт · DN ${m.dn} · ${m.qw ? `раб. точка ${fmt(m.qw, 1)} м³/ч, ${fmt(m.hw, 1)} м` : `номинал ${plain(m.q, 1)} м³/ч, ${plain(m.h, 1)} м`} · ${PMP_V[m.verdict]}${m.best ? ' · наименьшая мощность' : ''}</option>`;
+  const row = (x, i) => {
+    const name = `<td class="r" style="font-weight:600">${x.pos ?? '—'}</td><td>${esc(x.title)}<div class="sub">${x.ready ? `нужно ${fmt(x.q, 2)} м³/ч, ${fmt(x.h, 1)} м · вода ${fmt(x.t, 0)} °C` : 'нет требуемых подачи и напора'}</div></td>`;
+    if (!x.ready) return `<tr>${name}<td class="muted">Введите подачу и напор — подбор появится</td><td><span class="pill ${x.marka ? 'p-ok' : 'p-none'}">${x.marka ? 'принято' : 'не принято'}</span>${x.marka ? `<div class="sub">${esc(x.marka)}</div>` : ''}</td><td class="r"><button class="btn sm" data-pmpopen="${esc(x.key)}"${approved() ? ' disabled' : ''}>Ввести Q и H</button></td></tr>`;
+    const cur = x.models.find(m => m.model === x.marka), good = x.models.filter(pmpGood).sort((a, b) => a.n - b.n), list = cur && !good.includes(cur) ? [cur, ...good] : good;
+    const sel = cur || good.find(m => m.best) || good[0];
+    const st = x.predv ? (cur && pmpGood(cur) ? ['предварительно', 'p-pre'] : ['подбор устарел', 'p-none']) : x.marka ? ['принято', 'p-ok'] : ['не принято', 'p-none'];
+    return `<tr>${name}<td>${list.length ? `<select class="inp" data-pmps="${i}"${off} aria-label="Модель, ${esc(x.title)}">${PMP_VEND.map(v => { const L = list.filter(m => m.vendor === v); return L.length ? `<optgroup label="${v}">${L.map(m => opt(m, sel)).join('')}</optgroup>` : ''; }).join('')}</select>` : '<span class="bad">В каталогах нет подходящей модели</span><div class="sub">для малых подач с большим напором нужны многоступенчатые насосы</div>'}</td>
+      <td><span class="pill ${st[1]}">${st[0]}</span>${x.marka ? `<div class="sub">${esc(x.marka)}</div>` : ''}</td><td class="r"><button class="btn sm" data-pmpp="${i}"${list.length ? off : ' disabled'}>Выбрать</button></td></tr>`;
+  };
+  return `<section class="card"><div class="bar"><b style="font-weight:600">Насосы · каталоги CNP и Ридан</b><span style="flex:1"></span>
+      ${PMP_VEND.map(v => `<button class="btn sm" data-pmpall="${v}"${off} title="Насосы ${v} наименьшей мощности для всех позиций без принятой марки">Подобрать все · ${v}</button>`).join('')}
+      <button class="btn sm" data-pmpprot${fresh ? '' : ' disabled'} title="DOCX: требования, подходящие модели, графики, принятое решение">Протокол подбора…</button></div>
+    ${h.err ? `<p class="bad" style="padding:10px 16px;margin:0">${esc(h.err)}</p>` : `<div class="tw"><table style="min-width:820px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
+    <div class="note" style="padding:0 14px 12px">CNP TD — рабочая точка по характеристике из каталога; Ридан — по номинальной точке, рабочую смотрите по графику изготовителя. «С регулированием» — напора заметно больше, нужен частотный преобразователь или балансировка. Для ГВС заказывайте корпус из нержавеющей стали или бронзы. Подбор предварительный до ответа изготовителя.${h.sources.length ? ` Источники: ${h.sources.map(s => esc(`${s.name} — ${s.source}`)).join('; ')}.` : ''}</div>`}
+    ${S.pmpRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.pmpRes.path)}</span>${TAURI ? '<button class="btn sm" data-pmprev>Открыть папку</button>' : ''}</div>` : ''}</section>`;
+}
+function applyPmp(x, m) {
+  const keys = rowByKey(x.key)?.keys || [x.key];
+  for (const [c, v] of [['MARKA', m.model], ['ZAVOD', m.vendor], ['N', plain(m.n, 3)], ['MASSA', m.mass ? plain(m.mass, 1) : ''], ['QH', m.curve], ['NOM', m.nom], ['INFO', m.info], ['PREDV', PMP_MARK]]) setEquipment(keys, c, v);
+}
+async function doPmpProtocol() {
+  if (S.gen.state !== 'ok') { toast('Протокол строится по собранной схеме — сначала устраните ошибку схемы', 5000); return; }
+  const path = await askPath(baseName('протокол подбора насосов'), 'docx', 'Документ Word');
+  if (!path) return;
+  try { S.pmpRes = await call('pump_protocol', {model: toModel(), path}); toast(`Протокол готов, насосов: ${S.pmpRes.count}`); if (S.step === 'pick') renderPage(); }
+  catch (e) { toast('Протокол не сформирован: ' + e.message, 7000); }
+}
+function bindPmp(pg) {
+  pg.querySelectorAll('[data-pmpp]').forEach(b => { b.onclick = () => {
+    const x = S.pmp.items[+b.dataset.pmpp], m = x.models.find(q => q.model === pg.querySelector(`[data-pmps="${b.dataset.pmpp}"]`).value);
+    applyPmp(x, m); touch(true, `Предварительный подбор: ${x.title} — ${m.model}`);
+  }; });
+  pg.querySelectorAll('[data-pmpall]').forEach(b => { b.onclick = () => {
+    const v = b.dataset.pmpall, best = x => x.models.find(m => m.best && m.vendor === v), open = S.pmp.items.filter(x => x.ready && (!x.marka || x.predv)), L = open.filter(best);
+    if (!L.length) { toast(open.length ? `В каталоге ${v} нет подходящих моделей` : 'У всех насосов уже принята марка или нет требуемых данных'); return; }
+    for (const x of L) applyPmp(x, best(x));
+    touch(true, `Предварительный подбор насосов ${v}: ${L.length}`); toast(`Подобрано предварительно: ${L.length}${open.length > L.length ? `, без подходящей модели: ${open.length - L.length}` : ''}`, 5000);
+  }; });
+  pg.querySelectorAll('[data-pmpopen]').forEach(b => { b.onclick = () => {
+    const k = b.dataset.pmpopen; S.pickOpen = k; S.pickFilter = 'all'; renderPage();
+    const e = $('#page').querySelector(`[data-eq="G|${CSS.escape(rowByKey(k)?.keys[0] || k)}"]`); e?.scrollIntoView({block: 'center'}); e?.focus();
+  }; });
+  pg.querySelectorAll('[data-pmpprot]').forEach(b => { b.onclick = doPmpProtocol; });
+  pg.querySelectorAll('[data-pmprev]').forEach(b => { b.onclick = () => TAURI.opener.revealItemInDir(S.pmpRes.path).catch(e => toast(String(e))); });
+}
+
 function bindPage08(pg) {
-  bindHx(pg); bindPage10(pg);
+  bindHx(pg); bindPmp(pg); bindPage10(pg);
   pg.querySelectorAll('[data-tupdf]').forEach(b => { b.onclick = () => tuFromPdf(); });
   pg.querySelectorAll('[data-report]').forEach(b => { b.onclick = doReport; });
   pg.querySelectorAll('[data-release]').forEach(b => { b.onclick = doRelease; });

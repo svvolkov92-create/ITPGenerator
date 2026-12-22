@@ -182,7 +182,7 @@ def _regimes(doc: Docx, sheet: Any) -> None:
     if a.pumps:
         sub("Насосы: рабочие точки")
         for pc in a.pumps:
-            chart(pump_chart(pc) if pc.curve else None, f"{pc.title}: характеристики насоса и сети")
+            chart(pump_chart(pc) if pc.curve or pc.nominal else None, f"{pc.title}: характеристики насоса и сети")
             doc.p(f"{pc.title}. {pc.text}")
     if a.cavitation:
         sub("Кавитация регулирующих клапанов и регулятора перепада")

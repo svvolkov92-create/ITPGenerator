@@ -143,8 +143,9 @@ def pump_chart(p: PumpCheck) -> Canvas | None:
     if not p.q0 or p.h_net is None or p.h0 is None:
         return None
     W, H, L, R, T, B = 560.0, 300.0, 46.0, 16.0, 30.0, 40.0
-    q_max = max([p.q0 * 1.35, *(q for q, _ in p.curve)]) * 1.04
-    h_max = max([p.h0 * 1.35, *(h for _, h in p.curve)]) * 1.08
+    extra = [p.nominal] if p.nominal else []
+    q_max = max([p.q0 * 1.35, *(q for q, _ in [*p.curve, *extra])]) * 1.04
+    h_max = max([p.h0 * 1.35, *(h for _, h in [*p.curve, *extra])]) * 1.08
     c = Canvas(W, H)
 
     def X(q: float) -> float:
@@ -171,6 +172,10 @@ def pump_chart(p: PumpCheck) -> Canvas | None:
         for q, h in p.curve:
             c.dot(X(q), Y(h), 2.5, "acc")
         c.text(X(p.curve[0][0]) + 8, Y(p.curve[0][1]) - 8, "насос", 12, "acc", "start", True)
+    if p.nominal:
+        xn, yn = X(p.nominal[0]), Y(p.nominal[1])
+        c.dot(xn, yn, 5.5, "acc")
+        c.text(W - R, 16, f"номинал насоса {f(p.nominal[0], 1)} м³/ч, {f(p.nominal[1], 1)} м", 12.5, "acc", "end", True)
     x0, y0 = X(p.q0), Y(p.h0)
     c.line([(x0, H - B), (x0, y0), (L, y0)], "mut", 1, True)
     c.dot(x0, y0, 4.5, "ink")
@@ -271,7 +276,7 @@ def view(a: Analysis, h: Hydro) -> dict:
         ch = pump_chart(p)
         pumps.append({"key": p.key, "title": p.title, "q0": p.q0, "h0": p.h0, "h_net": p.h_net, "qw": p.qw,
                       "hw": p.hw, "reserve": p.reserve, "status": p.status, "text": p.text,
-                      "has_curve": bool(p.curve),
+                      "has_curve": bool(p.curve or p.nominal),
                       "svg": ch.svg(f"Характеристики насоса и сети: {p.title}") if ch else ""})
     gvs = [{"id": z.id, "name": z.name, "two": "hx_stage1" in z.hx, "note": next(iter(z.hx.values())).f_note,
             "f": sum(x.f_est or 0 for x in z.hx.values()),
