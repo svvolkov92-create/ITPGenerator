@@ -8,10 +8,11 @@ import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from pydantic import ValidationError
 
-from generators.dxf.answers import read_answers, reconcile
+from generators.dxf.answers import match_catalog, read_answers, reconcile
 from generators.dxf.assemble import build_sheet
 from generators.dxf.calcparams import CalcError
 from generators.dxf.checks import run_checks, save_protocol
@@ -21,10 +22,11 @@ from generators.dxf.manifest import Manifest
 from generators.dxf.model import ProjectModel
 from generators.dxf.pickmap import pick_map, spec_rows
 from generators.dxf.questionnaire import pending, write_questionnaires
+from generators.dxf.report import write_report
 from generators.dxf.spec import write_xlsx
-from generators.dxf.svgview import render_svg
+from generators.dxf.svgview import LAYER_GROUPS, render_svg
 
-from . import VERSION
+from . import VERSION, userlib
 
 FILE_FORMAT = "itp-constructor-project"
 
@@ -73,12 +75,13 @@ class Engine:
         self.root = root or resource_root()
         self.lib_dxf = self.root / "library" / "ITP_UGO_library.dxf"
         self.manifest = Manifest(self.root / "library" / "ITP_UGO_manifest.json")
+        self._doc: Any = None         # последний собранный лист — для перерисовки со скрытыми слоями
 
     # ------------------------------------------------------------------ команды
     def ping(self) -> dict:
         return {"version": VERSION, "library": self.manifest.version}
 
-    def generate(self, model: dict) -> dict:
+    def generate(self, model: dict, hidden: list[str] | None = None) -> dict:
         t0 = time.perf_counter()
         m = _model(model)
         try:
@@ -88,7 +91,8 @@ class Engine:
         except CalcError as exc:
             raise UserError(str(exc), "model") from exc
         doc = build_doc(sheet, self.lib_dxf)
-        svg = render_svg(doc, self.manifest.font_path)
+        svg = render_svg(doc, self.manifest.font_path, {h for h in hidden or () if h in LAYER_GROUPS})
+        self._doc = doc
         pr = run_checks(sheet)
         counted = [i for i in sheet.d.inserts if self.manifest.block(i.block).counted]
         calc_warnings = sheet.hydro.all_warnings() if sheet.hydro else []
@@ -110,6 +114,12 @@ class Engine:
             "pick": pick_map(sheet),
             "ms": round((time.perf_counter() - t0) * 1000),
         }
+
+    def render(self, hidden: list[str]) -> dict:
+        """Последний собранный лист со скрытыми слоями просмотра (КИП, автоматика, выноски, DN)."""
+        if self._doc is None:
+            raise UserError("Схема ещё не собрана.", "model")
+        return {"svg": render_svg(self._doc, self.manifest.font_path, {h for h in hidden if h in LAYER_GROUPS})}
 
     def export(self, model: dict, path: str) -> dict:
         """Схема DXF + спецификация XLSX + протокол проверок рядом, с одним именем."""
@@ -163,6 +173,89 @@ class Engine:
         out["path"] = str(path)
         return out
 
+    # ------------------------------------------------------------------ записка, комплект, ТУ
+    def report(self, model: dict, path: str) -> dict:
+        """Расчётная записка DOCX: исходные данные, режимы, расчёт по позициям с формулами, допущения."""
+        sheet = self._sheet(_model(model))
+        out = write_report(sheet, Path(path), VERSION)
+        return {"path": str(out), "folder": str(out.parent)}
+
+    def release(self, model: dict, project: dict, folder: str, name: str) -> dict:
+        """Комплект выпуска в одну папку: схема DXF, спецификация, протокол проверок, опросные листы,
+        расчётная записка и файл проекта той же версии."""
+        m = _model(model)
+        sheet = self._sheet(m)
+        safe = "".join(ch if ch.isalnum() or ch in " .-_()" else "_" for ch in name).strip() or "ИТП"
+        base = Path(folder) / safe
+        base.mkdir(parents=True, exist_ok=True)
+        code = "".join(ch if ch.isalnum() or ch in ".-_" else "_" for ch in (m.project.code or "ИТП"))
+        files: list[str] = []
+        dxf = base / f"{code} схема.dxf"
+        build_doc(sheet, self.lib_dxf).saveas(dxf)
+        files.append(str(dxf))
+        xlsx = base / f"{code} спецификация.xlsx"
+        write_xlsx(sheet.spec, xlsx, m, self.manifest.version)
+        files.append(str(xlsx))
+        pr = run_checks(sheet, dxf)
+        save_protocol(pr, base / f"{code} проверки")
+        files.append(str(base / f"{code} проверки.checks.txt"))
+        ol = base / f"{code} опросные листы.xlsx"
+        if write_questionnaires(sheet.spec, ol, m, VERSION):
+            files.append(str(ol))
+        files.append(str(write_report(sheet, base / f"{code} расчётная записка.docx", VERSION)))
+        files.append(self.save(str(base / f"{code}.itp"), project)["path"])
+        return {"folder": str(base), "files": files, "checks_ok": pr.ok}
+
+    def parse_tu(self, path: str) -> dict:
+        """Значения из ТУ в PDF (текстовый слой): со страницей и фрагментом для проверки."""
+        from generators.dxf.tu_pdf import parse_pdf
+        try:
+            return parse_pdf(Path(path))
+        except ValueError as exc:
+            raise UserError(str(exc), "file") from exc
+
+    # ------------------------------------------------------------------ каталог и шаблоны мастерской
+    def catalog_get(self) -> dict:
+        try:
+            return {"items": userlib.load_catalog(), "path": str(userlib.catalog_path())}
+        except ValueError as exc:
+            raise UserError(str(exc), "file") from exc
+
+    def catalog_put(self, items: list) -> dict:
+        try:
+            return {"items": userlib.save_catalog(items), "path": str(userlib.catalog_path())}
+        except ValueError as exc:
+            raise UserError(str(exc), "model") from exc
+
+    def catalog_match(self, model: dict, keys: list[str]) -> dict:
+        sheet = self._sheet(_model(model))
+        try:
+            items = userlib.load_catalog()
+        except ValueError as exc:
+            raise UserError(str(exc), "file") from exc
+        return match_catalog(sheet, keys, items)
+
+    def templates(self) -> dict:
+        return {"items": userlib.list_templates(), "folder": str(userlib.user_dir() / "templates")}
+
+    def template_save(self, name: str, project: dict, note: str = "") -> dict:
+        try:
+            return userlib.save_template(name, project, note)
+        except ValueError as exc:
+            raise UserError(str(exc), "model") from exc
+
+    def template_load(self, name: str) -> dict:
+        try:
+            return userlib.load_template(name)
+        except (ValueError, KeyError) as exc:
+            raise UserError(str(exc), "file") from exc
+
+    def template_delete(self, name: str) -> dict:
+        try:
+            return userlib.delete_template(name)
+        except ValueError as exc:
+            raise UserError(str(exc), "model") from exc
+
     def _sheet(self, m: ProjectModel):
         try:
             return build_sheet(m, self.root)
@@ -203,7 +296,14 @@ class Engine:
         commands: dict[str, Callable[..., dict]] = {"ping": self.ping, "generate": self.generate,
                                                     "export": self.export, "save": self.save, "open": self.open,
                                                     "questionnaires": self.questionnaires,
-                                                    "import_questionnaires": self.import_questionnaires}
+                                                    "import_questionnaires": self.import_questionnaires,
+                                                    "render": self.render, "report": self.report,
+                                                    "release": self.release, "parse_tu": self.parse_tu,
+                                                    "catalog_get": self.catalog_get, "catalog_put": self.catalog_put,
+                                                    "catalog_match": self.catalog_match, "templates": self.templates,
+                                                    "template_save": self.template_save,
+                                                    "template_load": self.template_load,
+                                                    "template_delete": self.template_delete}
         fn = commands.get(cmd)
         if fn is None:
             return {"id": rid, "ok": False, "kind": "protocol", "error": f"неизвестная команда {cmd!r}"}

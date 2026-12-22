@@ -26,12 +26,31 @@ def use_font(font: Path | None) -> None:
     _scanned.add(str(font))
 
 
-def render_svg(doc: DxfDocument, font: Path | None = None) -> str:
+# слои просмотра, которые можно скрыть в программе (на выпуск DXF не влияют)
+KIP_BLOCKS = {"ITP_MANOMETR", "ITP_TERMOMETR", "ITP_DATCHIK"}
+AUTO_BLOCKS = {"ITP_KONTROLLER", "ITP_TEPLOVYCH"}
+LAYER_GROUPS = ("kip", "auto", "leaders", "dn")
+
+
+def _hidden(e, hidden: set[str]) -> bool:
+    t, layer = e.dxftype(), e.dxf.layer
+    if "kip" in hidden and t == "INSERT" and e.dxf.name in KIP_BLOCKS:
+        return True
+    if "auto" in hidden and (layer in ("ITP_SIGNAL", "ITP_IMPULS") or t == "INSERT" and e.dxf.name in AUTO_BLOCKS):
+        return True
+    if "leaders" in hidden and layer == "ITP_VYNOSKA":
+        return True
+    return "dn" in hidden and t == "TEXT" and e.dxf.text.startswith("DN ")
+
+
+def render_svg(doc: DxfDocument, font: Path | None = None, hidden: set[str] | None = None) -> str:
     use_font(font)
     doc.layers.get("ITP_PORT").off()
     backend = svg.SVGBackend()
     cfg = Configuration(background_policy=BackgroundPolicy.WHITE, color_policy=ColorPolicy.COLOR,
                         lineweight_policy=LineweightPolicy.ABSOLUTE, lineweight_scaling=0.5)
-    Frontend(RenderContext(doc), backend, config=cfg).draw_layout(doc.modelspace())
+    hide = set(hidden or ())
+    Frontend(RenderContext(doc), backend, config=cfg).draw_layout(
+        doc.modelspace(), filter_func=(lambda e: not _hidden(e, hide)) if hide else None)
     page = layout.Page(0, 0, layout.Units.mm, margins=layout.Margins.all(MARGIN))
     return backend.get_string(page, settings=layout.Settings(fit_page=False, scale=1))

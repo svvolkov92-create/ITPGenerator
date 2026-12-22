@@ -5,8 +5,11 @@ view — габарит, по которому построен SVG (лист п
 """
 from __future__ import annotations
 
+from ezdxf.colors import aci2rgb
+
 from .answers import FIELDS, calc_hint, edit_codes
 from .assemble import Sheet
+from .calcparams import velocity
 from .svgview import MARGIN
 
 SKIP = {"ITP_UZEL", "ITP_STRELKA", "ITP_MARKA_TRUB", "ITP_VYNOSKA"}
@@ -16,6 +19,19 @@ ATTR_NAMES = {"MARKA": "Тип, марка", "DN": "Условный прохо�
               "PSET": "Давление настройки, МПа", "DIAP": "Диапазон измерений", "NAIM": "Наименование",
               "G": "Подача, м³/ч", "H": "Напор, м", "N": "Мощность, кВт", "Q": "Тепловая мощность, кВт",
               "F": "Площадь поверхности, м²", "V": "Объём, л"}
+
+
+def _aci_hex(aci: int) -> str:
+    """Цвет слоя трубопровода, как на схеме (на белом фоне ACI 7 — чёрный)."""
+    if aci in (7, 0, 256):
+        return "#1b1a18"
+    r, g, b = aci2rgb(aci)
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def _short(title: str) -> str:
+    """«Манометр показывающий по месту (PG) с краном…» → «манометр показывающий»."""
+    return " ".join(title.split("(")[0].split(",")[0].split()[:2]).lower()
 
 
 def spec_rows(sheet: Sheet) -> list[dict]:
@@ -61,12 +77,39 @@ def pick_map(sheet: Sheet, margin: float = MARGIN) -> dict:
             "calc": ins.meta["calc"].as_dict() if ins.meta.get("calc") is not None else None,
         })
     pipes: dict[str, dict] = {}
+    runs: dict[tuple[str, str], dict] = {}
+    hy = sheet.hydro
     for p in sheet.d.polys:
         if p.kind != "pipe" or not p.code:
             continue
         st = man.pipe_styles.get(p.code, {})
         e = pipes.setdefault(p.code, {"code": p.code, "name": st.get("name", ""), "dn": sheet.dns.get(p.code, ""),
-                                      "segs": []})
-        e["segs"] += [[round(a[0], 2), round(a[1], 2), round(b[0], 2), round(b[1], 2)] for a, b in p.segments()]
+                                      "color": _aci_hex(st.get("aci", 7)), "segs": [], "runs": []})
+        segs = [[round(a[0], 2), round(a[1], 2), round(b[0], 2), round(b[1], 2)] for a, b in p.segments()]
+        e["segs"] += segs
+        module = p.meta.get("module") or "MAINS"
+        run = runs.get((p.code, module))
+        if run is None:
+            run = runs[(p.code, module)] = {"module": module, "segs": [], "items": []}
+            if hy is not None:
+                g, t, note = hy.flow(module if module not in ("MAINS", "INLET") else "", p.code)
+                dn = sheet.branch_dn.get((module, p.code)) or sheet.dns.get(p.code, "")
+                run.update({"g": round(g, 3) if g else None, "t": round(t, 1) if t is not None else None,
+                            "note": note, "dn": dn})
+                dn_n = int("".join(ch for ch in str(dn) if ch.isdigit()) or 0)
+                if g and dn_n:
+                    run["v"] = round(velocity(g, dn_n, t if t is not None else 60), 2)
+            e["runs"].append(run)
+        run["segs"] += segs
+    for el in elements:          # арматура и приборы на участке — по порядку вдоль трубопровода
+        if el["pipe"] and el["pos"]:
+            run = runs.get((el["pipe"], el["module"] or "MAINS"))
+            if run is not None:
+                run["items"].append([el["rect"][0], el["pos"], el["title"]])
+    for run in runs.values():
+        uniq: dict[str, str] = {}
+        for _, pos, t in sorted(run["items"]):
+            uniq.setdefault(pos, f"поз. {pos} {_short(t)}")
+        run["items"] = list(uniq.values())
     return {"view": {"x0": -margin, "y1": h + margin, "w": w + 2 * margin, "h": h + 2 * margin},
             "format": fmt.name if fmt else "", "elements": elements, "pipes": list(pipes.values())}

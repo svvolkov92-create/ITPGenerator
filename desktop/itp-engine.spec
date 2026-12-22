@@ -9,7 +9,7 @@ a = Analysis(
     ["engine_entry.py"],
     pathex=[".."],
     datas=datas,
-    hiddenimports=["openpyxl.cell._writer"],
+    hiddenimports=["openpyxl.cell._writer", "pypdf", "generators.dxf.tu_pdf"],
     excludes=["matplotlib", "tkinter", "IPython", "pytest", "scipy", "pandas"],
     noarchive=False,
 )

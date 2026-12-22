@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -342,3 +343,42 @@ def reconcile(sheet: Any, sheets: list[Sheet], legacy: bool) -> dict:
             item["checks"].append({"level": "warn", "text": f"Часть элементов позиции исчезла из схемы "
                                                            f"({', '.join(item['lost'])}) — к ним не применяется."})
     return {"positions": positions, "legacy": legacy}
+
+
+# ---------------------------------------------------------------------- каталог мастерской
+_METRIC = {"pump": ("G", "G"), "valve": ("KVS", "KVS"), "rdd": ("KVS", "KV"), "tank": ("V", "V"),
+           "hx": ("F", "F"), "safety": ("PSET", "PSET")}
+_RANK = {"ok": 0, "warn": 1, "bad": 2}
+
+
+def match_catalog(sheet: Any, keys: list[str], items: list[dict], limit: int = 8) -> dict:
+    """Позиции каталога того же типа, что элемент, — с проверкой по расчёту (как ответы производителей).
+    Сначала подходящие, среди них — ближайшие к расчётному значению."""
+    ins = next((i for i in sheet.d.inserts if i.meta.get("key") in keys), None)
+    if ins is None:
+        return {"kind": "", "items": []}
+    ec: ElementCalc | None = ins.meta.get("calc")
+    kind = ec.kind if ec is not None else "generic"
+    ranked: list[tuple[tuple[int, float], dict]] = []
+    for it in items:
+        if it.get("kind") != kind:
+            continue
+        fields: dict[str, str] = {}
+        for code, raw in it.items():
+            if code in ("kind", "id"):
+                continue
+            v, err = normalize(code, raw)
+            if v and not err:
+                fields[code] = v
+        checks = _checks(ec, fields, sheet.model.calc.hx_k) if ec is not None else []
+        level = max((c["level"] for c in checks), key=lambda x: _RANK.get(x, 0), default="ok")
+        score = 9.0
+        mk = _METRIC.get(kind)
+        if mk and ec is not None and num(fields.get(mk[0])) and ec.need.get(mk[1]):
+            score = abs(math.log((num(fields[mk[0]]) or 1) / ec.need[mk[1]]))
+        ranked.append(((_RANK.get(level, 0), score), {
+            "id": it.get("id"), "fields": fields, "level": level,
+            "checks": [c["text"] for c in checks if c["level"] != "ok"] or [c["text"] for c in checks][:1]}))
+    ranked.sort(key=lambda x: x[0])
+    return {"kind": kind, "items": [x for _, x in ranked[:limit]],
+            "total": sum(1 for it in items if it.get("kind") == kind)}
