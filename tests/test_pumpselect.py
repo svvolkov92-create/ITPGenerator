@@ -29,7 +29,7 @@ def test_catalog_is_consistent():
             if s["vendor"] == "CNP":
                 pts = [tuple(p) for p in m["pts"]]
                 assert curve_at(pts, m["q"]) == pytest.approx(m["h"], abs=0.15), m["model"]
-                assert parse_curve(pumpselect.curve_text(m)) == pytest.approx(pts)
+                assert parse_curve(pumpselect.curve_text(m)) == pts
                 # мощность на валу не меньше гидравлической в номинале
                 assert m["n"] > 9.81 * m["q"] / 3600 * m["h"], m["model"]
             else:
