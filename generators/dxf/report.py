@@ -201,6 +201,29 @@ def _regimes(doc: Docx, sheet: Any) -> None:
               f"Gmax/Gmin = {_v(hy.s.meter_range, 0)}.", size=18, italic=True)
 
 
+def _pipes(doc: Docx, sheet: Any) -> None:
+    """Трубопроводы по участкам: длина, потери, изоляция; потери обвязки по контурам."""
+    hy, tubes, s = sheet.hydro, sheet.pipes, sheet.model.calc
+    doc.h("6. Трубопроводы и изоляция")
+    rows: list[list[Any]] = [["Труба", "Участок", "DN", "L, м", "G, т/ч", "v, м/с", "ζ", "Δp, кПа", "Изоляция, мм"]]
+    for p in tubes.pipes:
+        rows.append([p.run.code, f"{p.run.start} → {p.run.end}", p.dn or "—",
+                     _v(p.length, 1) + ("" if p.src == "in" else "*"), _v(p.g, 2), _v(p.v, 2), _v(p.zeta, 1),
+                     _v(p.dp, 2), p.iso or "—"])
+    doc.table(rows, [700, 3300, 550, 700, 800, 750, 650, 900, 1050])
+    doc.p("* — длина по предварительной трассе на плане ИТП или допущение для резервной ветви.", italic=True, size=18)
+    doc.p(f"Потери: трение по Альтшулю, эквивалентная шероховатость {_v(s.pipe_ke, 2, 'мм')}; местные сопротивления — "
+          "справочные средние значения. Расход — наибольший по режимам.")
+    names = {**{k: c.c.name for k, c in hy.circ.items()}, **{k: z.name for k, z in hy.zones.items()}}
+    loss = [["Контур, зона", "По сетевой воде, кПа", "По нагреваемой воде, кПа"]]
+    loss += [[names[k], *(_v(hy.itp(k, side), 1) + ("" if side in tubes.losses.get(k, {}) else " (настройка)")
+                          for side in ("net", "sec"))] for k in names]
+    doc.table(loss, [4300, 2600, 2600])
+    doc.p(f"Изоляция — цилиндры НГ, λ = {_v(s.iso_lambda, 3)} Вт/(м·К), коэффициент района K = {_v(s.iso_k, 2)}. Толщина — "
+          "по нормам плотности теплового потока в помещении (СП 61.13330.2012, табл. 4 и 5) и температуре поверхности "
+          "не выше 40 °C; на холодной воде — без конденсата.")
+
+
 def write_report(sheet: Any, path: Path, app_version: str) -> Path:
     m, hy = sheet.model, sheet.hydro
     tc, cs = m.tech_conditions, m.calc
@@ -289,9 +312,12 @@ def write_report(sheet: Any, path: Path, app_version: str) -> Path:
         for w in ec.warnings:
             doc.p(f"Внимание: {w}", italic=True, size=18)
 
+    if sheet.pipes and any(p.length for p in sheet.pipes.pipes):
+        _pipes(doc, sheet)
+
     warns = hy.all_warnings() if hy is not None else []
     if warns:
-        doc.h("6. Замечания расчёта")
+        doc.h("7. Замечания расчёта")
         for w in warns:
             doc.p(f"— {w}")
     out = path if path.suffix.lower() == ".docx" else path.with_name(path.name + ".docx")

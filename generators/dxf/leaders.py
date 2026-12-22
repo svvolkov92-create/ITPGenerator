@@ -168,9 +168,15 @@ def place_leaders(d: Drawing, man: Manifest, obstacles: Obstacles, warnings: lis
     out = Drawing()
     # Одинаковые элементы резервных веток (второй насос, второй теплообменник, ответвления подпитки)
     # номер позиции не повторяют: он указан у первой ветки (повтор допускается, но не обязателен).
-    targets = [i for i in d.inserts if man.block(i.block).counted and i.attrs.get("POS")
-               and not man.block(i.block).pos_inside
-               and max(i.meta.get("parallel", 1), i.meta.get("unit", 1), i.meta.get("branch", 1)) == 1]
+    counted = [i for i in d.inserts if man.block(i.block).counted and i.attrs.get("POS")
+               and not man.block(i.block).pos_inside]
+    targets = [i for i in counted
+               if max(i.meta.get("parallel", 1), i.meta.get("unit", 1), i.meta.get("branch", 1)) == 1]
+    named = {i.attrs["POS"] for i in targets}
+    for i in counted:                      # а если у ветки свой DN, то и позиция своя — ей выноска нужна
+        if i.attrs["POS"] not in named:
+            named.add(i.attrs["POS"])
+            targets.append(i)
     targets.sort(key=lambda i: (round(man.block(i.block).world_rect(i.pl).x0, 1), -i.pl.insert[1]))
     ids: dict[int, str] = {}
     seen: dict[str, int] = {}

@@ -161,7 +161,7 @@ def run_checks(sheet: Sheet, dxf_path: Path | None = None) -> Protocol:
 
     # 3. позиции схемы ↔ спецификация
     errs = []
-    spec_pos = {str(r.pos) for r in sheet.spec}
+    spec_pos = {str(r.pos) for r in sheet.spec if r.block}      # трубы и изоляция на схеме без позиций
     scheme_pos = set()
     for ins in full.inserts:
         if man.block(ins.block).counted:
@@ -176,7 +176,7 @@ def run_checks(sheet: Sheet, dxf_path: Path | None = None) -> Protocol:
     inside_pos = {i.attrs.get("POS") for i in full.inserts if man.block(i.block).pos_inside}
     errs += [f"позиция {p} без выноски" for p in sorted(scheme_pos - leader_pos - inside_pos - {""},
                                                        key=lambda s: int(s or 0))]
-    qty = sum(r.qty for r in sheet.spec)
+    qty = sum(r.qty for r in sheet.spec if r.block)
     counted = sum(1 for i in full.inserts if man.block(i.block).counted)
     if qty != counted:
         errs.append(f"количество по спецификации {qty} ≠ числу элементов на схеме {counted}")

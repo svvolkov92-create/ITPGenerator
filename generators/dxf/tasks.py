@@ -194,7 +194,7 @@ def _vk(sheet: Any) -> Task:
 
 def _ar(sheet: Any) -> Task:
     t = Task("ar")
-    plan = roomplan.make_plan(sheet)
+    plan = sheet.plan
     if plan is None:
         t.notes.append("Помещение ИТП в программе не задано: размеры, двери и нагрузки — после компоновки "
                        "(шаг «Помещение»).")

@@ -14,7 +14,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from generators.dxf import pumpselect, roomplan, tasks
+from generators.dxf import piping, pumpselect, roomplan, tasks, valveselect
 from generators.dxf.answers import match_catalog, read_answers, reconcile
 from generators.dxf.assemble import build_sheet
 from generators.dxf.calcparams import CalcError
@@ -101,7 +101,7 @@ class Engine:
         doc = build_doc(sheet, self.lib_dxf)
         svg = render_svg(doc, self.manifest.font_path, {h for h in hidden or () if h in LAYER_GROUPS})
         self._doc, self._sheet_last = doc, sheet
-        plan = roomplan.make_plan(sheet)
+        plan = sheet.plan
         pr = run_checks(sheet)
         counted = [i for i in sheet.d.inserts if self.manifest.block(i.block).counted]
         calc_warnings = sheet.hydro.all_warnings() if sheet.hydro else []
@@ -124,6 +124,7 @@ class Engine:
             "pick": pick_map(sheet),
             "movable": movables(sheet),
             "room": roomplan.as_dict(plan) if plan else None,
+            "pipes": piping.as_dict(sheet.pipes, sheet.hydro) if sheet.pipes and sheet.hydro else None,
             "pages": [{"title": p.title, "format": p.fmt.name, "scheme": p.scheme} for p in sheet.pages],
             "ms": round((time.perf_counter() - t0) * 1000),
         }
@@ -264,6 +265,15 @@ class Engine:
         out, n = pumpselect.write_protocol(self._sheet(_model(model)), self.root, Path(path), VERSION)
         return {"path": str(out), "folder": str(out.parent), "count": n}
 
+    def valve_select(self, model: dict) -> dict:
+        """Регулирующие и предохранительные клапаны, РДД — предварительный подбор по каталогу Ридан."""
+        return valveselect.as_dict(self._sheet(_model(model)), self.root)
+
+    def valve_protocol(self, model: dict, path: str) -> dict:
+        """Протокол подбора клапанов DOCX."""
+        out, n = valveselect.write_protocol(self._sheet(_model(model)), self.root, Path(path), VERSION)
+        return {"path": str(out), "folder": str(out.parent), "count": n}
+
     def release(self, model: dict, project: dict, folder: str, name: str) -> dict:
         """Комплект выпуска в одну папку: схема DXF, спецификация, протокол проверок, опросные листы,
         расчётная записка и файл проекта той же версии."""
@@ -292,6 +302,8 @@ class Engine:
         if any(i.block == "ITP_NASOS" for i in sheet.d.inserts):
             files.append(str(pumpselect.write_protocol(sheet, self.root, base / f"{code} протокол подбора насосов.docx",
                                                        VERSION)[0]))
+        files.append(str(valveselect.write_protocol(sheet, self.root, base / f"{code} протокол подбора клапанов.docx",
+                                                    VERSION)[0]))
         files.append(self.save(str(base / f"{code}.itp"), project)["path"])
         return {"folder": str(base), "files": files, "checks_ok": pr.ok}
 
@@ -403,6 +415,8 @@ class Engine:
                                                     "hx_select": self.hx_select, "hx_protocol": self.hx_protocol,
                                                     "pump_select": self.pump_select,
                                                     "pump_protocol": self.pump_protocol,
+                                                    "valve_select": self.valve_select,
+                                                    "valve_protocol": self.valve_protocol,
                                                     "parse_tu": self.parse_tu,
                                                     "catalog_get": self.catalog_get, "catalog_put": self.catalog_put,
                                                     "catalog_match": self.catalog_match, "templates": self.templates,

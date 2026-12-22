@@ -13,7 +13,7 @@ from .model import ProjectModel
 
 SECTION_ORDER = ["Оборудование", "Арматура трубопроводная",
                  "Контрольно-измерительные приборы и автоматика", "Трубопроводы и детали"]
-RESERVED = ["Трубопроводы", "Изоляция"]          # в первой версии заполняет проектировщик
+RESERVED = [("Трубопроводы", "Трубопроводы и детали"), ("Изоляция", "Изоляция")]   # без длин участков — вручную
 NOT_IN_NAME = {"MARKA", "KOD_BD", "POS", "KONTUR"}
 
 
@@ -184,10 +184,12 @@ def write_xlsx(rows: list[SpecRow], path: Path, model: ProjectModel, lib_version
         note = r.note or {"none": f"нет данных подбора — опросный лист ОЛ-{r.pos}",
                           "pre": "по предварительному расчёту"}.get(r.status, "")
         ws.append([r.pos, r.name, r.marka, r.code, r.vendor, r.unit, r.qty, r.mass, note])
-    for name in RESERVED:
+    for name, sect in RESERVED:
+        if any(r.section == sect and not r.block for r in rows):
+            continue
         ws.append(["", name])
         ws.cell(ws.max_row, 2).font = Font(bold=True, underline="single")
-        ws.append(["", "заполняет проектировщик (в первой версии не считается)"])
+        ws.append(["", "длины участков не заданы (шаг «Трубы») — заполняет проектировщик"])
     for row in ws.iter_rows(min_row=2, max_row=ws.max_row, max_col=9):
         for cell in row:
             cell.border = border

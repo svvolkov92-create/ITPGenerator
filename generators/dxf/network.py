@@ -15,7 +15,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from itertools import pairwise
 
-from .calcparams import DT_CIRC, K_FLOW, MAKEUP_SHARE, Hydro
+from .calcparams import DT_CIRC, K_FLOW, Hydro
 from .drawing import Drawing, InsertP
 from .geometry import Point
 from .manifest import Manifest
@@ -57,6 +57,9 @@ class Run:
     start: str
     end: str
     note: str
+    kind: int = MAIN
+    a: Node = (0.0, 0.0)                # концы на схеме до сдвига на лист
+    b: Node = (0.0, 0.0)
     twin: int | None = None             # для резервной ветви — участок рабочей
     inserts: list[InsertP] = field(default_factory=list)   # по ходу воды
 
@@ -77,6 +80,7 @@ class Run:
 @dataclass
 class Source:
     """Вода, поступающая в узел (g > 0) или уходящая из него (g < 0)."""
+    key: str                            # устойчивое имя конца: «C1.hx#1.p_out», «INLET.Т1»
     label: str
     g: dict[str, float | None]          # None — из баланса
     t: dict[str, float]
@@ -156,7 +160,7 @@ class Network:
                 first[key] = ports
             elif not half:
                 self.spare_ports.update({ports[k]: first[key][k] for k in ports})
-            self._hx(key, ports, 1 / n if half else 1.0, f" № {unit}" if n > 1 else "")
+            self._hx(key, ports, 1 / n if half else 1.0, f" № {unit}" if n > 1 else "", unit)
         busy = {n for _, ports in self._ports for n in ports.values()}
         for p in self.d.polys:
             if p.kind != "pipe" or not p.code:
@@ -172,7 +176,7 @@ class Network:
             return self.h.circ[module].c.hx_redundancy
         return self.h.zones[module].hx_redundancy if module in self.h.zones else ""
 
-    def _hx(self, key: str, ports: dict[str, Node], k: float, unit: str) -> None:
+    def _hx(self, key: str, ports: dict[str, Node], k: float, unit: str, num_: int) -> None:
         """Патрубки теплообменника: на входе вода уходит из сети труб, на выходе — приходит с новой t."""
         module, _, role = key.partition(".")
         h, hx = self.h, self.h.hx_of(key)
@@ -197,7 +201,7 @@ class Network:
         label = f"теплообменник «{hx.title}»{unit}"
         for port, g, t in (("p_in", g1, {}), ("p_out", g1, t1), ("s_in", g2, {}), ("s_out", g2, t2)):
             sign = -1 if port.endswith("in") else 1
-            out = Source(label, {rid: sign * k * v for rid, v in g.items()}, dict(t))
+            out = Source(f"{key}#{num_}.{port}", label, {rid: sign * k * v for rid, v in g.items()}, dict(t))
             if port == "p_out":
                 out.after, out.cooling = after, cooling
             self.sources[ports[port]] = out
@@ -205,24 +209,25 @@ class Network:
     def _open_end(self, module: str, code: str, marked: bool) -> Source | None:
         h, g = self.h, self.h.m.gvs
         rids = [rid for rid, _ in REGIMES]
+        end = f"{module}.{code}"
         if module == "INLET" and code in ("Т1", "Т2"):
             tau = {"P1": h.net_design()[0], "P2": h.net_break()[0]}
-            return Source("тепловая сеть", dict.fromkeys(rids), tau if code == "Т1" else {})
+            return Source(end, "тепловая сеть", dict.fromkeys(rids), tau if code == "Т1" else {})
         if not marked:
             return None
         if module in h.circ:
             c, regs = h.circ[module].c, h.circ[module].regimes
             back = code == c.pipes[1]
-            return Source(f"система «{c.name}»", {rid: (1 if back else -1) * r.g_sec for rid, r in regs.items()},
+            return Source(end, f"система «{c.name}»", {rid: (1 if back else -1) * r.g_sec for rid, r in regs.items()},
                           {rid: r.t2 for rid, r in regs.items()} if back else {})
         z = h.zones.get(module)
         if z and g:
             if code == z.pipes["cold"]:
-                return Source("насосная водоснабжения" if z.booster == "external" else "водопровод",
+                return Source(end, "насосная водоснабжения" if z.booster == "external" else "водопровод",
                               dict.fromkeys(rids, z.g_hot), dict.fromkeys(rids, g.t_cold_winter))
             if code == z.pipes["hot"]:
-                return Source(f"система «{z.name}»", dict.fromkeys(rids, -z.g_hot), {})
-            return Source(f"циркуляция «{z.name}»", dict.fromkeys(rids, 0.0), {})
+                return Source(end, f"система «{z.name}»", dict.fromkeys(rids, -z.g_hot), {})
+            return Source(end, f"циркуляция «{z.name}»", dict.fromkeys(rids, 0.0), {})
         return None
 
     # ------------------------------------------------------------------ линии вне баланса
@@ -311,7 +316,7 @@ class Network:
 
     # ------------------------------------------------------------------ подпитка
     def _makeup(self) -> None:
-        """Подпитка — отдельно от баланса: 0,75 % объёма каждой системы в час, магистраль несёт сумму."""
+        """Подпитка — отдельно от баланса: заполнение каждой системы за заданное время, магистраль несёт сумму."""
         need: dict[Node, float | None] = {}
         for n, edges in self.at.items():
             main = [e for e in edges if e.kind == MAIN]
@@ -319,7 +324,7 @@ class Network:
                 continue
             circ = self.h.circ.get(main[0].module)
             fed = circ is not None and main[0].code in circ.c.pipes
-            need[n] = -(circ.c.volume_l or 0) / 1000 * MAKEUP_SHARE if circ and fed else None
+            need[n] = -(circ.c.volume_l or 0) / 1000 / self.h.s.fill_h if circ and fed else None
             if not fed:
                 self.tap = n
         for rid, _ in REGIMES:
@@ -404,7 +409,7 @@ class Network:
             g = path[0].flow[rid]
             flow[rid] = (abs(g) if g else None, self.temp[rid].get(start) if g else None)
         if kind == SIDE and path[0].makeup:
-            note = "подпитка работает периодически, в балансе магистралей не учтена"
+            note = "расход — заполнение систем; работает периодически, в балансе магистралей не учтена"
             if self.tap:
                 flow = {rid: (g, self.temp[rid].get(self.tap)) for rid, (g, _) in flow.items()}
         elif kind == SIDE and z and self.h.m.gvs:
@@ -422,6 +427,7 @@ class Network:
         for run, edges in zip(self.runs, members, strict=True):
             path, start, end = self._path(edges)
             run.start, run.end = self._end_name(run, start), self._end_name(run, end)
+            run.kind, run.a, run.b = path[0].kind, start, end
             if path[0].kind != SPARE:
                 continue
             twin = self._twin(path, start, end)

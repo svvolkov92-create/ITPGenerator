@@ -187,14 +187,16 @@ def pump_checks(h: Hydro) -> list[PumpCheck]:
             h_net = z.bst_h / k if z.bst_h else None
             stat = max(0.0, h_net - z.losses_m) if h_net else 0.0
             add(key, f"{z.name}: повысительный насос", z.bst_g, z.bst_h, h_net, stat)
-    # циркуляция ГВС и подпитка: подачу и напор задаёт инженер в подборе позиции
-    given = [(f"{z.id}.circ_pump", f"{z.name}: насос циркуляции", 0.0) for z in h.zones.values()]
-    if h.v_total:
-        given.append(("MU.mu_pump", "Насос подпитки", 1.0))         # напор почти весь — подъём
-    for key, title, share in given:
+    # циркуляция ГВС: подачу и напор задаёт инженер в подборе позиции
+    for z in h.zones.values():
+        key = f"{z.id}.circ_pump"
         q0, h0 = num(eq(key, "G")), num(eq(key, "H"))
         if q0 and h0:
-            add(key, title, q0, h0, h0, h0 * share)
+            add(key, f"{z.name}: насос циркуляции", q0, h0, h0, 0.0)
+    key = "MU.mu_pump"
+    q0, h0 = h.g_fill, h.h_makeup
+    if q0 and h0:
+        add(key, "Насос подпитки", q0, h0, h0, h0)                    # напор почти весь — подъём
     return out
 
 
@@ -229,11 +231,11 @@ def _module_piezo(h: Hydro, mid: str, title: str, reg: str, reg_name: str, p1: f
                   g_design: float, t1: float, t2: float, parts: list[tuple[str, float]]) -> Piezo:
     """Давление по элементам. parts — потери модуля после клапана при расчётном расходе, кПа; в режиме — по G².
     Перепад модуля держит РДД (или весь напор ввода без него), излишек гасит клапан."""
-    s, tc = h.s, h.m.tech_conditions
+    tc = h.m.tech_conditions
     k = (g / g_design) ** 2 if g_design else 0.0
     avail = (p1 - p2) * 1000
     rdd = h.rdd_drop(p1, p2)
-    inlet = s.dp_itp_kpa * INLET_SHARE * k
+    inlet = h.itp(mid) * INLET_SHARE * k
     rest = [(n, dp * k) for n, dp in parts]
     valve = avail - rdd - 2 * inlet - sum(dp for _, dp in rest)
     pts, p = [PiezoPoint("Ввод", p1, 0.0)], p1
@@ -333,7 +335,7 @@ def cavitation(h: Hydro, pz: list[Piezo]) -> list[CavCheck]:
         assert h.p1_max is not None and h.p2_min is not None
         drop = h.rdd_drop(h.p1_max, h.p2_min)
         on_sup = h.m.tech_conditions.rdd_place == "supply"
-        inlet = h.s.dp_itp_kpa * INLET_SHARE
+        inlet = max(h.itp(p.id) for p in pz) * INLET_SHARE
         tau1, tau2 = h.net_design()
         before = h.p1_max - inlet / 1000 if on_sup else h.p2_min + (drop + inlet) / 1000
         add("INLET.rdd", "Ввод: регулятор перепада", "наибольший напор по ТУ", tau1 if on_sup else (tau2 or 70.0),

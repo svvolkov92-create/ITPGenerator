@@ -150,7 +150,12 @@ class CalcSettings(_Open):
     v_max: float = Field(default=1.2, gt=0)             # скорость воды для выбора DN, м/с
     dp_valve_kpa: float = Field(default=25, gt=0)       # потери на регулирующем клапане, не менее
     dp_hx_kpa: float = Field(default=20, ge=0)          # допустимые потери в теплообменнике по каждой стороне
-    dp_itp_kpa: float = Field(default=15, ge=0)         # потери в трубопроводах и арматуре ИТП
+    dp_itp_kpa: float = Field(default=15, ge=0)         # потери в обвязке ИТП, пока нет длин участков
+    fill_h: float = Field(default=5, gt=0, le=5)        # время заполнения систем, ч: не более 5 (СП 510, п. 8.3.7)
+    pipe_ke: float = Field(default=0.5, gt=0, le=5)     # эквивалентная шероховатость труб, мм
+    pipe_reserve_pct: float = Field(default=5, ge=0, le=100)   # запас труб и изоляции в спецификации
+    iso_lambda: float = Field(default=0.045, gt=0, le=0.2)     # теплопроводность изоляции, Вт/(м·К)
+    iso_k: float = Field(default=0.96, gt=0, le=1)      # район строительства: 0,96 — Дальний Восток (СП 61, табл. 13)
     auth_min: float = Field(default=0.5, ge=0, lt=1)    # минимальный авторитет регулирующего клапана
     hx_k: float = Field(default=5000, gt=0)             # коэффициент теплопередачи для оценки площади, Вт/(м²·К)
     hx_reserve_pct: float = Field(default=10, ge=0)     # запас поверхности теплообмена
@@ -237,8 +242,16 @@ class ProjectModel(_Open):
     results: dict = Field(default_factory=dict)                                 # результаты расчётного ядра
     calc: CalcSettings = Field(default_factory=CalcSettings)
     meters: list[Meter] = Field(default_factory=list)                           # расходомеры по паспортам
+    pipe_len: dict[str, float] = Field(default_factory=dict)                    # длины участков, м (piping.py)
     room: Room | None = None                                                    # помещение ИТП
     revisions: list[Revision] = Field(default_factory=list)                     # изменения после выпуска
+
+    @field_validator("pipe_len")
+    @classmethod
+    def _lengths(cls, v: dict[str, float]) -> dict[str, float]:
+        if any(not 0 <= x <= 1000 for x in v.values()):
+            raise ValueError("длина участка трубопровода — от 0 до 1000 м")
+        return v
 
 
 def pump_count(redundancy: str) -> int:

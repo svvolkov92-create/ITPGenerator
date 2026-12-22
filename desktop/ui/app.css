@@ -423,6 +423,7 @@ svg.chart{width:100%;max-width:760px;height:auto;display:block;font-family:inher
 .pk-mv.mv-module span{pointer-events:auto;position:absolute;top:-22px;left:0;font-size:12px;background:var(--acc);color:#fff;border-radius:4px;padding:1px 8px;white-space:nowrap}
 .mvbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:6px 14px;background:var(--acc-bg);border-bottom:1px solid var(--ln);font-size:13px}.mvbar span{flex:1}
 .rmd{display:flex;gap:18px;flex-wrap:wrap;padding-top:10px;padding-bottom:14px}.rmd label{white-space:nowrap}
+.rpipes polyline{fill:none;stroke-width:.045;stroke-linejoin:round;pointer-events:stroke}.rpipes{pointer-events:none}
 .rplan{padding:0 12px 12px}.rsvg{width:100%;max-height:62vh;display:block;touch-action:none}
 .rwall{fill:color-mix(in srgb,var(--ink) 55%,var(--sf))}.rfloor{fill:var(--sf)}.rzone{fill:var(--ln2)}.rgap{stroke:var(--sf);stroke-width:.42}
 .rdoor{fill:none;stroke:var(--mut);stroke-width:.025}.rin0{stroke:#c33;stroke-width:.07}.rin1{stroke:#36c;stroke-width:.07}

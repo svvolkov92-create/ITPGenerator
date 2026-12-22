@@ -26,7 +26,8 @@ async function call(cmd, args = {}) {
 /* вторая зона ГВС: повысительные насосы ХВС — в составе ИТП (подбираются) или в насосной водоснабжения (давление и расход — ИД) */
 const Z2 = () => ({name: 'ГВС, 2-я зона', qmax: 180, qavg: 70, circ: 14, hreq: 62, pipes: 'Т3.2/Т4.2/В1.2', booster: 'itp',
   bstPump: '1 раб. + 1 рез.', circPump: '1 раб. + 1 рез.', extP: 0.7, extG: 3.5});
-const CFG = () => ({k: 5000, z: 10, dmin: 5, auth: 0.5, pmarg: 10, dpHx: 20, dpItp: 15, tol: 5, v: 1.2, dpValve: 25, tGvsRet: 30, portV: 3, cavZ: 0.5, metV: 10, metD: 150});
+const CFG = () => ({k: 5000, z: 10, dmin: 5, auth: 0.5, pmarg: 10, dpHx: 20, dpItp: 15, tol: 5, v: 1.2, dpValve: 25, tGvsRet: 30, portV: 3, cavZ: 0.5, metV: 10, metD: 150,
+  fillH: 5, ke: 0.5, pipeRes: 5, isoL: 0.045, isoK: 0.96});
 const EXAMPLE = () => ({
   ver: 1, status: 'draft', approvedBy: '',
   project: {code: '00.00.00-ИТП', name: 'Жилой дом со встроенными помещениями', addr: 'г. Хабаровск', city: 'Хабаровск', tout: -29, stage: 'Р', customer: '', tso: 'АО «ДГК»', tuNo: 'ТУ-1234 от 02.12.2026'},
@@ -45,6 +46,7 @@ const EXAMPLE = () => ({
   equipment: {},
   meters: [],       // расходомеры по паспортам: {dn, gmin, gmax, name}
   shifts: {},       // ручная правка положения на схеме, мм
+  pipeLen: {},      // длины участков труб, заданные вручную, м: имя участка → длина
   room: null,       // помещение ИТП: размеры, двери, ввод, препятствия, правка расстановки
   revisions: [],    // изменения после выпуска: облака на схеме и графы основной надписи
   tasks: {},        // выданные задания смежникам: раздел → {no, at, rows}
@@ -56,7 +58,7 @@ const EXAMPLE = () => ({
 const ROWS = {auto: 'Авто по формату', 1: 'В один ряд', 2: 'В два ряда (ГВС снизу)'};
 const FORMATS = ['авто', 'А3', 'А2', 'А1', 'А0', 'А3×3', 'А3×4', 'А2×3', 'А2×4', 'А1×3'];
 /* у каждого шага свой режим окна по умолчанию; выбор инженера запоминается для шага */
-const MODE_DEF = {home: 'data', ready: 'data', object: 'split', circuits: 'split', gvs: 'split', check: 'data', scheme: 'split', calc: 'split', regimes: 'data', pick: 'split', room: 'data', docs: 'data'};
+const MODE_DEF = {home: 'data', ready: 'data', object: 'split', circuits: 'split', gvs: 'split', check: 'data', scheme: 'split', calc: 'split', regimes: 'data', pick: 'split', room: 'data', pipes: 'data', docs: 'data'};
 
 const S = {
   d: EXAMPLE(), step: 'object', role: 'eng', regime: 'P1', path: null, dirty: false, editDec: null,
@@ -70,7 +72,7 @@ const D = () => S.d;
 const approved = () => D().status === 'ok';
 
 const STEPS = [['home', 'Проект'], ['g', 'Исходные данные'], ['object', 'Объект и ТУ'], ['circuits', 'Контуры'], ['gvs', 'ГВС и ХВС'], ['check', 'Проверки'],
-  ['g', 'Решения и расчёт'], ['scheme', 'Схема'], ['calc', 'Расчёт'], ['regimes', 'Режимы'], ['pick', 'Подбор'], ['room', 'Помещение'], ['g', 'Выпуск'], ['ready', 'Готовность'], ['docs', 'Экспорт']];
+  ['g', 'Решения и расчёт'], ['scheme', 'Схема'], ['calc', 'Расчёт'], ['regimes', 'Режимы'], ['pick', 'Подбор'], ['room', 'Помещение'], ['pipes', 'Трубы'], ['g', 'Выпуск'], ['ready', 'Готовность'], ['docs', 'Экспорт']];
 
 /* ---------- модель для модуля схемы ---------- */
 const MAP = {
@@ -117,10 +119,11 @@ function toModel() {
       q_circ_kw: d.gvs.circ, q_includes_circ: !!d.gvs.inclCirc, h_cold_m: d.gvs.hcw, h_cold_max_m: d.gvs.hcwMax || null, h_required_m: d.gvs.hreq,
       zone2: d.gvs.zones === 2 ? zone2Model(d.gvs.z2) : null},
     scheme: {template: templateId(), sheet_format: d.sheet.format === 'авто' ? 'auto' : d.sheet.format, rows: d.sheet.rows || 'auto', album: d.sheet.album !== false, shifts: d.shifts || {}},
-    meters: d.meters || [], room: d.room || null,
+    meters: d.meters || [], room: d.room || null, pipe_len: d.pipeLen || {},
     revisions: (d.revisions || []).map(({no, doc, date, keys, text}) => ({no, doc: doc || '', date: date || '', keys: keys || [], text: text || ''})),
     calc: {v_max: cf.v, dp_valve_kpa: cf.dpValve, dp_hx_kpa: cf.dpHx, dp_itp_kpa: cf.dpItp, auth_min: cf.auth, hx_k: cf.k, hx_reserve_pct: cf.z, hx_port_v: cf.portV,
-      dt_min: cf.dmin, pump_margin_pct: cf.pmarg, t_gvs_return: cf.tGvsRet, cav_z: cf.cavZ, meter_v_max: cf.metV, meter_range: cf.metD},
+      dt_min: cf.dmin, pump_margin_pct: cf.pmarg, t_gvs_return: cf.tGvsRet, cav_z: cf.cavZ, meter_v_max: cf.metV, meter_range: cf.metD,
+      fill_h: cf.fillH, pipe_ke: cf.ke, pipe_reserve_pct: cf.pipeRes, iso_lambda: cf.isoL, iso_k: cf.isoK},
     equipment_defaults: d.equipmentDefaults, equipment: d.equipment, results: {}
   };
 }
@@ -139,6 +142,7 @@ function scheduleGen(delay = 350) { clearTimeout(genTimer); genTimer = setTimeou
 async function runGen() {
   genTimer = null;
   if (genBusy) { genAgain = true; return; }
+  let lossNew = false;                 // потери обвязки по участкам считает модуль — страница «Расчёт» берёт их отсюда
   genBusy = true; setPaneState('busy');
   try {
     const r = await call('generate', {model: toModel(), hidden: S.hidden});
@@ -148,6 +152,7 @@ async function runGen() {
     Object.assign(S.gen, {state: 'ok', summary: r.summary, svg: r.svg, msg: '', ms: r.ms, at: Date.now(), checks: r.checks, checksOk: r.checks_ok,
       spec: r.spec, template: r.template, rows: r.rows, warnings: r.warnings, counts: r.counts, pick: r.pick, format: r.format, questionnaires: r.questionnaires, calcWarnings: r.calc_warnings || [],
       analysis: r.analysis, movable: r.movable || [], room: r.room, pages: r.pages || []});
+    const loss = JSON.stringify(r.pipes?.losses || {}); lossNew = loss !== JSON.stringify(S.gen.pipes?.losses || {}); S.gen.pipes = r.pipes;
     afterGen();
   } catch (e) {
     Object.assign(S.gen, {state: 'error', msg: (e.kind === 'layout' ? 'Схема не укладывается в шаблон|' : e.kind === 'model' ? 'Не хватает данных для схемы|' : 'Ошибка модуля схемы|') + e.message});
@@ -156,7 +161,7 @@ async function runGen() {
   drawPane();
   renderChrome();
   const typing = $('#page').contains(document.activeElement) && document.activeElement.matches('input,select,textarea');
-  if (!typing && S.step !== 'calc') renderPage();
+  if (!typing && (S.step !== 'calc' || lossNew)) renderPage();
   flashChanged();
   if (genAgain) { genAgain = false; runGen(); }
 }
@@ -340,14 +345,18 @@ function regime(c, tn, net) {   // контур в режиме: график к
   const db = net.t1 - s1, dm = tau2 - s2, L = lmtd(db, dm), n = c.hx.startsWith('2×50') ? 2 : 1, Qu = Q / n;
   return {qb, Q, s1, s2, tau1: net.t1, tau2, G1, G2, db, dm, L, Qu, F: Qu * 1000 / (cf.k * L) * (1 + cf.z / 100), tn, tbl2: net.t2, dtp, th, dep};
 }
+/** Потери обвязки ИТП, кПа: по участкам, когда известны длины, иначе из настроек. */
+const itpLoss = (id, side) => S.gen.pipes?.losses?.[id]?.[side] ?? D().cfg.dpItp;
+const itpSrc = (id, side) => S.gen.pipes?.losses?.[id]?.[side] === undefined ? 'настройка' : 'по участкам';
 function calc(rk) {
   const d = D(), cf = d.cfg, out = [];
   for (const c of d.circuits) {
+    const itp = itpLoss(c.id, 'net'), itpS = itpLoss(c.id, 'sec');
     if (rk === 'P3') { out.push({c, off: true}); continue; }
     const p1 = regime(c, d.project.tout, netAt(d.project.tout)), r = rk === 'P1' ? p1 : regime(c, REG[rk].tn(), netAt(REG[rk].tn()));
-    const con = connOf(c), rest = con === 'independent' ? cf.dpHx + cf.dpItp : (c.dp || 0) + cf.dpItp, vv = valve(m3h(p1.G1, p1.tau1), rest), Q1 = m3h(r.G1, r.tau1), dpv = 100 * (Q1 / vv.Kvs) ** 2;
-    const H = con === 'direct' ? NaN : con === 'dependent' ? c.dp / 9.81 + 3 : (c.dp + cf.dpHx + cf.dpItp) / 9.81 * (1 + cf.pmarg / 100);
-    out.push({c, ...r, con, rest, H, ...vv, Q1, dpv, a: dpv / (dpv + rest), retBad: Number.isFinite(r.tbl2) && r.tau2 > r.tbl2 + 0.5});
+    const con = connOf(c), rest = con === 'independent' ? cf.dpHx + itp : (c.dp || 0) + itp, vv = valve(m3h(p1.G1, p1.tau1), rest), Q1 = m3h(r.G1, r.tau1), dpv = 100 * (Q1 / vv.Kvs) ** 2;
+    const H = con === 'direct' ? NaN : con === 'dependent' ? c.dp / 9.81 + 3 : (c.dp + cf.dpHx + itpS) / 9.81 * (1 + cf.pmarg / 100);
+    out.push({c, itp, itpS, ...r, con, rest, H, ...vv, Q1, dpv, a: dpv / (dpv + rest), retBad: Number.isFinite(r.tbl2) && r.tau2 > r.tbl2 + 0.5});
   }
   return out;
 }
@@ -598,8 +607,8 @@ P.calc = () => {
     ${x.dep ? '<td class="r muted" colspan="2">без теплообменника</td>' : `<td class="r">${T(x.L, 1, '°C', {title: 'Среднелогарифмический температурный напор', f: 'Δtср = (Δtб − Δtм) / ln(Δtб / Δtм)', s: `Δtср = (${fmt(x.db, 1)} − ${fmt(x.dm, 1)}) / ln(${fmt(x.db, 1)} / ${fmt(x.dm, 1)}) = ${fmt(x.L, 2)} °C`, src: [['Δtб', `${fmt(x.db, 1)} °C`, 'расчёт'], ['Δtм', `${fmt(x.dm, 1)} °C`, 'расчёт']]})}</td>
     <td class="r">${T(x.F, 1, 'м²', {title: 'Площадь теплообменника (оценка)', f: 'F = Q<sub>ед</sub> / (k · Δtср) · (1 + z)', s: `F = ${fmt(x.Qu * 1000, 0)} / (${cf.k} · ${fmt(x.L, 2)}) · (1 + ${fmt(cf.z / 100, 2)}) = ${fmt(x.F, 2)} м²`, note: 'Окончательная площадь — по расчёту производителя (опросный лист).', src: [['k', `${cf.k} Вт/(м²·К)`, 'настройка'], ['z', `${cf.z} %`, 'настройка']]})}<span class="pre">предв.</span></td>`}
     <td class="r bl">${T(x.Kvs, 1, 'м³/ч', {title: 'Kvs регулирующего клапана (подбор в Р1)', f: 'Kv ≤ Q / √(Δp/100), Q = G/ρ; Δp ≥ max(Δpкл.мин, a/(1 − a) · Δpпрочие); Kvs — ближайший меньший из ряда. В других режимах — тот же Kvs', s: `Kv ≤ ${fmt(x.kvMax, 2)} → Kvs ${fmt(x.Kvs, 1)}; в режиме Q = ${fmt(x.Q1, 2)} м³/ч, Δp = 100 · (Q/Kvs)² = ${fmt(x.dpv, 1)} кПа`, src: [['Потери на клапане, не менее', `${cf.dpValve} кПа`, 'настройка'], ['Авторитет, не менее', fmt(cf.auth, 2), 'настройка']]})}</td>
-    <td class="r ${bad ? 'bad' : ''}">${T(x.a, 2, '', {title: 'Авторитет регулирующего клапана', f: x.dep ? 'a = Δpкл / (Δpкл + Δpсист + ΔpИТП)' : 'a = Δpкл / (Δpкл + ΔpТО + ΔpИТП)', s: `a = ${fmt(x.dpv, 1)} / (${fmt(x.dpv, 1)} + ${fmt(x.rest - cf.dpItp, 0)} + ${cf.dpItp}) = ${fmt(x.a, 2)}`, note: bad ? `Меньше ${fmt(cf.auth, 2)}: уменьшите Kvs или увеличьте потери на клапане.` : '', src: [x.dep ? ['Δpсист', `${fmt(c.dp, 0)} кПа`, 'ОВ'] : ['ΔpТО', `${cf.dpHx} кПа`, 'настройка'], ['ΔpИТП', `${cf.dpItp} кПа`, 'настройка']]})}</td>
-    <td class="r bl">${x.con === 'direct' ? '<span class="muted">без насоса</span></td></tr>' : `${T(x.H, 1, 'м', {title: x.dep ? 'Напор насоса смешения' : 'Напор циркуляционного насоса', f: x.dep ? 'H = Δpсист / 9,81 + 3 м (СП 510.1325800, п. 8.3.4)' : 'H = (Δpсист + ΔpТО + ΔpИТП) / 9,81 · (1 + запас)', s: x.dep ? `H = ${c.dp} / 9,81 + 3 = ${fmt(x.H, 2)} м` : `H = (${c.dp} + ${cf.dpHx} + ${cf.dpItp}) / 9,81 · (1 + ${fmt(cf.pmarg / 100, 2)}) = ${fmt(x.H, 2)} м`, src: [['Сопротивление системы', `${c.dp} кПа`, 'ОВ']]})}<span class="pre">предв.</span></td></tr>`}`;
+    <td class="r ${bad ? 'bad' : ''}">${T(x.a, 2, '', {title: 'Авторитет регулирующего клапана', f: x.dep ? 'a = Δpкл / (Δpкл + Δpсист + ΔpИТП)' : 'a = Δpкл / (Δpкл + ΔpТО + ΔpИТП)', s: `a = ${fmt(x.dpv, 1)} / (${fmt(x.dpv, 1)} + ${fmt(x.rest - x.itp, 0)} + ${fmt(x.itp, 1)}) = ${fmt(x.a, 2)}`, note: bad ? `Меньше ${fmt(cf.auth, 2)}: уменьшите Kvs или увеличьте потери на клапане.` : '', src: [x.dep ? ['Δpсист', `${fmt(c.dp, 0)} кПа`, 'ОВ'] : ['ΔpТО', `${cf.dpHx} кПа`, 'настройка'], ['ΔpИТП', `${fmt(x.itp, 1)} кПа`, itpSrc(c.id, 'net')]]})}</td>
+    <td class="r bl">${x.con === 'direct' ? '<span class="muted">без насоса</span></td></tr>' : `${T(x.H, 1, 'м', {title: x.dep ? 'Напор насоса смешения' : 'Напор циркуляционного насоса', f: x.dep ? 'H = Δpсист / 9,81 + 3 м (СП 510.1325800, п. 8.3.4)' : 'H = (Δpсист + ΔpТО + ΔpИТП) / 9,81 · (1 + запас)', s: x.dep ? `H = ${c.dp} / 9,81 + 3 = ${fmt(x.H, 2)} м` : `H = (${c.dp} + ${cf.dpHx} + ${fmt(x.itpS, 1)}) / 9,81 · (1 + ${fmt(cf.pmarg / 100, 2)}) = ${fmt(x.H, 2)} м`, src: [['Сопротивление системы', `${c.dp} кПа`, 'ОВ'], ...(x.dep ? [] : [['ΔpИТП', `${fmt(x.itpS, 1)} кПа`, itpSrc(c.id, 'sec')]])]})}<span class="pre">предв.</span></td></tr>`}`;
   };
   const cfgNum = (k, lbl, u, hint = '') => fld(lbl, num('cfg.' + k, cf[k], u), 'cfg', hint);
   const cfgAll = () => CFG_FIELDS.map(([k, l, u, h]) => cfgNum(k, l, u, h)).join('');
@@ -756,6 +765,7 @@ function pathLabel(p, d, idx) {
   if (ks[0] === 'dec') return `Решение ${ks[1]}.${ks[2]}`;
   if (ks[0] === 'shifts') return 'Положение на схеме';
   if (ks[0] === 'room') return 'Помещение ИТП';
+  if (ks[0] === 'pipeLen') return `Длина трубы ${p.split('.').slice(1).join('.').split('|')[0]}`;
   if (ks[0] === 'meters') return 'Диапазон расходомера';
   if (ks[0] === 'revisions') return 'Изменение после выпуска';
   if (ks[0] === 'tu' && ks[1] === 'table') return `График ТСО, строка ${+ks[2] + 1}`;
@@ -866,7 +876,7 @@ function stepProgress(k) {
     gvs: [g.qmax, g.qavg, g.th, g.tcw, g.hcw, g.hreq, ...(g.zones === 2 ? [z.qmax, z.hreq, ...(z.booster === 'external' ? [z.extP, z.extG] : [])] : [])]
   }[k];
   if (req) return req.filter(filled).length / req.length;
-  if (k === 'pick') { const sp = S.gen.state === 'ok' ? S.gen.spec : []; return sp.length ? sp.filter(r => r.status === 'ok').length / sp.length : 0; }
+  if (k === 'pick') { const sp = S.gen.state === 'ok' ? S.gen.spec.filter(r => r.block) : []; return sp.length ? sp.filter(r => r.status === 'ok').length / sp.length : 0; }
   return null;
 }
 function ring(n, p, done) {
@@ -877,10 +887,12 @@ function ring(n, p, done) {
 
 /* ---------- палитра команд Ctrl+K ---------- */
 const CFG_FIELDS = [['v', 'Скорость воды для выбора DN, не более', 'м/с'], ['dpValve', 'Потери на регулирующем клапане, не менее', 'кПа'], ['auth', 'Авторитет клапана, не менее', ''],
-  ['dpHx', 'Потери в теплообменнике по стороне', 'кПа', 'допуск для опросного листа'], ['dpItp', 'Потери в обвязке ИТП', 'кПа'], ['k', 'Коэффициент теплопередачи для оценки F', 'Вт/(м²·К)'],
+  ['dpHx', 'Потери в теплообменнике по стороне', 'кПа', 'допуск для опросного листа'], ['dpItp', 'Потери в обвязке ИТП, пока нет длин труб', 'кПа', 'с длинами считаются по участкам — шаг «Трубы»'], ['k', 'Коэффициент теплопередачи для оценки F', 'Вт/(м²·К)'],
   ['z', 'Запас поверхности теплообмена', '%'], ['portV', 'Скорость в патрубках ТО при подборе по каталогу, не более', 'м/с', 'допущение, не предел изготовителя'], ['dmin', 'Недогрев на теплообменнике δmin', '°C'], ['pmarg', 'Запас напора насоса', '%'],
   ['cavZ', 'Коэффициент кавитации z до подбора клапана', '', 'допущение; паспортное значение — в подборе клапана'], ['metV', 'Расходомер: скорость при Gmax', 'м/с', 'допущение до паспорта прибора'], ['metD', 'Расходомер: Gmax / Gmin', '', 'допущение до паспорта прибора'],
-  ['tGvsRet', 'Греющая вода после ТО ГВС в точке излома', '°C'], ['tol', 'Допуск сверки нагрузок с ТУ', '%']];
+  ['tGvsRet', 'Греющая вода после ТО ГВС в точке излома', '°C'], ['tol', 'Допуск сверки нагрузок с ТУ', '%'],
+  ['fillH', 'Время заполнения систем подпиткой, не более 5', 'ч', 'СП 510.1325800, п. 8.3.7'], ['ke', 'Эквивалентная шероховатость труб', 'мм'], ['pipeRes', 'Запас труб и изоляции в спецификации', '%'],
+  ['isoL', 'Теплопроводность изоляции λ', 'Вт/(м·К)', 'допущение до выбора марки'], ['isoK', 'Коэффициент района строительства K', '', 'СП 61.13330.2012, табл. 13: Дальний Восток — 0,96']];
 function fieldIndex() {
   const out = [], tmp = document.createElement('div'), fi = S.fi;
   S.fi = {};
@@ -937,7 +949,7 @@ function paletteItems() {
   for (const [t, kb, run] of ACTIONS()) it.push({kind: 'Действие', title: t, sub: kb, run});
   for (const c of D().circuits) it.push({kind: 'Контур', title: `${c.id} · ${c.name}`, sub: `${c.q} кВт · ${c.t1}/${c.t2} °C`, run: () => { S.circuit = c.id; go('circuits'); requestAnimationFrame(() => { overlays(); focusModule(c.id); }); }});
   if (S.gen.state === 'ok') {
-    for (const r of S.gen.spec) it.push({kind: `Поз. ${r.pos}`, title: r.name, sub: [r.marka, STATUS[r.status]?.[0]].filter(Boolean).join(' · '), run: () => selectPos(r.pos)});
+    for (const r of S.gen.spec.filter(x => x.block)) it.push({kind: `Поз. ${r.pos}`, title: r.name, sub: [r.marka, STATUS[r.status]?.[0]].filter(Boolean).join(' · '), run: () => selectPos(r.pos)});
     const tags = new Set();
     for (const e of S.gen.pick.elements) if (e.tag && !tags.has(e.tag)) { tags.add(e.tag); it.push({kind: 'Прибор', title: `${e.tag} · ${e.title}`, sub: e.kontur, run: () => selectPos(e.pos)}); }
   }
@@ -999,11 +1011,12 @@ function eqValue(code, raw) {
   const v = plain(x, EQ_DEC[code]);
   return code === 'PSET' ? `${v} МПа` : code === 'DP_SET' ? `${v} кПа` : v;
 }
-const PMP_MARK = 'каталог насосов';
+const PMP_MARK = 'каталог насосов', VLV_MARK = 'каталог клапанов';
 function setEquipment(keys, code, value) {
   for (const k of keys) {
     const eq = (D().equipment[k] ||= {});
     if (value) eq[code] = value; else delete eq[code];
+    if (code === 'MARKA' && eq.PREDV === VLV_MARK) for (const c of ['KVS', 'DN', 'PN', 'Z', 'MASSA', 'INFO']) delete eq[c];   // данные прежнего клапана
     if (code === 'MARKA' && eq.PREDV === PMP_MARK) for (const c of ['QH', 'NOM', 'INFO']) delete eq[c];   // характеристика прежнего насоса
     if (['MARKA', 'ZAVOD', 'F'].includes(code)) delete eq.PREDV;     // изменили вручную или по ответу — уже не предварительный подбор
     if (!Object.keys(eq).length) delete D().equipment[k];
@@ -1012,7 +1025,7 @@ function setEquipment(keys, code, value) {
 const rowByKey = k => S.gen.spec.find(r => r.keys.includes(k));
 const PICK_F = [['all', 'Все'], ['none', 'Нет данных'], ['pre', 'Предварительно'], ['ok', 'Подобрано']];
 P.pick = () => {
-  const g = S.gen, rows = g.state === 'ok' ? g.spec : [], n = k => rows.filter(r => r.status === k).length;
+  const g = S.gen, rows = g.state === 'ok' ? g.spec.filter(r => r.block) : [], n = k => rows.filter(r => r.status === k).length;
   const list = rows.filter(r => S.pickFilter === 'all' || r.status === S.pickFilter);
   const editor = r => {
     const k0 = r.keys[0], w = r.calc?.warnings || [];
@@ -1038,6 +1051,7 @@ P.pick = () => {
   ${rows.length ? `<div class="prog"><div style="width:${(n('ok') / rows.length * 100).toFixed(1)}%"></div></div><p class="sub" style="margin:-6px 0 12px">Подобрано ${n('ok')} из ${rows.length} позиций</p>` : ''}
   <div id="hxCard">${hxCard()}</div>
   <div id="pmpCard">${pmpCard()}</div>
+  <div id="vlvCard">${vlvCard()}</div>
   <section class="card"><div class="bar"><b style="font-weight:600">Позиции спецификации</b><span style="flex:1"></span>
     <div class="chips">${PICK_F.map(([k, l]) => `<button class="chip ${S.pickFilter === k ? 'on' : ''}" data-pkf="${k}">${l}${k === 'all' ? '' : ` · ${n(k)}`}</button>`).join('')}</div></div>
     <div class="tw" data-eng>${rows.length ? `<table style="min-width:900px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Наименование и техническая характеристика</th><th>Тип, марка</th><th>Изготовитель</th><th class="r">Кол.</th><th style="width:130px">Подбор</th><th style="width:30px"></th></tr></thead><tbody>${body}</tbody></table>`
@@ -1487,7 +1501,7 @@ function fromFile(p) {
   if (!d.tu.rddPlace) d.tu.rddPlace = 'return';
   d.sheet = {...EXAMPLE().sheet, ...(p.sheet || {})};
   for (const k of ['meters', 'revisions']) d[k] = Array.isArray(p[k]) ? p[k] : [];
-  for (const k of ['shifts', 'tasks']) d[k] = p[k] && typeof p[k] === 'object' ? p[k] : {};
+  for (const k of ['shifts', 'tasks', 'pipeLen']) d[k] = p[k] && typeof p[k] === 'object' ? p[k] : {};
   d.room = p.room || null;
   d.review = Array.isArray(p.review) ? p.review : [];
   d.log = Array.isArray(p.log) ? p.log : [];
@@ -1502,11 +1516,11 @@ async function openProject() {
   if (path) openPath(path);
 }
 async function openPath(path) {
-  try { const r = await call('open', {path}); S.d = fromFile(r.project); S.path = path; S.dirty = false; S.exportRes = S.olRes = S.relRes = S.repRes = S.hxRes = S.hx = S.pmpRes = S.pmp = null; addRecent(path); resetView(); S.opened = r.calc_changes ? {ver: r.app_version, changes: r.calc_changes, snap: r.project.calcSnap || null} : null; go('home'); scheduleGen(0); }
+  try { const r = await call('open', {path}); S.d = fromFile(r.project); S.path = path; S.dirty = false; S.exportRes = S.olRes = S.relRes = S.repRes = S.hxRes = S.hx = S.pmpRes = S.pmp = S.vlvRes = S.vlv = null; addRecent(path); resetView(); S.opened = r.calc_changes ? {ver: r.app_version, changes: r.calc_changes, snap: r.project.calcSnap || null} : null; go('home'); scheduleGen(0); }
   catch (e) { toast(e.message, 6000); }
 }
 function startProject(d, dirty = false, step = 'object') {
-  S.d = fromFile(d); S.path = null; S.dirty = dirty; S.exportRes = S.olRes = S.relRes = S.repRes = S.hxRes = S.hx = S.pmpRes = S.pmp = null; resetView(); go(step); scheduleGen(0);
+  S.d = fromFile(d); S.path = null; S.dirty = dirty; S.exportRes = S.olRes = S.relRes = S.repRes = S.hxRes = S.hx = S.pmpRes = S.pmp = S.vlvRes = S.vlv = null; resetView(); go(step); scheduleGen(0);
 }
 async function newProject() {
   let tpl = [];
@@ -2087,7 +2101,7 @@ async function compareVersion(ver) {
   const cg = !r.error && S.prevGen ? diffGen({pick: r.pick, spec: r.spec}, S.prevGen) : {items: [], keys: []};
   const sd = [], keys = new Set(cg.keys);
   if (!r.error && S.gen.state === 'ok') {
-    const by = L => new Map(L.map(x => [x.keys[0], x])), A = by(r.spec), B = by(S.gen.spec);
+    const by = L => new Map(L.filter(x => x.block).map(x => [x.keys[0], x])), A = by(r.spec), B = by(S.gen.spec);
     for (const [k, b] of B) { const a = A.get(k);
       if (!a) { sd.push([`поз. ${b.pos}`, '—', `добавлена: ${b.name}`]); keys.add(k); continue; }
       if ((a.marka || '') !== (b.marka || '')) { sd.push([`поз. ${b.pos} · марка`, a.marka || '—', b.marka || '—']); keys.add(k); }
@@ -2270,8 +2284,110 @@ function bindPmp(pg) {
   pg.querySelectorAll('[data-pmprev]').forEach(b => { b.onclick = () => TAURI.opener.revealItemInDir(S.pmpRes.path).catch(e => toast(String(e))); });
 }
 
+/* ---------- клапаны и регулятор перепада: предварительный подбор по каталогу Ридан ---------- */
+const VLV_V = {ok: 'подходит', small: 'мал: велики потери', large: 'велик: мал авторитет', over: 'велик: регулирует у закрытия', cav: 'возможна кавитация', close: 'привод не закроет', pressure: 'давление выше PN', temp: 'вода горячее допустимой', range: 'настройка вне диапазона', dn: 'DN меньше требуемого'};
+function loadVlv() {
+  const at = S.gen.at; if (loadVlv.at === at) return;
+  loadVlv.at = at;
+  call('valve_select', {model: toModel()}).then(r => ({at, ...r}), e => ({at, items: [], sources: [], err: e.message})).then(r => {
+    if (S.gen.at !== at) return;       // схема уже пересобрана — придёт свежий ответ
+    S.vlv = r;
+    const c = $('#vlvCard');
+    if (S.step === 'pick' && c) { c.innerHTML = vlvCard(); bindVlv(c); }
+  });
+}
+function vlvCard() {
+  if (S.gen.state !== 'ok') return '';
+  if (S.vlv?.at !== S.gen.at) loadVlv();
+  const h = S.vlv, fresh = h?.at === S.gen.at, off = approved() || !fresh ? ' disabled' : '';
+  if (!h) return '<section class="card"><h2>Клапаны и регулятор перепада · каталог Ридан</h2><p class="muted" style="padding:10px 16px;margin:0">Подбираю…</p></section>';
+  const about = (x, m) => x.kind === 'valve' ? ` · потери ${fmt(m.dp, 0)} кПа · авторитет ${fmt(m.auth, 2)}` : x.kind === 'rdd' ? ` · загрузка ${Math.round(m.load * 100)} %` : '';
+  const row = (x, i) => {
+    const need = x.params.slice(0, 3).map(([a, b]) => `${/^[А-Я][а-я]/.test(a) ? a[0].toLowerCase() + a.slice(1) : a}: ${b}`).join(' · ');
+    const name = `<td class="r" style="font-weight:600">${x.pos ?? '—'}</td><td>${esc(x.title)}<div class="sub">${esc(x.ready ? need : x.why)}</div></td>`;
+    const mark = x.marka ? `<div class="sub">${esc(x.marka)}</div>` : '';
+    if (!x.ready) return `<tr>${name}<td class="muted">Подбор появится, когда хватит данных</td><td><span class="pill ${x.marka ? 'p-ok' : 'p-none'}">${x.marka ? 'принято' : 'не принято'}</span>${mark}</td><td></td></tr>`;
+    const cur = x.models.find(m => m.model === x.marka), good = x.models.filter(m => m.verdict === 'ok'), list = cur && !good.includes(cur) ? [cur, ...good] : good, sel = cur || good.find(m => m.best);
+    const st = x.predv ? (cur?.verdict === 'ok' ? ['предварительно', 'p-pre'] : ['подбор устарел', 'p-none']) : x.marka ? ['принято', 'p-ok'] : ['не принято', 'p-none'];
+    const why = [...new Set(x.models.map(m => VLV_V[m.verdict]))].join('; ');
+    return `<tr>${name}<td>${list.length ? `<select class="inp" data-vlvs="${i}"${off} aria-label="Модель, ${esc(x.title)}">${list.map(m => `<option value="${esc(m.model)}"${m === sel ? ' selected' : ''}>${esc(m.model)}${about(x, m)}${m.best ? ' · рекомендуется' : ''}${m.verdict !== 'ok' ? ' · ' + VLV_V[m.verdict] : ''}</option>`).join('')}</select>` : `<span class="bad">В каталоге нет подходящей модели</span><div class="sub">${esc(why)}</div>`}</td>
+      <td><span class="pill ${st[1]}">${st[0]}</span>${mark}</td><td class="r"><button class="btn sm" data-vlvp="${i}"${list.length ? off : ' disabled'}>Выбрать</button></td></tr>`;
+  };
+  return `<section class="card"><div class="bar"><b style="font-weight:600">Клапаны и регулятор перепада · каталог Ридан</b><span style="flex:1"></span>
+      <button class="btn sm" data-vlvall${off} title="Рекомендуемая модель для каждой позиции без принятой марки">Подобрать все</button>
+      <button class="btn sm" data-vlvprot${fresh ? '' : ' disabled'} title="DOCX: требования, проверка моделей, принятое решение">Протокол подбора…</button></div>
+    ${h.err ? `<p class="bad" style="padding:10px 16px;margin:0">${esc(h.err)}</p>` : `<div class="tw"><table style="min-width:820px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
+    <div class="note" style="padding:0 14px 12px">Регулирующие клапаны проверены по потерям, авторитету, кавитации и закрытию приводом; регулятор — по Kv и настройке блока. Предохранительные — по DN (СП 510.1325800, табл. 8.3) и настройке: коэффициента расхода в открытом каталоге нет, впишите его и диаметр седла из паспорта в подбор позиции — программа проверит пропускную способность. Подбор предварительный до ответа изготовителя.${h.sources.length ? ` Источники: ${h.sources.map(s => esc(`${s.name} — ${s.source}`)).join('; ')}.` : ''}</div>`}
+    ${S.vlvRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.vlvRes.path)}</span>${TAURI ? '<button class="btn sm" data-vlvrev>Открыть папку</button>' : ''}</div>` : ''}</section>`;
+}
+function applyVlv(x, m) {
+  const f = [['MARKA', m.model], ['ZAVOD', m.vendor], ['DN', String(m.dn)], ['KVS', m.kvs ? plain(m.kvs, 2) : ''], ['PN', x.kind === 'safety' ? '' : plain(m.pn * 10, 0)], ['Z', m.z ? plain(m.z, 2) : ''], ['MASSA', m.mass ? plain(m.mass, 2) : ''], ['INFO', m.info], ['PREDV', VLV_MARK]];
+  for (const [c, v] of f) setEquipment([x.key], c, v);
+}
+async function doVlvProtocol() {
+  if (S.gen.state !== 'ok') { toast('Протокол строится по собранной схеме — сначала устраните ошибку схемы', 5000); return; }
+  const path = await askPath(baseName('протокол подбора клапанов'), 'docx', 'Документ Word');
+  if (!path) return;
+  try { S.vlvRes = await call('valve_protocol', {model: toModel(), path}); toast(`Протокол готов, клапанов: ${S.vlvRes.count}`); if (S.step === 'pick') renderPage(); }
+  catch (e) { toast('Протокол не сформирован: ' + e.message, 7000); }
+}
+function bindVlv(pg) {
+  pg.querySelectorAll('[data-vlvp]').forEach(b => { b.onclick = () => {
+    const x = S.vlv.items[+b.dataset.vlvp], m = x.models.find(q => q.model === pg.querySelector(`[data-vlvs="${b.dataset.vlvp}"]`).value);
+    applyVlv(x, m); touch(true, `Предварительный подбор: ${x.title} — ${m.model}`);
+  }; });
+  pg.querySelectorAll('[data-vlvall]').forEach(b => { b.onclick = () => {
+    const open = S.vlv.items.filter(x => x.ready && (!x.marka || x.predv)), L = open.filter(x => x.models.some(m => m.best));
+    if (!L.length) { toast(open.length ? 'В каталоге нет подходящих моделей' : 'У всех клапанов уже принята марка или не хватает данных'); return; }
+    for (const x of L) applyVlv(x, x.models.find(m => m.best));
+    touch(true, `Предварительный подбор клапанов: ${L.length}`); toast(`Подобрано предварительно: ${L.length}${open.length > L.length ? `, без подходящей модели: ${open.length - L.length}` : ''}`, 5000);
+  }; });
+  pg.querySelectorAll('[data-vlvprot]').forEach(b => { b.onclick = doVlvProtocol; });
+  pg.querySelectorAll('[data-vlvrev]').forEach(b => { b.onclick = () => TAURI.opener.revealItemInDir(S.vlvRes.path).catch(e => toast(String(e))); });
+}
+
+/* ---------- трубы: длины участков, потери, изоляция ---------- */
+const PIPE_CFG = ['ke', 'pipeRes', 'isoL', 'isoK', 'fillH'];
+P.pipes = () => {
+  const t = S.gen.state === 'ok' ? S.gen.pipes : null, off = approved() ? ' disabled' : '', own = Object.keys(D().pipeLen || {}).length;
+  const head = `<div class="ph"><div><h1>Трубы</h1><p>Участки — от тройника или аппарата до следующего, как на схеме. По длинам считаются потери, изоляция и строки спецификации. Щелчок по участку покажет его на схеме.</p></div>
+    <button class="btn" data-plclr${off}${own ? '' : ' disabled'}>Сбросить введённые длины</button></div>`;
+  if (!t) return head + waitGen(S.gen.state === 'error' ? 'Схема не собрана — участков нет.' : 'Схема собирается…');
+  const left = t.rows.filter(p => p.len === null).length, total = t.rows.reduce((a, p) => a + (p.len || 0), 0);
+  const hint = !D().room && left ? `<div class="banner w"><b>Длины не заданы</b><span>Задайте помещение — программа проложит трубы на плане и возьмёт длины оттуда. Или впишите длины в таблицу.</span><button class="btn sm" data-plroom>К помещению</button></div>`
+    : left ? `<div class="banner w"><b>Без длины: ${left}</b><span>Эти участки не вошли в спецификацию и потери. Впишите длину: оборудование не поместилось на плане или трасса не построена.</span></div>` : '';
+  const SRC = {in: '<span class="muted">ввод</span>', plan: '<span class="pill p-pre">по плану</span>', pre: '<span class="pill p-pre">допущение</span>', none: '<span class="pill p-none">нет</span>'};
+  const row = p => `<tr data-plr="${esc(p.key)}" style="cursor:pointer"><td style="white-space:nowrap">${pipeSw(p.code)} ${esc(p.code)}</td><td>${esc(p.from)} → ${esc(p.to)}${p.spare ? '<div class="sub">резервная ветвь</div>' : p.side ? '<div class="sub">в баланс магистралей не входит</div>' : ''}</td><td class="r">${p.dn ?? '—'}</td>
+    <td class="r"><input inputmode="decimal" class="ci" style="width:58px" data-pl="${esc(p.key)}" value="${p.src === 'in' ? plain(p.len, 2) : ''}" placeholder="${p.src !== 'in' && p.len !== null ? plain(p.len, 1) : ''}" aria-label="Длина, м: ${esc(p.code)} ${esc(p.from)} → ${esc(p.to)}"${off}></td><td>${SRC[p.src]}</td>
+    <td class="r">${fmt(p.g, 2)}</td><td class="r">${fmt(p.v, 2)}</td><td class="r" title="${esc(p.zeta_note)}">${p.dp === null ? '—' : fmt(p.zeta, 1)}</td><td class="r">${fmt(p.dp, 2)}</td><td class="r${p.iso_note.includes('НЕ ДОСТИГНУТА') ? ' bad' : ''}" title="${esc(p.iso_note)}">${p.iso ?? '—'}</td></tr>`;
+  const loss = Object.entries(t.modules).map(([k, n]) => `<tr><td>${esc(n)}</td>${['net', 'sec'].map(s => { const v = t.losses[k]?.[s]; return `<td class="r">${v === undefined ? `${fmt(t.default, 0)} <span class="muted">настройка</span>` : `<b>${fmt(v, 1)}</b> <span class="muted">по участкам</span>`}</td>`; }).join('')}</tr>`).join('');
+  return `${head}${hint}
+  <section class="card"><div class="bar"><b style="font-weight:600">Участки</b><span class="sub">${t.rows.length} шт., ${fmt(total, 1)} м</span><span style="flex:1"></span><span class="sub">пустое поле — длина по плану (серым)</span></div>
+    <div class="tw"><table class="itab" style="min-width:900px"><thead><tr><th>Труба</th><th>Участок</th><th class="r">DN</th><th class="r">Длина, м</th><th>Источник</th><th class="r">G, т/ч</th><th class="r">v, м/с</th><th class="r">Σζ</th><th class="r">Δp, кПа</th><th class="r">Изоляция, мм</th></tr></thead><tbody>${t.rows.map(row).join('')}</tbody></table></div>
+    <div class="note" style="padding:0 14px 12px">Трассы и длины по плану — предварительные: под потолком, без опор и уклонов. Местные сопротивления — справочные средние; Kvs фильтра или счётчика из подбора их заменяет. Изоляция — по нормам теплового потока (СП 61.13330.2012); пояснение — при наведении.</div></section>
+  <div class="rgrid"><section class="card"><h2>Потери в обвязке, кПа <small>идут в напор насосов, авторитет клапанов и уставку РДД</small></h2><div class="tw"><table class="itab"><thead><tr><th>Контур, зона</th><th class="r">По сетевой воде</th><th class="r">По нагреваемой</th></tr></thead><tbody>${loss}</tbody></table></div></section>
+  <section class="card"><h2>Настройки</h2><div class="cb">${CFG_FIELDS.filter(x => PIPE_CFG.includes(x[0])).map(([k, l, u, h]) => fld(l, num('cfg.' + k, D().cfg[k], u), 'cfg', h || '')).join('')}</div></section></div>`;
+};
+function showRun(key) {
+  const p = S.gen.pipes?.rows.find(x => x.key === key), pp = S.gen.pick?.pipes.find(x => x.code === p?.code), run = pp?.runs.find(r => r.id === p.id);
+  if (!run) return;
+  const s = [...run.segs].sort((a, b) => Math.hypot(b[2] - b[0], b[3] - b[1]) - Math.hypot(a[2] - a[0], a[3] - a[1]))[0];
+  if (S.mode === 'data' && !schemeWin) setMode('split');
+  requestAnimationFrame(() => { view._sel = {type: 'pipe', code: p.code, id: run.id, x: (s[0] + s[2]) / 2, y: (s[1] + s[3]) / 2, p: pp, run}; renderCard(); overlays(); });
+}
+function bindPipes(pg) {
+  pg.querySelectorAll('[data-pl]').forEach(e => { e.onclick = ev => ev.stopPropagation(); e.onchange = () => {
+    const L = (D().pipeLen ||= {}), k = e.dataset.pl;
+    if (!e.value.trim()) { delete L[k]; touch(true, 'Длина трубы — по плану'); return; }
+    const v = parseQty(e.value, 'м'); if (v === null || v < 0 || v > 1000) { bad(e); return; }
+    L[k] = +v.toFixed(2); touch(true, 'Длина трубы');
+  }; });
+  pg.querySelectorAll('[data-plr]').forEach(r => { r.onclick = () => showRun(r.dataset.plr); });
+  const c = pg.querySelector('[data-plclr]'); if (c) c.onclick = () => { D().pipeLen = {}; touch(true, 'Введённые длины труб сброшены'); };
+  const m = pg.querySelector('[data-plroom]'); if (m) m.onclick = () => go('room');
+}
 function bindPage08(pg) {
-  bindHx(pg); bindPmp(pg); bindPage10(pg);
+  bindHx(pg); bindPmp(pg); bindVlv(pg); bindPage10(pg);
   pg.querySelectorAll('[data-tupdf]').forEach(b => { b.onclick = () => tuFromPdf(); });
   pg.querySelectorAll('[data-report]').forEach(b => { b.onclick = doReport; });
   pg.querySelectorAll('[data-release]').forEach(b => { b.onclick = doRelease; });
@@ -2425,12 +2541,16 @@ P.room = () => {
     <section class="card"><h2>Препятствия <small>колонны, приямок; от левого нижнего угла</small></h2>${r.obstacles.length ? `<div class="tw"><table class="itab"><thead><tr><th>Название</th><th class="r">X</th><th class="r">Y</th><th class="r">По X</th><th class="r">По Y</th><th></th></tr></thead><tbody>
       ${r.obstacles.map((o, i) => `<tr><td><input class="ci w" style="width:110px" data-rt="obstacles.${i}.name" value="${esc(o.name)}"></td>${['x', 'y', 'l', 'b'].map(k => `<td class="r">${RN(`obstacles.${i}.${k}`, o[k], '')}</td>`).join('')}<td><button class="link" data-rmx="obstacles.${i}"${off}>Удалить</button></td></tr>`).join('')}</tbody></table></div>` : ''}
       <div class="bar"><button class="btn sm" data-rmadd="col"${off}>Колонна</button><button class="btn sm" data-rmadd="pit"${off}>Приямок</button></div></section></div>
-   <div><section class="card"><div class="bar"><b style="font-weight:600">План</b><span class="pill ${!plan ? '' : plan.ok ? 'p-ok' : 'p-none'}">${!plan ? 'строится…' : plan.ok ? 'проходы соблюдены' : `нарушений: ${bad.length}`}</span><span style="flex:1"></span><span class="sub">двойной щелчок по предмету — повернуть</span></div>
+   <div><section class="card"><div class="bar"><b style="font-weight:600">План</b><span class="pill ${!plan ? '' : plan.ok ? 'p-ok' : 'p-none'}">${!plan ? 'строится…' : plan.ok ? 'проходы соблюдены' : `нарушений: ${bad.length}`}</span><span style="flex:1"></span><label class="sub"><input type="checkbox" id="rmPipes"${S.roomPipes === false ? '' : ' checked'}> трубы</label><span class="sub">двойной щелчок по предмету — повернуть</span></div>
       <div class="rplan" id="rplan">${plan ? roomSvg(plan) : ''}</div>
       ${bad.map(p => `<div class="chk"><span class="lvl e">Нарушение</span><div>${esc(p.text)}</div><span></span></div>`).join('')}</section>
     <section class="card"><h2>Оборудование <small>габариты до подбора — допущение, впишите паспортные</small></h2><div class="tw"><table class="itab" style="min-width:560px"><thead><tr><th class="r">№</th><th>Наименование</th><th class="r">Поз.</th><th class="r">Длина</th><th class="r">Глубина</th><th class="r">Высота</th><th>Источник</th><th></th></tr></thead><tbody>
       ${(plan?.items || []).map((x, i) => `<tr><td class="r">${i + 1}</td><td>${esc(x.name)}</td><td class="r">${esc(x.pos || '—')}</td>${['l', 'b', 'h'].map(k => `<td class="r"><input inputmode="decimal" class="ci" style="width:52px" data-ri="${esc(x.key)}|${k}" value="${plain(x[k], 2)}"${off}></td>`).join('')}<td>${x.src === 'in' ? '<span class="muted">ввод</span>' : chip(x.src)}</td><td>${x.manual ? `<button class="link" data-rif="${esc(x.key)}"${off}>Автоместо</button>` : ''}</td></tr>`).join('')}</tbody></table></div></section></div></div>`;
 };
+/** Трассы труб на плане: цвета — как на схеме. */
+function roomPipes(Y) {
+  return `<g class="rpipes">${(S.gen.pipes?.rows || []).filter(p => p.route.length > 1).map(p => `<polyline points="${p.route.map(([x, y]) => `${x},${Y(y)}`).join(' ')}" stroke="${pipeColor(p.code) || '#666'}"><title>${esc(`${p.code} DN ${p.dn ?? '—'}: ${p.from} → ${p.to}, ${plain(p.plan, 1)} м`)}</title></polyline>`).join('')}</g>`;
+}
 /** План в метрах: Y вверх, предметы — перетаскиваемые группы. */
 function roomSvg(pl) {
   const r = pl.room, m = 1.25, W = r.l + 2 * m, H = r.b + 2 * m, Y = y => r.b - y, bad = new Set(pl.problems.flatMap(p => [p.a, p.b]));
@@ -2446,12 +2566,13 @@ function roomSvg(pl) {
     return `<line x1="${x0}" y1="${Y(y0)}" x2="${x1}" y2="${Y(y1)}" class="rbad"/><text x="${(x0 + x1) / 2}" y="${Y((y0 + y1) / 2) - .07}" class="rbadt">${plain(p.have, 2)}</text>`; }).join('');
   const items = pl.items.map((i, n) => i.x == null ? '' : (() => { const w = i.rot ? i.b : i.l, h = i.rot ? i.l : i.b;
     return `<g class="rit k-${i.kind}${bad.has(i.key) ? ' bad' : ''}${i.manual ? ' man' : ''}" data-rk="${esc(i.key)}" transform="translate(${i.x} ${Y(i.y + h)})"><rect width="${w}" height="${h}" rx=".03"/>${i.kind === 'tank' ? `<circle cx="${w / 2}" cy="${h / 2}" r="${w / 2}"/>` : ''}<text x="${w / 2}" y="${h / 2 + .09}">${n + 1}</text><title>${n + 1}. ${esc(i.name)} — ${plain(i.l, 2)}×${plain(i.b, 2)} м</title></g>`; })()).join('');
-  return `<svg viewBox="${-m} ${-m} ${W} ${H}" class="rsvg" role="img" aria-label="План помещения ИТП"><rect x="-.2" y="-.2" width="${r.l + .4}" height="${r.b + .4}" class="rwall"/><rect width="${r.l}" height="${r.b}" class="rfloor"/>${pl.doors.map(z => `<rect x="${z[0]}" y="${Y(z[3])}" width="${z[2] - z[0]}" height="${z[3] - z[1]}" class="rzone"/>`).join('')}${r.doors.map(door).join('')}${inl}${obs}${items}${gaps}${dim}</svg>`;
+  return `<svg viewBox="${-m} ${-m} ${W} ${H}" class="rsvg" role="img" aria-label="План помещения ИТП"><rect x="-.2" y="-.2" width="${r.l + .4}" height="${r.b + .4}" class="rwall"/><rect width="${r.l}" height="${r.b}" class="rfloor"/>${pl.doors.map(z => `<rect x="${z[0]}" y="${Y(z[3])}" width="${z[2] - z[0]}" height="${z[3] - z[1]}" class="rzone"/>`).join('')}${r.doors.map(door).join('')}${inl}${obs}${items}${S.roomPipes === false ? '' : roomPipes(Y)}${gaps}${dim}</svg>`;
 }
 /** Перед ручной правкой остальные предметы закрепляются там, где стоят: иначе автоматика переставит их заново. */
 function pinRoom() { for (const x of S.gen.room?.items || []) if (x.x != null) Object.assign(roomItem(x.key), {x: x.x, y: x.y, rot: x.rot}); }
 function roomItem(key) { const r = D().room; return ((r.items ||= {})[key] ||= {}); }
 function bindRoom(pg) {
+  const rp = $('#rmPipes'); if (rp) rp.onchange = () => { S.roomPipes = rp.checked; renderPage(); };
   const nm = $('[data-rmnew]'); if (nm) nm.onclick = () => { D().room = ROOM(); touch(true, 'Задано помещение ИТП'); };
   const dl = $('[data-rmdel]'); if (dl) dl.onclick = () => { D().room = null; touch(true, 'Помещение ИТП убрано'); };
   const au = $('[data-rmauto]'); if (au) au.onclick = () => { for (const k of Object.keys(D().room.items)) { const i = D().room.items[k]; delete i.x; delete i.y; delete i.rot; if (!Object.keys(i).length) delete D().room.items[k]; } touch(true, 'Расстановка — автоматически'); };
@@ -2607,6 +2728,7 @@ function updShow() {
 function bindPage10(pg) {
   const q = s => pg.querySelector(s);
   if (S.step === 'room') bindRoom(pg);
+  if (S.step === 'pipes') bindPipes(pg);
   if (q('#pzId')) q('#pzId').onchange = e => { S.pzId = e.target.value; renderPage(); };
   pg.querySelectorAll('[data-pzr]').forEach(b => { b.onclick = () => { S.pzReg = b.dataset.pzr; renderPage(); }; });
   pg.querySelectorAll('[data-cavz]').forEach(e => { e.onchange = () => { const s = e.value.trim(), v = s ? parseQty(s) : null; if (s && (v === null || v <= 0 || v > 1)) { bad(e); return; } setEquipment(rowByKey(e.dataset.cavz)?.keys || [e.dataset.cavz], 'Z', s ? plain(v, 2) : ''); touch(true, `Коэффициент z: ${e.dataset.cavz}`); }; });

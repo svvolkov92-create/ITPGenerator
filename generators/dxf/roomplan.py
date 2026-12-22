@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Any
 
 from .calcparams import num
 from .drawing import Drawing, PolyP, TextP
+from .geometry import Rect
 from .model import ProjectModel, Room, RoomItem
 
 # ширина проходов, м (СП 510.1325800.2022, табл. Е.2)
@@ -42,6 +44,7 @@ class Item:
     y: float | None = None
     rot: bool = False          # длинная сторона — вдоль Y
     manual: bool = False
+    eq_key: str = ""          # элемент схемы, чья позиция показана
 
     @property
     def size(self) -> tuple[float, float]:
@@ -95,7 +98,7 @@ def equipment_items(sheet: Any) -> list[Item]:
         if ed.l or ed.b or ed.h:
             dims, src = (ed.l or dims[0], ed.b or dims[1], ed.h or dims[2]), "in"
         out.append(Item(key, name, kind, pos.get(eq_key or key, ""), *dims, src, num(eq.get("MASSA")),
-                        ed.x, ed.y, ed.rot, ed.x is not None and ed.y is not None))
+                        ed.x, ed.y, ed.rot, ed.x is not None and ed.y is not None, eq_key or key))
 
     def pumps(key: str, name: str, redundancy: str) -> None:
         two = redundancy.replace(" ", "") == "1+1"
@@ -286,8 +289,10 @@ def scale_of(plan: Plan, w: float, h: float) -> int:
     return 500
 
 
-def draw(plan: Plan, x0: float, y0: float, scale: int) -> Drawing:
-    """План в миллиметрах листа; (x0, y0) — левый нижний внутренний угол помещения."""
+def draw(plan: Plan, x0: float, y0: float, scale: int,
+         pipes: list[tuple[list[tuple[float, float]], str, str]] | None = None) -> Drawing:
+    """План в миллиметрах листа; (x0, y0) — левый нижний внутренний угол помещения.
+    pipes — трассы труб: точки в метрах, слой, подпись."""
     d, room, k = Drawing(), plan.room, 1000 / scale
     main, thin, txt = "ITP_FORMAT", "ITP_FORMAT_THIN", "ITP_TEXT"
 
@@ -364,6 +369,20 @@ def draw(plan: Plan, x0: float, y0: float, scale: int) -> Drawing:
         c = P((r[0] + r[2]) / 2, (r[1] + r[3]) / 2)
         text(str(n), c[0], c[1], 3.5)
         rows.append((str(n), it))
+    boxes = [Rect(*P(i.rect[0], i.rect[1]), *P(i.rect[2], i.rect[3])) for i in plan.items if i.x is not None]
+    for pts, layer, label in pipes or []:
+        line(pts, layer)
+        p0, p1 = max(pairwise(pts), key=lambda e: abs(e[0][0] - e[1][0]) + abs(e[0][1] - e[1][1]))
+        pa, pb = P(*p0), P(*p1)
+        half, vert = 0.31 * 2.5 * len(label), pa[0] == pb[0]
+        if abs(pa[0] - pb[0]) + abs(pa[1] - pb[1]) < 2 * half + 2:
+            continue                                       # подпись не помещается на отрезке
+        cx, cy = (pa[0] + pb[0]) / 2 - (1.8 if vert else 0), (pa[1] + pb[1]) / 2 + (0 if vert else 1.8)
+        dx, dy = (1.4, half) if vert else (half, 1.4)
+        place = Rect(cx - dx, cy - dy, cx + dx, cy + dy)
+        if not any(place.overlaps(q, 0.0) for q in boxes):
+            boxes.append(place)
+            text(label, cx, cy, 2.5, "MC", 90 if vert else 0)
     # размеры: габарит помещения
     for horiz in (True, False):
         L = room.l if horiz else room.b

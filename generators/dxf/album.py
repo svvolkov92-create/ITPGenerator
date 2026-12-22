@@ -156,7 +156,9 @@ def _plan_page(sheet: Any, plan: roomplan.Plan) -> Page:
     # место под проёмы и размеры слева и снизу
     x0 = fmt.inner.x0 + 0.9 * k + 22
     y1 = fmt.inner.y1 - 16 - 0.9 * k
-    d = roomplan.draw(plan, x0, y1 - plan.room.b * k, scale)
+    routes = [(p.route, sheet.pipe_layer(p.run.code), f"{p.run.code} DN {p.dn}")
+              for p in (sheet.pipes.pipes if sheet.pipes else []) if len(p.route) > 1]
+    d = roomplan.draw(plan, x0, y1 - plan.room.b * k, scale, routes)
     pen = _Pen(d)
     pen.text(f"План ИТП. М 1:{scale}", fmt.inner.x0 + 6, fmt.inner.y1 - 7, 5.0)
     lx = fmt.inner.x1 - STAMP_W
@@ -168,6 +170,9 @@ def _plan_page(sheet: Any, plan: roomplan.Plan) -> Page:
              "2. Проходы — не менее 0,8 м, между насосом и щитом — 1,6 м (СП 510.1325800.2022, табл. Е.2)."]
     if any(i.src == "pre" for i in plan.items):
         notes.append("3. * — габариты до подбора оборудования, предварительные.")
+    if routes:
+        notes.append(f"{len(notes) + 1}. Трассы трубопроводов — предварительные, под потолком; выходы к системам — у "
+                     "ближайшей стены, уточняются по разделам ОВ и ВК. Линии к бакам, дренаж и воздушники не показаны.")
     if not plan.ok:
         notes.append(f"{len(notes) + 1}. ВНИМАНИЕ: нарушений проходов и расстановки — {len(plan.problems)}.")
     y -= 8
@@ -275,7 +280,7 @@ def pages(sheet: Any) -> list[Page]:
     scheme = Page("Принципиальная схема", sheet.format, Drawing(), scheme=True)
     spec = _spec_pages(sheet)
     tail = []
-    plan = roomplan.make_plan(sheet)
+    plan = sheet.plan
     if plan:
         tail.append(_plan_page(sheet, plan))
     listing: list[tuple[str, str, str]] = [("1", "Общие данные", ""), ("2", scheme.title, "")]

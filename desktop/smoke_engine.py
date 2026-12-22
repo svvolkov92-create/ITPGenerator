@@ -60,6 +60,11 @@ with tempfile.TemporaryDirectory() as d:
     pp = call("pump_protocol", model=model, path=str(Path(d) / "Насосы.docx"))
     assert Path(pp["path"]).stat().st_size > 0
     print("pump_select, pump_protocol ok", pp["count"])
+    vs = call("valve_select", model=model)
+    assert any(m["best"] for x in vs["items"] for m in x["models"])
+    vp = call("valve_protocol", model=model, path=str(Path(d) / "Клапаны.docx"))
+    assert Path(vp["path"]).stat().st_size > 0
+    print("valve_select, valve_protocol ok", vp["count"])
     rel = call("release", model=model, project={"ver": 1}, folder=d, name="Комплект версия 1")
     assert len(rel["files"]) >= 5 and all(Path(f).exists() for f in rel["files"])
     print("release ok", len(rel["files"]))

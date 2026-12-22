@@ -1,0 +1,407 @@
+{
+ "note": "kvs — м³/ч; pn — МПа; z — коэффициент начала кавитации; dp_max — наибольший перепад, который закрывает привод, бар; у блоков AFP-R lo, hi — настройка, кПа; у RSV — настройка, МПа. mass — кг.",
+ "vendor": "Ридан",
+ "valve": {
+  "series": "VFM-2R",
+  "title": "Клапаны регулирующие седельные фланцевые",
+  "t_max": 150,
+  "source": "Техническое описание VFM-2R и карточки изделий ridan.ru",
+  "url": "https://ridan.ru/catalog/158/klapan-reguliruyushhii-vfm-2r-flancevyi-ridan",
+  "models": [
+   {
+    "model": "VFM-2R DN 15 Kvs 0,25",
+    "dn": 15,
+    "kvs": 0.25,
+    "code": "065B3050R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 16,
+    "mass": 3.4,
+    "drive": "ARV(E)-1000R с адаптером 065Z0311R"
+   },
+   {
+    "model": "VFM-2R DN 15 Kvs 0,4",
+    "dn": 15,
+    "kvs": 0.4,
+    "code": "065B3051R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 16,
+    "mass": 3.4,
+    "drive": "ARV(E)-1000R с адаптером 065Z0311R"
+   },
+   {
+    "model": "VFM-2R DN 15 Kvs 0,63",
+    "dn": 15,
+    "kvs": 0.63,
+    "code": "065B3052R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 16,
+    "mass": 3.4,
+    "drive": "ARV(E)-1000R с адаптером 065Z0311R"
+   },
+   {
+    "model": "VFM-2R DN 15 Kvs 1",
+    "dn": 15,
+    "kvs": 1.0,
+    "code": "065B3053R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 16,
+    "mass": 3.4,
+    "drive": "ARV(E)-1000R с адаптером 065Z0311R"
+   },
+   {
+    "model": "VFM-2R DN 15 Kvs 1,6",
+    "dn": 15,
+    "kvs": 1.6,
+    "code": "065B3054R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 16,
+    "mass": 3.4,
+    "drive": "ARV(E)-1000R с адаптером 065Z0311R"
+   },
+   {
+    "model": "VFM-2R DN 15 Kvs 2,5",
+    "dn": 15,
+    "kvs": 2.5,
+    "code": "065B3055R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 16,
+    "mass": 3.4,
+    "drive": "ARV(E)-1000R с адаптером 065Z0311R"
+   },
+   {
+    "model": "VFM-2R DN 15 Kvs 4",
+    "dn": 15,
+    "kvs": 4.0,
+    "code": "065B3056R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 16,
+    "mass": 3.4,
+    "drive": "ARV(E)-1000R с адаптером 065Z0311R"
+   },
+   {
+    "model": "VFM-2R DN 20 Kvs 6,3",
+    "dn": 20,
+    "kvs": 6.3,
+    "code": "065B3057R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 16,
+    "mass": 4.23,
+    "drive": "ARV(E)-1000R с адаптером 065Z0311R"
+   },
+   {
+    "model": "VFM-2R DN 25 Kvs 10",
+    "dn": 25,
+    "kvs": 10.0,
+    "code": "065B3058R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 16,
+    "mass": 4.65,
+    "drive": "ARV(E)-1000R с адаптером 065Z0311R"
+   },
+   {
+    "model": "VFM-2R DN 32 Kvs 16",
+    "dn": 32,
+    "kvs": 16.0,
+    "code": "065B3059R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 16,
+    "mass": 8.4,
+    "drive": "ARV(E)-1000R с адаптером 065Z0311R"
+   },
+   {
+    "model": "VFM-2R DN 40 Kvs 25",
+    "dn": 40,
+    "kvs": 25.0,
+    "code": "065B3060R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 16,
+    "mass": 9.24,
+    "drive": "ARV(E)-1000R с адаптером 065Z0311R"
+   },
+   {
+    "model": "VFM-2R DN 50 Kvs 40",
+    "dn": 50,
+    "kvs": 40.0,
+    "code": "065B3061R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 16,
+    "mass": 10.91,
+    "drive": "ARV(E)-1000R с адаптером 065Z0311R"
+   },
+   {
+    "model": "VFM-2R DN 65 Kvs 55",
+    "dn": 65,
+    "kvs": 55.0,
+    "code": "065B3500R",
+    "pn": 1.6,
+    "z": 0.45,
+    "dp_max": 8,
+    "mass": 15.4,
+    "drive": "AMV(E)-1800R"
+   },
+   {
+    "model": "VFM-2R DN 80 Kvs 100",
+    "dn": 80,
+    "kvs": 100.0,
+    "code": "065B3501R",
+    "pn": 1.6,
+    "z": 0.4,
+    "dp_max": 8,
+    "mass": 20,
+    "drive": "AMV(E)-1800R"
+   },
+   {
+    "model": "VFM-2R DN 100 Kvs 160",
+    "dn": 100,
+    "kvs": 160.0,
+    "code": "065B3502R",
+    "pn": 1.6,
+    "z": 0.35,
+    "dp_max": 8,
+    "mass": 26,
+    "drive": "AMV(E)-3000R"
+   },
+   {
+    "model": "VFM-2R DN 125 Kvs 250",
+    "dn": 125,
+    "kvs": 250.0,
+    "code": "065B3503R",
+    "pn": 1.6,
+    "z": 0.35,
+    "dp_max": 8,
+    "mass": 39.5,
+    "drive": "AMV(E)-3000R"
+   },
+   {
+    "model": "VFM-2R DN 150 Kvs 320",
+    "dn": 150,
+    "kvs": 320.0,
+    "code": "065B3504R",
+    "pn": 1.6,
+    "z": 0.35,
+    "dp_max": 8,
+    "mass": 52.5,
+    "drive": "AMV(E)-3000R"
+   }
+  ]
+ },
+ "rdd": {
+  "series": "VFG-2R + AFP-R",
+  "title": "Регуляторы перепада давления: клапан и регулирующий блок",
+  "t_max": 150,
+  "source": "Техническое описание AFP-R/VFG-2R",
+  "url": "https://www.c-o-k.ru/library/instructions/ridan/avtomatika-regulyatory-moduli-termostaty/33709/120062.pdf",
+  "models": [
+   {
+    "model": "VFG-2R DN 15 Kvs 4",
+    "dn": 15,
+    "kvs": 4.0,
+    "code": "065B2388R",
+    "pn": 1.6,
+    "z": 0.6,
+    "mass": 6.2
+   },
+   {
+    "model": "VFG-2R DN 20 Kvs 6,3",
+    "dn": 20,
+    "kvs": 6.3,
+    "code": "065B2389R",
+    "pn": 1.6,
+    "z": 0.6,
+    "mass": 6.7
+   },
+   {
+    "model": "VFG-2R DN 25 Kvs 8",
+    "dn": 25,
+    "kvs": 8.0,
+    "code": "065B2390R",
+    "pn": 1.6,
+    "z": 0.6,
+    "mass": 9.7
+   },
+   {
+    "model": "VFG-2R DN 32 Kvs 16",
+    "dn": 32,
+    "kvs": 16.0,
+    "code": "065B2391R",
+    "pn": 1.6,
+    "z": 0.55,
+    "mass": 13
+   },
+   {
+    "model": "VFG-2R DN 40 Kvs 20",
+    "dn": 40,
+    "kvs": 20.0,
+    "code": "065B2392R",
+    "pn": 1.6,
+    "z": 0.55,
+    "mass": 14
+   },
+   {
+    "model": "VFG-2R DN 50 Kvs 32",
+    "dn": 50,
+    "kvs": 32.0,
+    "code": "065B2393R",
+    "pn": 1.6,
+    "z": 0.5,
+    "mass": 17
+   },
+   {
+    "model": "VFG-2R DN 65 Kvs 50",
+    "dn": 65,
+    "kvs": 50.0,
+    "code": "065B2394R",
+    "pn": 1.6,
+    "z": 0.5,
+    "mass": 29
+   },
+   {
+    "model": "VFG-2R DN 80 Kvs 80",
+    "dn": 80,
+    "kvs": 80.0,
+    "code": "065B2395R",
+    "pn": 1.6,
+    "z": 0.45,
+    "mass": 33
+   },
+   {
+    "model": "VFG-2R DN 100 Kvs 125",
+    "dn": 100,
+    "kvs": 125.0,
+    "code": "065B2396R",
+    "pn": 1.6,
+    "z": 0.4,
+    "mass": 60
+   },
+   {
+    "model": "VFG-2R DN 125 Kvs 160",
+    "dn": 125,
+    "kvs": 160.0,
+    "code": "065B2397R",
+    "pn": 1.6,
+    "z": 0.35,
+    "mass": 70
+   },
+   {
+    "model": "VFG-2R DN 150 Kvs 280",
+    "dn": 150,
+    "kvs": 280.0,
+    "code": "065B2398R",
+    "pn": 1.6,
+    "z": 0.3,
+    "mass": 80
+   }
+  ],
+  "blocks": [
+   {
+    "code": "003G1018R",
+    "lo": 5,
+    "hi": 35,
+    "area": 630,
+    "pn": 1.6,
+    "mass": 28
+   },
+   {
+    "code": "003G1017R",
+    "lo": 10,
+    "hi": 70,
+    "area": 250,
+    "pn": 2.5,
+    "mass": 13
+   },
+   {
+    "code": "003G1016R",
+    "lo": 15,
+    "hi": 150,
+    "area": 250,
+    "pn": 2.5,
+    "mass": 13
+   },
+   {
+    "code": "003G1015R",
+    "lo": 50,
+    "hi": 300,
+    "area": 80,
+    "pn": 2.5,
+    "mass": 7.5
+   },
+   {
+    "code": "003G1014R",
+    "lo": 100,
+    "hi": 600,
+    "area": 80,
+    "pn": 2.5,
+    "mass": 7.5
+   }
+  ]
+ },
+ "safety": {
+  "series": "RSV",
+  "title": "Клапаны предохранительные муфтовые",
+  "t_max": 150,
+  "source": "Каталог ridan.ru, серия RSV: диаметра седла и коэффициента расхода в открытых данных нет",
+  "url": "https://ridan.ru/catalog/1486/predoxranitelnye-klapany-rsv",
+  "models": [
+   {
+    "model": "RSV DN 15",
+    "dn": 15,
+    "code": "082X4320R",
+    "pn": 1.6,
+    "lo": 0.2,
+    "hi": 1.6
+   },
+   {
+    "model": "RSV DN 20",
+    "dn": 20,
+    "code": "082X4321R",
+    "pn": 1.6,
+    "lo": 0.2,
+    "hi": 1.6
+   },
+   {
+    "model": "RSV DN 25",
+    "dn": 25,
+    "code": "082X4322R",
+    "pn": 1.6,
+    "lo": 0.2,
+    "hi": 1.6
+   },
+   {
+    "model": "RSV DN 32",
+    "dn": 32,
+    "code": "082X4323R",
+    "pn": 1.6,
+    "lo": 0.2,
+    "hi": 1.6
+   },
+   {
+    "model": "RSV DN 40",
+    "dn": 40,
+    "code": "082X4324R",
+    "pn": 1.6,
+    "lo": 0.2,
+    "hi": 1.6
+   },
+   {
+    "model": "RSV DN 50",
+    "dn": 50,
+    "code": "082X4325R",
+    "pn": 1.6,
+    "lo": 0.2,
+    "hi": 1.6
+   }
+  ]
+ }
+}

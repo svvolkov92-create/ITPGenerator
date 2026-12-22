@@ -60,7 +60,11 @@ def test_roundtrip_proposals(sheet, tmp_path):
     assert all(p["status"] == "empty" for p in out["positions"] if p is not hx)
 
 
-def test_bad_answers_flagged(sheet, tmp_path):
+def test_bad_answers_flagged(tmp_path):
+    m = load_model(NODATA)
+    for c in m.circuits:                   # без объёмов подача подпитки не считается — на насос нужен опросный лист
+        c.volume_l = None
+    sheet = build_sheet(m, ROOT)
     path = tmp_path / "ol.xlsx"
     write_questionnaires(sheet.spec, path, sheet.model, "0.7")
     fill(path, {"G": "0,5", "H": "5", "F": 1, "DP_HX": "60", "GMAX": "2"})
@@ -99,7 +103,7 @@ def test_lost_elements_and_legacy(sheet, tmp_path):
     del wb["_itp"]
     name = wb.sheetnames[1]
     for row in wb[name].iter_rows():
-        if row[1].value == "Тип, марка насоса":
+        if str(row[1].value).startswith("Тип, марка "):
             row[2].value = "Старый ответ"
     wb.save(path)
     sheets, legacy = an.read_answers(path)

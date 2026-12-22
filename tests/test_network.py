@@ -96,9 +96,9 @@ def test_spare_branch_and_makeup():
     assert spare and all(r.flow == s.net.runs[r.twin].flow and r.note.startswith("резервная") for r in spare)
     mu = [r for r in s.net.runs if r.module == "MU" and r.twin is None]
     trunk = max(mu, key=lambda r: r.flow["P1"][0])
-    assert trunk.flow["P1"][0] == pytest.approx(s.hydro.g_makeup)
+    assert trunk.flow["P1"][0] == pytest.approx(s.hydro.g_fill)
     feeds = [r for r in mu if r.end.startswith("переход")]
-    assert sum(r.flow["P1"][0] for r in feeds) == pytest.approx(s.hydro.g_makeup)
+    assert sum(r.flow["P1"][0] for r in feeds) == pytest.approx(s.hydro.g_fill)
 
 
 @pytest.mark.parametrize("rows", ["1", "2"])

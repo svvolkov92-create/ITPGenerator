@@ -121,6 +121,7 @@ def pick_map(sheet: Sheet, margin: float = MARGIN) -> dict:
         e["segs"] += [[round(a[0], 2), round(a[1], 2), round(b[0], 2), round(b[1], 2)] for a, b in p.segments()]
     if sheet.net:
         sizes = {run.id: _run_dn(sheet, run) for run in sheet.net.runs}
+        sizes.update({p.run.id: p.dn for p in (sheet.pipes.pipes if sheet.pipes else []) if p.dn})
         for run in sorted(sheet.net.runs, key=lambda r: r.twin is not None):     # резервные ветви — в конце
             if run.segs:
                 own = sizes[run.id] or (sizes[run.twin] if run.twin is not None else 0)

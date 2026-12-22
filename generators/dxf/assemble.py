@@ -10,7 +10,7 @@ from typing import Any
 
 import numpy as np
 
-from . import album, fontmetrics
+from . import album, fontmetrics, piping, roomplan
 from .analysis import Analysis, analyse
 from .calcparams import Hydro, element_calc, f
 from .drawing import Drawing, InsertP, PolyP, TextP
@@ -71,6 +71,8 @@ class Sheet:
     branch_dn: dict[tuple[str, str], str] = field(default_factory=dict)   # (модуль, код) → «DN …» по арматуре
     net: Network | None = None                                 # участки труб с расходом и температурой (network.py)
     run_dn: dict[int, str] = field(default_factory=dict)        # участок → «DN …» по подобранной арматуре
+    plan: roomplan.Plan | None = None                          # план помещения (roomplan.py)
+    pipes: piping.Piping | None = None                        # длины, потери, изоляция труб (piping.py)
     rows: int = 1                                              # модули в один или два ряда (ГВС — во втором)
 
     def pipe_layer(self, code: str) -> str:
@@ -303,6 +305,7 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
     apply_equipment(sheet.d, model)
     _build_network(sheet)
     _dn_from_equipment(sheet)
+    _pipes(sheet)
     _apply_calc(sheet)
     for t in sheet.d.texts:                 # подписи, сдвинутые вручную
         lx, ly = model.scheme.shifts.get(t.meta.get("label", ""), (0.0, 0.0))
@@ -313,10 +316,14 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
     _parameter_table(sheet)
     # шаг 8: позиции по спецификации
     sheet.spec = build_spec(sheet.d, man)
+    if sheet.pipes:
+        sheet.spec += piping.spec_rows(sheet.pipes, model, len(sheet.spec))
     pos_by_key = {i.meta.get("key"): i.attrs.get("POS", "") for i in sheet.d.inserts if i.meta.get("key")}
     for t in sheet.d.texts:
         if t.meta.get("pos_of"):
             t.text = pos_by_key.get(t.meta["pos_of"], "")
+    for it in sheet.plan.items if sheet.plan else []:
+        it.pos = pos_by_key.get(it.eq_key, "")
     # шаг 9: выноски
     sheet.leaders = place_leaders(sheet.d, man, _obstacles(sheet), sheet.warnings, model.scheme.shifts)
     # лист: формат ГОСТ 2.301, рамка и основная надпись (ГОСТ Р 21.101, форма 3)
@@ -426,6 +433,15 @@ def _build_network(sheet: Sheet) -> None:
                 ins.meta["flow"] = (g, t, f"участок «{run.start} → {run.end}», режим {regime}"
                                     + (f"; {run.note}" if run.note else ""))
                 ins.meta["t_max"] = run.t_max
+
+
+def _pipes(sheet: Sheet) -> None:
+    """Длины, потери и изоляция участков; потери с известными длинами заменяют в расчёте настройку."""
+    sheet.plan = roomplan.make_plan(sheet)
+    sheet.pipes = piping.build(sheet, sheet.plan)
+    if sheet.pipes.losses:
+        sheet.hydro = Hydro(sheet.model, sheet.pipes.losses)
+        sheet.analysis = analyse(sheet.hydro)
 
 
 OWN_DN = {"ITP_KLAPAN_REG_M", "ITP_KLAPAN_3H_M", "ITP_RDD", "ITP_KLAPAN_PRED", "ITP_SPUSKNIK", "ITP_RASHODOMER",
