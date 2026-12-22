@@ -636,9 +636,21 @@ class Hydro:
             if q1 <= 0:
                 z.warnings.append(f"{z.name}: обратная вода отопления в точке излома ({f(t_ret, 1)} °C) не греет "
                                   "холодную воду — I ступень не работает, вся нагрузка на II ступени.")
+        for z in zones.values():          # патрубки I ступени: через неё идёт вся обратная вода и в Р1
+            z.hx["hx_stage1"].g_heat_max = max(self.stage1_flow(z.id, r, zones) for r in ("P1", "P2"))
         if t_out - tc < 1.0:
             self.warnings.append(f"I ступень ГВС: обратной воды отопления недостаточно — по балансу на выходе "
                                  f"{f(t_out, 1)} °C при холодной {f(tc, 0)} °C.")
+
+    def stage1_flow(self, zone: str, regime: str, zones: dict[str, ZoneCalc] | None = None) -> float:
+        """Греющая вода через I ступень зоны, т/ч: обратная вода отопления и всех II ступеней, доля — по нагрузке."""
+        zs = zones if zones is not None else self.zones
+        total = sum(cc.regimes[regime].g_net for cc in self.circ.values() if regime in cc.regimes)
+        total += sum(z.g_net_p1 if regime == "P1" else z.g_net_break for z in zs.values())
+        q1 = {k: z.hx["hx_stage1"].q for k, z in zs.items()}
+        if not sum(q1.values()):
+            q1 = {k: z.q_hx for k, z in zs.items()}
+        return total * q1[zone] / sum(q1.values())
 
     def summer(self) -> tuple[float, bool]:
         """τ1 летом и задана ли она в ТУ (иначе — точка излома графика)."""
@@ -1019,6 +1031,10 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
     blk = ins.block
     marka = eq.get("MARKA") or ins.attrs.get("MARKA", "")
 
+    def flow_here() -> tuple[float | None, float | None, str]:
+        """Расход и температура на участке трубы, где стоит элемент (network.py)."""
+        return ins.meta.get("flow") or h.flow(module, code or "")
+
     def attr(k: str) -> str:
         return ins.attrs.get(k, "") or eq.get(k, "")
 
@@ -1026,7 +1042,7 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
         rows: list[Row] = []
         if not code:
             return rows
-        g, t, why = h.flow(module, code)
+        g, t, why = flow_here()
         rows.append(Row("Трубопровод", code))
         if g:
             rows.append(Row(g_label, f"{f(g, 2)} т/ч", "calc", why))
@@ -1162,7 +1178,7 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
                                     else Row("Мощность N", "—", "none")]))
         if g:
             e.fill["G"] = f(g, 1)
-        g_pipe, t_pipe, _ = h.flow(module, code) if code else (None, None, "")
+        g_pipe, t_pipe, _ = flow_here() if code else (None, None, "")
         if g_pipe:
             e.fill["DN"] = str(dn_for(g_pipe, s.v_max, t_pipe or 60) or "")
         if head:
@@ -1328,11 +1344,11 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
         e.kind = "generic"
         rows = [Row("Трубопровод", code or "—")]
         if code:
-            g, t, why = h.flow(module, code)
+            g, t, why = flow_here()
             rows.append(Row("Температура среды", f"{f(t, 0)} °C", "calc", why) if t is not None
                         else Row("Температура среды", "—", "none"))
             if t is not None and blk == "ITP_TERMOMETR":
-                t_max = max(t, h.net_design()[0]) if code == "Т1" else t
+                t_max = max(t, ins.meta.get("t_max") or t, h.net_design()[0] if code == "Т1" else t)
                 need = next((sc for sc in SCALES_C if t_max <= 0.9 * sc), SCALES_C[-1])
                 scale = range_max(attr("DIAP"))
                 if not scale:
@@ -1378,7 +1394,7 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
     else:
         rows = pipe_rows()
         if code:
-            g, t, _ = h.flow(module, code)
+            g, t, _ = flow_here()
             if blk == "ITP_SPUSKNIK":
                 pipe_dn = dn_for(g, s.v_max, t or 60)
                 rows.append(dn_row(next((d for lim, d in DRAIN_DN if (pipe_dn or 0) <= lim), 100) if pipe_dn else None,

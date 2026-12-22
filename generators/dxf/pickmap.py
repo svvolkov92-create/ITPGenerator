@@ -9,8 +9,9 @@ from ezdxf.colors import aci2rgb
 
 from .answers import FIELDS, calc_hint, edit_codes
 from .assemble import OWN_DN, Sheet
-from .calcparams import velocity
+from .calcparams import dn_for, velocity
 from .geometry import Rect
+from .network import REGIMES, Run
 from .svgview import MARGIN
 
 SKIP = {"ITP_UZEL", "ITP_STRELKA", "ITP_MARKA_TRUB", "ITP_VYNOSKA"}
@@ -54,6 +55,39 @@ def spec_rows(sheet: Sheet) -> list[dict]:
     return out
 
 
+def _run_dn(sheet: Sheet, run: Run) -> int:
+    """DN участка по арматуре на нём (у клапанов и счётчиков — свой, по расчёту); 0 — арматуры нет."""
+    given = sheet.run_dn.get(run.id, "")
+    if given:
+        return int(given.split()[-1])
+    found = [int(r.value) for ins in run.inserts if ins.block not in OWN_DN and ins.meta.get("calc") is not None
+             for r in ins.meta["calc"].rows() if r.name == "Условный проход DN" and str(r.value).isdigit()]
+    return max(found, default=0)
+
+
+def _run_info(sheet: Sheet, run: Run, size: int) -> dict:
+    """Участок для карточки: откуда и куда, расход, температура и скорость по режимам, DN, элементы по ходу."""
+    g, t, regime = run.design()
+    if not size:                       # на участке нет арматуры: магистраль — по DN магистрали, иначе по скорости
+        main = sheet.dns.get(run.code, "") if "MAINS" in run.modules else ""
+        assert sheet.hydro is not None
+        size = int(main.split()[-1]) if main else dn_for(g, sheet.hydro.s.v_max, t if t is not None else 60) or 0
+
+    def speed(g_: float | None, t_: float | None) -> float | None:
+        return round(velocity(g_, size, t_ if t_ is not None else 60), 2) if g_ and size else None
+    regimes = [{"name": name, "g": round(rg, 3) if rg else None, "t": round(rt, 1) if rt is not None else None,
+                "v": speed(rg, rt)} for rid, name in REGIMES for rg, rt in [run.flow[rid]]]
+    items: dict[str, str] = {}
+    for ins in run.inserts:
+        pos = ins.attrs.get("POS", "")
+        if pos:
+            items.setdefault(pos, f"поз. {pos} {_short(sheet.man.block(ins.block).title)}")
+    return {"id": run.id, "module": run.module, "segs": [[round(v, 2) for v in s] for s in run.segs],
+            "from": run.start, "to": run.end, "note": run.note, "regime": regime, "regimes": regimes,
+            "g": round(g, 3) if g else None, "t": round(t, 1) if t is not None else None, "v": speed(g, t),
+            "dn": f"DN {size}" if size else "", "items": list(items.values())}
+
+
 def pick_map(sheet: Sheet, margin: float = MARGIN) -> dict:
     man = sheet.man
     fmt = sheet.format
@@ -78,54 +112,19 @@ def pick_map(sheet: Sheet, margin: float = MARGIN) -> dict:
             "calc": ins.meta["calc"].as_dict() if ins.meta.get("calc") is not None else None,
         })
     pipes: dict[str, dict] = {}
-    runs: dict[tuple[str, str], dict] = {}
-    hy = sheet.hydro
     for p in sheet.d.polys:
         if p.kind != "pipe" or not p.code:
             continue
         st = man.pipe_styles.get(p.code, {})
         e = pipes.setdefault(p.code, {"code": p.code, "name": st.get("name", ""), "dn": sheet.dns.get(p.code, ""),
                                       "color": _aci_hex(st.get("aci", 7)), "segs": [], "runs": []})
-        segs = [[round(a[0], 2), round(a[1], 2), round(b[0], 2), round(b[1], 2)] for a, b in p.segments()]
-        e["segs"] += segs
-        module = p.meta.get("module") or "MAINS"
-        run = runs.get((p.code, module))
-        if run is None:
-            run = runs[(p.code, module)] = {"module": module, "segs": [], "items": []}
-            if hy is not None:
-                g, t, note = hy.flow(module if module not in ("MAINS", "INLET") else "", p.code)
-                dn = sheet.branch_dn.get((module, p.code)) or sheet.dns.get(p.code, "")
-                run.update({"g": round(g, 3) if g else None, "t": round(t, 1) if t is not None else None,
-                            "note": note, "dn": dn})
-                dn_n = int("".join(ch for ch in str(dn) if ch.isdigit()) or 0)
-                if g and dn_n:
-                    run["v"] = round(velocity(g, dn_n, t if t is not None else 60), 2)
-            e["runs"].append(run)
-        run["segs"] += segs
-    el_dn: dict[tuple[str, str], int] = {}
-    for el in elements:          # арматура и приборы на участке — по порядку вдоль трубопровода
-        if not el["pipe"]:
-            continue
-        k = (el["pipe"], el["module"] or "MAINS")
-        run = runs.get(k)
-        if run is not None and el["pos"]:
-            run["items"].append([el["rect"][0], el["pos"], el["title"]])
-        if el["block"] not in OWN_DN:     # DN арматуры участка (у клапанов и счётчиков — свой, по расчёту)
-            for g in (el["calc"] or {}).get("groups", []):
-                for r in g["rows"]:
-                    if r["name"] == "Условный проход DN" and str(r["value"]).isdigit():
-                        el_dn[k] = max(el_dn.get(k, 0), int(r["value"]))
-    for (code, module), run in runs.items():
-        size = el_dn.get((code, module))
-        if (module, code) not in sheet.branch_dn and size and hy is not None:
-            run["dn"] = f"DN {size}"      # ответвление — по арматуре на нём, не по магистрали
-            if run.get("g"):
-                run["v"] = round(velocity(run["g"], size, run["t"] if run.get("t") is not None else 60), 2)
-    for run in runs.values():
-        uniq: dict[str, str] = {}
-        for _, pos, t in sorted(run["items"]):
-            uniq.setdefault(pos, f"поз. {pos} {_short(t)}")
-        run["items"] = list(uniq.values())
+        e["segs"] += [[round(a[0], 2), round(a[1], 2), round(b[0], 2), round(b[1], 2)] for a, b in p.segments()]
+    if sheet.net:
+        sizes = {run.id: _run_dn(sheet, run) for run in sheet.net.runs}
+        for run in sorted(sheet.net.runs, key=lambda r: r.twin is not None):     # резервные ветви — в конце
+            if run.segs:
+                own = sizes[run.id] or (sizes[run.twin] if run.twin is not None else 0)
+                pipes[run.code]["runs"].append(_run_info(sheet, run, own))
     return {"view": {"x0": -margin, "y1": h + margin, "w": w + 2 * margin, "h": h + 2 * margin},
             "format": fmt.name if fmt else "", "elements": elements, "pipes": list(pipes.values())}
 

@@ -10,7 +10,6 @@ const SchemeView = (() => {
   const STATUS = {ok: ['подобрано', 'p-ok'], pre: ['предварительно', 'p-pre'], none: ['нет данных', 'p-none']};
   /** «8,59 т/ч» → число и единица мельче: числа читаются столбиком, единица не спорит с числом. */
   const NU = /^([−\-]?\d[\d\s]*(?:,\d+)?(?:\s*(?:\/|…|–|→)\s*[−\-]?\d[\d\s]*(?:,\d+)?)*)\s+([^\d]{1,14})$/;
-  const MODN = {MAINS: 'магистраль ввода', INLET: 'ввод', GVS: 'ГВС', GVS2: 'ГВС, 2-я зона', MU: 'подпитка', AUTO: 'автоматика', METER: 'узел учёта'};
   const numUnit = v => { const m = NU.exec(String(v ?? '')); return m ? `${esc(m[1])}<small class="un">${esc(m[2])}</small>` : esc(v); };
 
   function draw(host, g, zoom) {
@@ -86,12 +85,12 @@ const SchemeView = (() => {
     if (best) return {type: 'el', key: best.e.key, rect: best.e.rect, e: best.e};
     return pipeAt(g, p, tol);
   }
-  /** Ближайший к точке участок трубопровода: трубопровод и его участок в модуле (контур, ГВС, магистраль). */
+  /** Ближайший к точке участок трубопровода — от тройника или аппарата до следующего. */
   function pipeAt(g, p, tol) {
     let near = null;
-    for (const pp of g.pick.pipes) for (const r of pp.runs || [{module: '', segs: pp.segs}]) for (const s of r.segs) {
+    for (const pp of g.pick.pipes) for (const r of pp.runs || [{id: '', segs: pp.segs}]) for (const s of r.segs) {
       const dd = segDist(p.x, p.y, s);
-      if (dd <= tol && (!near || dd < near.d)) near = {d: dd, sel: {type: 'pipe', code: pp.code, module: r.module, x: p.x, y: p.y, p: pp, run: r.segs === pp.segs ? null : r}};
+      if (dd <= tol && (!near || dd < near.d)) near = {d: dd, sel: {type: 'pipe', code: pp.code, id: r.id, x: p.x, y: p.y, p: pp, run: r.segs === pp.segs ? null : r}};
     }
     return near?.sel || null;
   }
@@ -102,7 +101,7 @@ const SchemeView = (() => {
       hover.f = 0;
       const p = sheetPoint(host, cx, cy);
       const s = p ? pipeAt(host._g, p, Math.max(0.8, 5 * p.mmPerPx)) : null;
-      const k = s ? `${s.code}|${s.module}` : '';
+      const k = s ? `${s.code}|${s.id}` : '';
       if (k === (host._hov?.k || '')) return;
       host._hov = s ? {k, run: s.run, p: s.p} : null;
       host.style.cursor = s ? 'pointer' : '';
@@ -115,7 +114,7 @@ const SchemeView = (() => {
     if (!host._g?.pick || !host.querySelector('svg')) return;
     const runs = [];
     if (host._sel?.type === 'pipe') runs.push([host._sel.run?.segs || host._sel.p.segs, 'on', host._sel.p.color]);
-    if (host._hov && !(host._sel?.type === 'pipe' && `${host._sel.code}|${host._sel.module}` === host._hov.k)) runs.push([host._hov.run?.segs || host._hov.p.segs, 'hov', host._hov.p.color]);
+    if (host._hov && !(host._sel?.type === 'pipe' && `${host._sel.code}|${host._sel.id}` === host._hov.k)) runs.push([host._hov.run?.segs || host._hov.p.segs, 'hov', host._hov.p.color]);
     if (!runs.length) return;
     const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('class', 'pk-trace');
@@ -134,7 +133,12 @@ const SchemeView = (() => {
     if (!g?.pick) return null;
     if (sel.type === 'pipe') {
       const p = g.pick.pipes.find(x => x.code === sel.code);
-      return p ? {...sel, p, run: (p.runs || []).find(r => r.module === sel.module) || null} : null;
+      if (!p) return null;
+      // номера участков при пересборке меняются: берём ближайший к месту щелчка, лучше — с теми же концами
+      const old = sel.run, same = (p.runs || []).filter(r => old && r.from === old.from && r.to === old.to && r.module === old.module);
+      let run = null, best = Infinity;
+      for (const r of same.length ? same : p.runs || []) for (const s of r.segs) { const d = segDist(sel.x, sel.y, s); if (d < best) { best = d; run = r; } }
+      return {...sel, p, run, id: run ? run.id : ''};
     }
     const cx = (sel.rect[0] + sel.rect[2]) / 2, cy = (sel.rect[1] + sel.rect[3]) / 2;
     let best = null;
@@ -197,14 +201,17 @@ const SchemeView = (() => {
     if (sel.type === 'pipe') {
       const pp = sel.p, r = sel.run, row = (n, v, s, f) => `<div class="kr ${s === 'calc' ? 'c' : ''}"${f ? ` title="${esc(f)}"` : ''}><span class="nm">${n}</span><span class="v">${numUnit(v)}</span>${srcChip(s)}</div>`;
       const n2 = v => Number.isFinite(v) ? String(v).replace('.', ',') : '—';
+      // расход, температура и скорость по режимам; режим с наибольшим расходом — расчётный, по нему DN
+      const regs = r => `<table class="pk-regs"><tr><th></th>${r.regimes.map(q => `<th class="${q.name === r.regime ? 'on' : ''}">${esc(q.name)}</th>`).join('')}</tr>${
+        [['Расход, т/ч', 'g'], ['Температура, °C', 't'], ['Скорость, м/с', 'v']].map(([n, k]) =>
+          `<tr><td>${n}</td>${r.regimes.map(q => `<td class="${q.name === r.regime ? 'on' : ''}">${n2(q[k])}</td>`).join('')}</tr>`).join('')}</table>`;
       return `<div class="kh"><i class="sw" style="background:${esc(pp.color || '#1b1a18')}"></i><b>Трубопровод ${esc(pp.code)}</b>${x}</div>
         <div class="kt">${esc(pp.name || 'Обозначение не из таблицы ГОСТ 21.205')}</div>
-        ${r ? `<div class="km">Участок: ${esc(MODN[r.module] || 'контур ' + r.module)}${r.note ? ' · ' + esc(r.note) : ''}</div>` : ''}
+        ${r ? `<div class="km pk-way"><span>${esc(r.from)}</span><i>→</i><span>${esc(r.to)}</span></div>` : ''}
         <div class="kg">Параметры участка</div>
-        ${r && Number.isFinite(r.g) ? row('Расход G', `${n2(r.g)} т/ч`, 'calc', 'Расход теплоносителя на участке по расчёту контура или ГВС') : ''}
-        ${r && Number.isFinite(r.t) ? row('Температура', `${n2(r.t)} °C`, 'calc', 'Расчётная температура воды на участке (Р1)') : ''}
-        ${row('Условный проход', (r?.dn || pp.dn) || '—', (r?.dn || pp.dn) ? 'pre' : 'none', 'Предварительно — по скорости воды не более заданной')}
-        ${r && Number.isFinite(r.v) ? row('Скорость', `${n2(r.v)} м/с`, 'calc', 'v = G / (ρ · π · d² / 4), d — внутренний диаметр') : ''}
+        ${r ? regs(r) : ''}
+        ${row('Условный проход', (r?.dn || pp.dn) || '—', (r?.dn || pp.dn) ? 'pre' : 'none', 'По арматуре на участке; если её нет — по магистрали или по скорости воды не более заданной')}
+        ${r?.note ? `<div class="kn">${esc(r.note[0].toUpperCase() + r.note.slice(1))}.</div>` : ''}
         ${r?.items?.length ? `<div class="kg">На участке, по ходу</div><div class="kit">${r.items.map(t => `<div>${esc(t)}</div>`).join('')}</div>` : ''}
         <div class="kn">Наведите на трубопровод — участок подсвечивается; щелчок — параметры.</div>`;
     }

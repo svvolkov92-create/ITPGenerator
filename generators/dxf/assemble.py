@@ -20,6 +20,7 @@ from .hydraulics import pipe_dns
 from .leaders import Obstacles, place_leaders
 from .manifest import Manifest
 from .model import Circuit, ProjectModel, pump_count
+from .network import Network
 from .router import PEND, Grid, RouteError, stub_out
 from .sheetformat import STAMP_W, SheetFormat, choose, frame
 from .spec import SpecRow, apply_equipment, build_spec
@@ -36,6 +37,7 @@ DEFAULT_LAYOUT = {
     "band_gap": 30,
     "row_gap": 22,             # от нижнего края первого ряда до магистралей второго
     "row2_main_step": 12,      # шаг магистралей второго ряда: на них нет арматуры, только обозначения
+    "makeup_lane": 8,          # полоса между вводом и первым модулем для спуска подпитки
     "riser_step": 8,           # шаг стояков, по которым магистрали переходят во второй ряд
     "text_height": 2.5,
     "marka_min_segment": 34,   # участок магистрали, на котором ставится обозначение в разрыве
@@ -67,6 +69,8 @@ class Sheet:
     analysis: Analysis | None = None                           # проверки режимов (analysis.py)
     hydro: Hydro | None = None                                 # предварительный расчёт (calcparams.py)
     branch_dn: dict[tuple[str, str], str] = field(default_factory=dict)   # (модуль, код) → «DN …» по арматуре
+    net: Network | None = None                                 # участки труб с расходом и температурой (network.py)
+    run_dn: dict[int, str] = field(default_factory=dict)        # участок → «DN …» по подобранной арматуре
     rows: int = 1                                              # модули в один или два ряда (ГВС — во втором)
 
     def pipe_layer(self, code: str) -> str:
@@ -234,6 +238,9 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
     row2 = [s for s in modular if rows == 2 and s["slot"] in ROW2_SLOTS]
     risers = sorted({mid for s in row2 for mid in s["mains"].values()}, key=lambda m: -mains[m]["y"])
     corridor = (len(risers) - 1) * layout["riser_step"] + 8 if risers else 0.0
+    # своя полоса для спуска подпитки: иначе он ложится на обратный трубопровод первого контура
+    band = any(s.get("band") == "bottom" for s in tmpl["slots"]) and any(c.independent for c in model.circuits)
+    lane = layout["makeup_lane"] if band else 0.0
 
     def place_row(slots: list[dict], row_mains: dict, y_mod: float, x_cursor: float, lead: float = 0.0) -> float:
         """Модули слотов цепочкой слева направо; lead — отступ перед первым модулем после ввода."""
@@ -264,7 +271,7 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
         return x_cursor
 
     # шаги 1–3: слоты шаблона, модули цепочками вдоль трубопроводов
-    place_row([s for s in modular if s not in row2], mains, y_mod, x_cursor, corridor)
+    place_row([s for s in modular if s not in row2], mains, y_mod, x_cursor, corridor + lane)
     riser_x0 = snap_up(sheet.boxes["inlet"][0].x1 + 6, grid) if sheet.boxes.get("inlet") else 0.0
 
     # полоса подпитки внизу листа
@@ -294,6 +301,7 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
     # автоматика и учёт: устройства над магистралями
     _place_automation(sheet, mains)
     apply_equipment(sheet.d, model)
+    _build_network(sheet)
     _dn_from_equipment(sheet)
     _apply_calc(sheet)
     for t in sheet.d.texts:                 # подписи, сдвинутые вручную
@@ -351,6 +359,8 @@ def _place_on_sheet(sheet: Sheet) -> None:
     dx, dy = round(dx / g) * g, round(dy / g) * g      # сдвиг кратен шагу сетки размещения
     sheet.d = sheet.d.shifted(dx, dy)
     sheet.leaders = sheet.leaders.shifted(dx, dy)
+    if sheet.net:
+        sheet.net.shift(dx, dy)
     sheet.boxes = {k: [r.shift(dx, dy) for r in v] for k, v in sheet.boxes.items()}
     sheet.module_boxes = {k: r.shift(dx, dy) for k, r in sheet.module_boxes.items()}
     sheet.format = fmt
@@ -405,6 +415,19 @@ def _draw_mains(sheet: Sheet, mains: dict) -> None:
                                                {"module": "MAINS"}))
 
 
+def _build_network(sheet: Sheet) -> None:
+    """Участки труб между тройниками и аппаратами; каждому элементу — расход и температура его участка."""
+    assert sheet.hydro is not None
+    sheet.net = Network(sheet.d, sheet.man, sheet.hydro)
+    for run in sheet.net.runs:
+        g, t, regime = run.design()
+        for ins in run.inserts:
+            if g:
+                ins.meta["flow"] = (g, t, f"участок «{run.start} → {run.end}», режим {regime}"
+                                    + (f"; {run.note}" if run.note else ""))
+                ins.meta["t_max"] = run.t_max
+
+
 OWN_DN = {"ITP_KLAPAN_REG_M", "ITP_KLAPAN_3H_M", "ITP_RDD", "ITP_KLAPAN_PRED", "ITP_SPUSKNIK", "ITP_RASHODOMER",
           "ITP_VODOSCHETCHIK"}   # DN по своему расчёту, а не по трубопроводу
 
@@ -414,12 +437,15 @@ def _dn_from_equipment(sheet: Sheet) -> None:
     Учитывается по модулю: ответвление контура на сеть (Т1 в модуле C2) — не магистраль Т1."""
     found: dict[str, int] = {}
     local: dict[tuple[str, str], int] = {}
+    by_run: dict[int, int] = {}
     for ins in sheet.d.inserts:
         code, dn = ins.meta.get("pipe"), ins.attrs.get("DN", "")
         if code and dn.isdigit() and ins.block not in OWN_DN:
             found[code] = max(found.get(code, 0), int(dn))
             k = (ins.meta.get("module", ""), code)
             local[k] = max(local.get(k, 0), int(dn))
+            if "run" in ins.meta:
+                by_run[ins.meta["run"]] = max(by_run.get(ins.meta["run"], 0), int(dn))
     for code, size in found.items():
         if code in ("Т1", "Т2"):            # магистраль — по арматуре ввода, ответвления не в счёт
             if ("INLET", code) in local:
@@ -428,6 +454,11 @@ def _dn_from_equipment(sheet: Sheet) -> None:
         sheet.dns[code] = f"DN {size}"
     for k, size in local.items():
         sheet.branch_dn[k] = f"DN {size}"
+    assert sheet.net is not None
+    for run in sheet.net.runs:              # у резервной ветви без своей арматуры — DN рабочей
+        size = by_run.get(run.id) or (by_run.get(run.twin, 0) if run.twin is not None else 0)
+        if size:
+            sheet.run_dn[run.id] = f"DN {size}"
     for t in sheet.d.texts:
         k = (t.meta.get("module", ""), t.meta.get("pipe"))
         if t.meta.get("dn_line") and k in sheet.branch_dn:
@@ -445,8 +476,7 @@ def _apply_calc(sheet: Sheet) -> None:
             continue
         bd = sheet.man.block(ins.block)
         ec = element_calc(ins, sheet.hydro, bd.title)
-        code = ins.meta.get("pipe")
-        branch = sheet.branch_dn.get((ins.meta.get("module", ""), code or ""))
+        branch = sheet.run_dn.get(ins.meta.get("run", -1))
         if "DN" in ec.fill and branch and ins.block not in OWN_DN:
             ec.fill["DN"] = branch.split()[-1]
             for r in ec.rows():

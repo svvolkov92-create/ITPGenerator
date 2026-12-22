@@ -10,7 +10,7 @@ import ezdxf
 
 from . import fontmetrics
 from .assemble import Sheet
-from .drawing import InsertP, TextP
+from .drawing import InsertP, PolyP, TextP
 from .geometry import Rect
 from .leaders import Obstacles
 
@@ -221,6 +221,9 @@ def run_checks(sheet: Sheet, dxf_path: Path | None = None) -> Protocol:
         n = len(doc.modelspace())
         pr.add(f"DXF открывается, audit без ошибок ({n} объектов, {doc.dxfversion})", errs,
                [f"audit исправил: {f.message}" for f in aud.fixes])
+
+    # 7. два трубопровода не идут по одной линии: на чертеже их не различить
+    pr.add("Трубопроводы не накладываются друг на друга", _overlapped(pipe_polys))
     return pr
 
 
@@ -228,6 +231,28 @@ def _txt(t: TextP | InsertP) -> str:
     if isinstance(t, TextP):
         return t.text
     return t.attrs.get("POS") or t.attrs.get("CODE", "")
+
+
+def _overlapped(polys: list[PolyP]) -> list[str]:
+    """Наложения отрезков разных трубопроводов: отрезки одной прямой сравниваются по порядку вдоль неё."""
+    lines: dict[tuple[int, float], list[tuple[float, float, PolyP]]] = {}
+    for p in polys:
+        for a, b in p.segments():
+            k = 0 if abs(a[0] - b[0]) < 1e-6 else 1        # 0 — вертикаль, 1 — горизонталь
+            lo, hi = sorted((a[1 - k], b[1 - k]))
+            if abs(a[k] - b[k]) < 1e-6 and hi - lo > 0.01:
+                lines.setdefault((k, round(a[k], 2)), []).append((lo, hi, p))
+    errs = []
+    for (k, at), segs in lines.items():
+        segs.sort(key=lambda s: s[:2])
+        _, reach, last = segs[0]
+        for lo, hi, p in segs[1:]:
+            if lo < reach - 0.01:
+                errs.append(f"{last.code} ({last.meta.get('module')}) и {p.code} ({p.meta.get('module')}) идут "
+                            f"по одной линии {'xy'[k]} = {at:g}, {min(hi, reach) - lo:g} мм")
+            if hi > reach:
+                reach, last = hi, p
+    return errs
 
 
 def _on_seg(q, a, b, tol: float = 1e-3) -> bool:
