@@ -17,7 +17,20 @@ LIGHT = {"ink": "#1b1a18", "mut": "#68655f", "ln": "#dedcd7", "acc": "#e8731a", 
          "pick": "#2f5fa8", "sf": "#ffffff", "ok-bg": "#dcefdd", "err-bg": "#fbdfdc", "sf2": "#ecebe7"}
 # в чертёжном шрифте ГОСТ 2.304 (ТТФ библиотеки) этих знаков нет
 NO_GLYPH = str.maketrans({"³": "3", "²": "2", "−": "-", "—": "-"})
+FALLBACK_FONTS = ("arial.ttf", "Arial.ttf", "segoeui.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf")
 CHAR_W = 0.56                 # средняя ширина знака в долях кегля
+
+
+def chart_font(own: Path | None) -> str | None:
+    """Шрифт подписей в PNG: чертёжный, а если его на компьютере нет — системный (Arial в Windows)."""
+    from PIL import ImageFont
+    for name in ([str(own)] if own else []) + list(FALLBACK_FONTS):
+        try:
+            ImageFont.truetype(name, 12)
+            return name
+        except OSError:
+            continue
+    return None
 
 
 class Canvas:
@@ -65,7 +78,7 @@ class Canvas:
                            f'{size:g}px{";font-weight:600" if bold else ""}">{escape(s)}</text>')
         return "".join(out) + "</svg>"
 
-    def png(self, font: Path, scale: float = 2.5) -> bytes:
+    def png(self, font: str, scale: float = 2.5) -> bytes:
         from PIL import Image, ImageDraw, ImageFont
         img = Image.new("RGB", (round(self.w * scale), round(self.h * scale)), "white")
         d = ImageDraw.Draw(img)
@@ -100,8 +113,9 @@ class Canvas:
                 d.ellipse([x * scale - R, y * scale - R, x * scale + R, y * scale + R], fill=LIGHT[c])
             else:
                 _, x, y, s, size, c, anchor, _bold = it
-                px = round(size * scale * 1.12)        # чертёжный шрифт уже экранного — чуть крупнее
-                ft = fonts.setdefault(px, ImageFont.truetype(str(font), px))
+                # чертёжный шрифт уже экранного — чуть крупнее, системный — чуть мельче
+                px = round(size * scale * (1.12 if "GOST" in font else 0.95))
+                ft = fonts.setdefault(px, ImageFont.truetype(font, px))
                 d.text((x * scale, y * scale), s.translate(NO_GLYPH), fill=LIGHT[c], font=ft,
                        anchor={"start": "ls", "middle": "ms", "end": "rs"}[anchor])
         buf = BytesIO()

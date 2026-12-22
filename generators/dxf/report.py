@@ -14,7 +14,7 @@ from xml.sax.saxutils import escape
 
 from .analysis import dp_allow_text
 from .calcparams import ElementCalc, f
-from .charts import Canvas, meter_chart, piezo_chart, pump_chart
+from .charts import Canvas, chart_font, meter_chart, piezo_chart, pump_chart
 
 SRC = {"calc": "расчёт", "pre": "оценка", "tu": "ТУ", "cfg": "настройка", "pick": "подбор", "ref": "справочник",
        "none": "нет данных", "in": "исходные данные"}
@@ -139,7 +139,7 @@ def _v(x: Any, d: int = 2, unit: str = "") -> str:
 
 def _regimes(doc: Docx, sheet: Any) -> None:
     """Проверки режимов: ГВС, пьезометр, насосы, кавитация, расходомер — с графиками, как в программе."""
-    a, hy, font = sheet.analysis, sheet.hydro, sheet.man.font_path
+    a, hy, font = sheet.analysis, sheet.hydro, chart_font(sheet.man.font_path)
 
     def chart(c: Canvas | None, caption: str) -> None:
         if c is None or font is None:
@@ -147,6 +147,8 @@ def _regimes(doc: Docx, sheet: Any) -> None:
         doc.image(c.png(font), c.w, c.h, caption)
         doc.p(caption, center=True, italic=True, size=18)
     doc.h("4. Проверка режимов")
+    if font is None:
+        doc.p("Графики не вставлены: на компьютере нет ни чертёжного шрифта, ни Arial.", italic=True)
     n = 0
 
     def sub(title: str) -> None:
