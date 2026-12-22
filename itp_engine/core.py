@@ -174,9 +174,6 @@ class Engine:
         return tasks.changed_elements(self._sheet(_model(old)), self._sheet(_model(new)))
 
     # ------------------------------------------------------------------ обновление программы
-    def update_check(self) -> dict:
-        return self._update(update.check)
-
     def update_get(self, version: str) -> dict:
         return self._update(lambda: update.download(version))
 
@@ -387,7 +384,7 @@ class Engine:
                                                     "import_questionnaires": self.import_questionnaires,
                                                     "render": self.render, "page": self.page,
                                                     "tasks_issue": self.tasks_issue, "tasks_diff": self.tasks_diff,
-                                                    "changes": self.changes, "update_check": self.update_check,
+                                                    "changes": self.changes,
                                                     "update_get": self.update_get, "update_run": self.update_run,
                                                     "report": self.report,
                                                     "release": self.release,

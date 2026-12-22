@@ -58,6 +58,17 @@ with tempfile.TemporaryDirectory() as d:
     rel = call("release", model=model, project={"ver": 1}, folder=d, name="Комплект версия 1")
     assert len(rel["files"]) >= 5 and all(Path(f).exists() for f in rel["files"])
     print("release ok", len(rel["files"]))
+    m2 = json.loads(json.dumps(model))
+    m2["scheme"]["album"] = True
+    m2["circuits"][1]["connection"] = "dependent"
+    m2["room"] = {"l": 9, "b": 6, "doors": [{"wall": "S", "at": 0.5, "width": 0.9}]}
+    g2 = call("generate", model=m2)
+    assert g2["checks_ok"] and g2["analysis"]["meter"]["svg"] and g2["room"]["items"] and len(g2["pages"]) >= 4
+    assert "<svg" in call("page", n=0)["svg"]
+    tk = call("tasks_issue", model=m2, kinds=["eom", "ak", "vk", "ar"], folder=d)
+    assert len(tk["files"]) == 4 and all(Path(f).exists() for f in tk["files"])
+    assert call("changes", old=model, new=m2)["keys"]
+    print("0.10: режимы, листы, план, задания ok", len(g2["pages"]))
     call("catalog_put", items=[{"kind": "pump", "MARKA": "Проверка", "G": "10", "H": "10"}])
     assert call("catalog_match", model=model, keys=["C1.pump"])["total"] == 1
     call("template_save", name="Проверка", project={"ver": 1})

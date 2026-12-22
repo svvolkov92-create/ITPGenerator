@@ -1,4 +1,4 @@
-"""Обновление программы: новая версия на GitHub Releases, загрузка установщика, запуск.
+"""Обновление программы: загрузка установщика с GitHub Releases и запуск. Новую версию ищет окно программы.
 
 Установщик берётся только из выпусков репозитория программы и запускается только после сверки
 контрольной суммы, которую публикует GitHub. Проекты и каталог при обновлении не затрагиваются.
@@ -51,20 +51,6 @@ def _asset(rel: dict) -> dict | None:
     v = ".".join(map(str, parse(str(rel.get("tag_name", "")))))
     name = f"ITP-Konstruktor-{v}-setup.exe"
     return next((a for a in rel.get("assets", []) if a.get("name") == name), None)
-
-
-def check() -> dict:
-    """Последний выпуск: новее ли он установленной версии и что в нём нового."""
-    try:
-        with _get(f"{API}/latest", 8) as r:
-            rel = json.load(r)
-    except (urllib.error.URLError, OSError, json.JSONDecodeError) as exc:
-        raise ValueError(f"Не удалось проверить обновление: нет связи с GitHub ({exc}).") from exc
-    asset = _asset(rel)
-    v = ".".join(map(str, parse(str(rel.get("tag_name", "")))))
-    return {"current": VERSION, "version": v, "newer": bool(asset) and parse(v) > parse(VERSION),
-            "notes": str(rel.get("body") or "")[:6000], "size": (asset or {}).get("size", 0),
-            "page": f"https://github.com/{REPO}/releases/tag/v{v}"}
 
 
 def _folder() -> Path:

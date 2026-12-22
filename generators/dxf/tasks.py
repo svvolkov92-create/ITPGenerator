@@ -252,7 +252,7 @@ def diff(old: dict[str, dict], new: dict[str, dict]) -> list[dict]:
             out.append({"key": k, "name": r["name"], "kind": "add", "text": "добавлено"})
             continue
         ch = [f"{c}: {o['cells'].get(c) or '—'} → {v or '—'}" for c, v in r["cells"].items()
-              if (o["cells"].get(c) or "") != (v or "")]
+              if c != "Поз." and (o["cells"].get(c) or "") != (v or "")]
         if ch or o["name"] != r["name"]:
             out.append({"key": k, "name": r["name"], "kind": "edit",
                         "text": "; ".join(ch) or f"было «{o['name']}»"})
@@ -309,13 +309,24 @@ def changed_elements(old: Any, new: Any) -> dict:
     names = {"MARKA": "марка", "KVS": "Kvs", "DP_SET": "уставка", "PSET": "настройка", "F": "F, м²", "G": "Q, м³/ч",
              "H": "H, м", "N": "N, кВт", "Q": "Q, кВт", "V": "V, л", "NAIM": "наименование", "DIAP": "шкала"}
 
-    def title(block: str) -> str:
-        return man.block(block).title
+    pos: dict[str, str] = {}
+    for sheet in (old, new):              # номер — по новой схеме, у исключённых — по прежней
+        pos.update({i.meta["key"]: i.attrs.get("POS", "") for i in sheet.d.inserts if i.meta.get("key")})
+    places = {"INLET": "ввод", "MU": "подпитка", "AUTO": "автоматика"}
+
+    def title(block: str, key: str = "") -> str:
+        name = man.block(block).title
+        if not key:
+            return name
+        module = key.partition(".")[0]
+        zone = new.hydro.zones.get(module) or old.hydro.zones.get(module)
+        where = places.get(module) or (zone.name if zone else module)
+        return f"{name}{', поз. ' + pos[key] if pos.get(key) else ''} ({where})"
     for k, (block, n, attrs) in b.items():
         o = a.get(k)
         if o is None:
             keys.append(k)
-            texts.append(f"{title(block)} ({k}): добавлено, {n} шт.")
+            texts.append(f"{title(block, k)}: добавлено, {n} шт.")
             continue
         ch = [f"{names.get(t, t)} {o[2].get(t) or '—'} → {v or '—'}" for t, v in attrs.items() if o[2].get(t, "") != v]
         if o[0] != block:
@@ -324,7 +335,7 @@ def changed_elements(old: Any, new: Any) -> dict:
             ch.append(f"количество {o[1]} → {n}")
         if ch:
             keys.append(k)
-            texts.append(f"{title(block)} ({k}): " + ", ".join(ch))
-    texts += [f"{title(o[0])} ({k}): исключено" for k, o in a.items() if k not in b]
+            texts.append(f"{title(block, k)}: " + ", ".join(ch))
+    texts += [f"{title(o[0], k)}: исключено" for k, o in a.items() if k not in b]
     return {"keys": keys, "texts": texts}
 

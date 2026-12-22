@@ -38,7 +38,7 @@ const SchemeView = (() => {
   function panZoom(view, getZ, setZ) {
     let d = null;
     view.onpointerdown = e => {
-      if (e.button || e.target.closest('.pk-card,.pk-pin,.mini')) return;
+      if (e.button || e.target.closest('.pk-card,.pk-pin,.mini,.pk-mv')) return;
       d = {x: e.clientX, y: e.clientY, l: view.scrollLeft, t: view.scrollTop, moved: false};
       view.classList.add('grab'); view.setPointerCapture(e.pointerId);
     };

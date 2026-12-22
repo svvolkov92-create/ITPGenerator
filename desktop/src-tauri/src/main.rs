@@ -102,12 +102,18 @@ async fn engine(app: tauri::AppHandle, req: String) -> Result<String, String> {
     .map_err(|e| format!("сбой потока: {e}"))?
 }
 
+/// Закрыть программу: после запуска установщика новой версии (Drop закрывает модуль схемы).
+#[tauri::command]
+fn quit(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(EngineState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![engine])
+        .invoke_handler(tauri::generate_handler![engine, quit])
         .build(tauri::generate_context!())
         .expect("не удалось запустить ИТП-Конструктор")
         .run(|app, event| {

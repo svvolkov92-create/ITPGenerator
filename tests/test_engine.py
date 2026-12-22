@@ -27,9 +27,10 @@ def test_generate_returns_svg_checks_and_spec():
 
 
 def test_layout_error_is_user_message():
-    bad = dict(MODEL, circuits=[dict(MODEL["circuits"][0], connection="dependent")])
+    bad = dict(MODEL, circuits=[dict(MODEL["circuits"][0], id=f"C{k}", pipes=[f"Т1{k}", f"Т2{k}"])
+                                for k in range(1, 8)])
     r = ENGINE.handle({"id": 1, "cmd": "generate", "args": {"model": bad}})
-    assert not r["ok"] and r["kind"] == "layout" and "не соответствует шаблону" in r["error"]
+    assert not r["ok"] and r["kind"] == "layout" and "не более 6" in r["error"]
 
 
 def test_model_error_lists_fields():

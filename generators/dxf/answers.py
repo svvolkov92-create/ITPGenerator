@@ -26,12 +26,15 @@ FIELDS: dict[str, tuple[str, str]] = {
     "DP_HX": ("Потери давления, греющая сторона", "кПа"), "P0": ("Давление предварительной настройки", "МПа"),
     "PMAX": ("Наибольшее рабочее давление", "МПа"), "DP_RANGE": ("Диапазон настройки перепада", "кПа"),
     "GMAX": ("Наибольший расход расходомера", "м³/ч"),
+    "QH": ("Характеристика Q:H (0:12; 10:11,5; …)", "м³/ч:м"), "Z": ("Коэффициент кавитации z", ""),
+    "GAB": ("Габариты L×B×H", "мм"),
 }
-BY_KIND = {"hx": ["F"], "pump": ["G", "H", "N"], "valve": ["KVS", "DN"], "rdd": ["KVS", "DN", "DP_SET"],
+BY_KIND = {"hx": ["F"], "pump": ["G", "H", "N", "QH"], "valve": ["KVS", "DN", "Z"],
+           "rdd": ["KVS", "DN", "DP_SET", "Z"],
            "tank": ["V"], "safety": ["DN", "PSET"]}
 DECIMALS = {"F": 1, "G": 2, "H": 1, "N": 2, "KVS": 2, "DN": 0, "V": 0, "MASSA": 1, "P0": 2, "PMAX": 2,
-            "DP_HX": 0, "GMAX": 2, "PSET": 2, "DP_SET": 0}
-TEXT = {"MARKA", "ZAVOD", "PRIM", "INFO", "DIAP", "DP_RANGE"}
+            "DP_HX": 0, "GMAX": 2, "PSET": 2, "DP_SET": 0, "Z": 2}
+TEXT = {"MARKA", "ZAVOD", "PRIM", "INFO", "DIAP", "DP_RANGE", "QH", "GAB"}
 # формулировки опросных листов до 0.7.0 (без кодов полей)
 LEGACY = {"Подача и напор в рабочей точке": "G+H",
           "Потери давления фактические, греющая / нагреваемая сторона, кПа": "DP_HX",
@@ -45,6 +48,8 @@ def edit_codes(kind: str, attrs: set[str]) -> list[str]:
         codes.append("DIAP")
     if kind == "generic" and "DN" in attrs:
         codes.append("DN")
+    if kind in ("hx", "pump", "tank", "auto"):           # габариты — для плана помещения
+        codes.append("GAB")
     return [*codes, "MASSA", "PRIM"]
 
 

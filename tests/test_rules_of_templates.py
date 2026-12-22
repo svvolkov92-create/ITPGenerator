@@ -29,9 +29,23 @@ def test_more_than_six_circuits_rejected():
         build_sheet(load_model(BASE, circuits=_circuits(7)), ROOT)
 
 
-def test_dependent_circuit_in_independent_template_rejected():
-    with pytest.raises(LayoutError, match="не соответствует шаблону"):
-        build_sheet(load_model(BASE, circuits=_circuits(1, connection="dependent")), ROOT)
+@pytest.mark.parametrize("template", ["IND_GVS1", "IND_GVS2M"])
+@pytest.mark.parametrize("place", ["return", "supply"])
+@pytest.mark.parametrize("conn", [("dependent", "direct"), ("dependent", "independent"), ("direct", "dependent")])
+def test_dependent_connection_schemes(template, place, conn):
+    circuits = _circuits(2)
+    for c, k in zip(circuits, conn, strict=True):
+        c["connection"] = k
+    m = load_model(BASE, circuits=circuits)
+    m.scheme.template, m.tech_conditions.rdd_place = template, place
+    sheet = build_sheet(m, ROOT)
+    pr = run_checks(sheet)
+    assert pr.ok and not sheet.warnings, pr.text()
+    keys = {i.meta.get("key") for i in sheet.d.inserts}
+    for c, k in zip(circuits, conn, strict=True):
+        assert (f"{c['id']}.hx" in keys) == (k == "independent")
+        assert (f"{c['id']}.mix_pump" in keys) == (k == "dependent")
+    assert any(i.meta.get("module") == "MU" for i in sheet.d.inserts) == ("independent" in conn)
 
 
 def test_three_circuits_unknown_pipe_codes_get_layers_and_warning():

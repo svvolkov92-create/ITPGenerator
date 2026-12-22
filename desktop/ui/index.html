@@ -28,9 +28,11 @@
     <button role="menuitem" data-file="report">Расчётная записка… <kbd></kbd></button>
     <button role="menuitem" data-file="hxprot">Протокол подбора теплообменников… <kbd></kbd></button>
     <button role="menuitem" data-file="release">Выпустить комплект… <kbd></kbd></button>
+    <button role="menuitem" data-file="tasks">Задания смежникам… <kbd></kbd></button>
     <hr>
     <button role="menuitem" data-file="window">Схема в отдельном окне <kbd>Ctrl+Shift+W</kbd></button>
     <button role="menuitem" data-file="log">Журнал правок <kbd>Ctrl+H</kbd></button>
+    <button role="menuitem" data-file="update">Проверить обновление… <kbd></kbd></button>
    </div>
   </div>
   <div class="seg" role="group" aria-label="Правка" id="hist">
@@ -38,6 +40,7 @@
   </div>
   <div class="ttl"><b id="hProj"></b><span id="hSub"></span></div>
   <button class="btn cmdb" id="bCmd" title="Поиск по проекту: позиции, элементы, поля, действия">Найти <kbd>Ctrl+K</kbd></button>
+  <button class="chip updchip" id="hUpd" hidden></button>
   <button class="chip rvchip" id="hRv" hidden></button>
   <span class="chip draft" id="hVer"></span>
   <div class="seg" role="group" aria-label="Режим окна" id="modes">
@@ -57,6 +60,7 @@
      <span class="hint">Щелчок по элементу или трубе — параметры</span>
      <div class="menu" id="layMenu"><button class="btn sm" id="bLay" aria-haspopup="true" title="Скрыть на схеме КИП, автоматику, выноски или подписи DN — только для просмотра">Слои</button><div class="menu-list lay" id="layList"></div></div>
      <button class="btn sm" id="bOri" title="Схема справа от данных или под ними — запоминается для каждого шага">Схема справа</button>
+     <button class="btn sm tg" id="bMove" aria-pressed="false" title="Перетаскивать мышью выноски, подписи и модули. Сдвиг хранится в проекте и не пропадает при пересборке">Двигать</button>
      <button class="btn sm tg" id="bStat" aria-pressed="false" title="Обвести элементы по статусу подбора: подобрано, предварительно, нет данных">Статус подбора</button>
      <button class="btn sm" id="bWin" title="Открыть схему в отдельном окне — например, на втором мониторе (Ctrl+Shift+W)">Отдельное окно</button>
      <button class="btn sm" data-zoom="-1" aria-label="Уменьшить">−</button>
