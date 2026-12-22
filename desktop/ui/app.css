@@ -317,3 +317,88 @@ body.compact .inp,body.compact .vin input,body.compact .vin select{height:27px}b
 body.compact .chk{padding:6px 14px}body.compact nav a{padding:5px 10px}body.compact main.data{padding:14px 18px 20px}
 body.compact .card>h2{padding:8px 14px}
 @media (max-width:860px){.chg{left:12px}.cb{padding-right:16px}.rvf{display:none}}
+
+/* ---------- 0.8: фокус, трассировка, слои, раскладка, мастер, каталог, готовность ---------- */
+.menu-list hr{border:0;border-top:1px solid var(--ln2);margin:4px 6px}
+/* фокус на контуре: остальной лист гаснет */
+.pk-mod.spot{box-shadow:0 0 0 100vmax rgb(255 255 255/.62);border-style:solid}
+.view.dim .pk-mod.spot{box-shadow:none}
+/* трассировка трубопровода */
+.pk-trace{position:absolute;left:0;top:0;pointer-events:none;z-index:2;overflow:visible}
+.pk-trace path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.pk-trace path.on{stroke:var(--acc);stroke-width:5;opacity:.75}
+.pk-trace path.hov{stroke:var(--acc);stroke-width:4;opacity:.35}
+.sw{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 25%,transparent);flex:none}
+.kh .sw{width:18px;height:5px}
+.pcell{display:flex;align-items:center;gap:4px}.pcell .sw{width:10px}
+.kit,.kit div{font-size:13px}.kit div{padding:3px 8px;border-radius:6px;margin:1px 0;background:var(--sf2)}
+.cb.kit div{background:none;padding:3px 0}.cb.kit div::before{content:"— ";color:var(--mut)}
+/* быстрая правка подбора в карточке */
+.kgs{font-weight:400;text-transform:none;letter-spacing:0;margin-left:8px;color:var(--mut)}
+.qe{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}
+.qe label{display:grid;gap:2px;font-size:12px;color:var(--mut)}
+.qe .vin input{height:28px;font-size:13px}.qe .u{min-width:24px;font-size:11.5px}
+/* слои */
+.menu-list.lay{left:auto;right:0;top:32px;min-width:240px}
+.lyr{display:flex;gap:8px;align-items:center;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:13px}.lyr:hover{background:var(--sf2)}
+.lyn{padding:4px 10px 4px;border-top:1px solid var(--ln2);margin-top:4px}
+#bLay.on{border-color:var(--acc);color:var(--acc-ink)}
+/* раскладка: схема справа или снизу, граница перетаскивается */
+.spl{flex:none;height:6px;cursor:row-resize;background:var(--ln2);position:relative;z-index:3}
+.spl:hover,.spl.on{background:var(--acc)}.spl[hidden]{display:none}
+.work.split.right{flex-direction:row}
+.work.split.right main.data{max-height:none;flex:none;width:46%;min-width:340px}
+.work.split.right .spl{height:auto;width:6px;cursor:col-resize}
+.work.split.right .pane{border-top:0;min-width:0}
+/* пересборка без мигания */
+.pbar{height:2px;overflow:hidden;position:relative;background:transparent;margin-top:-2px;z-index:6}
+.pbar[hidden]{display:none}
+.pbar i{position:absolute;top:0;bottom:0;width:30%;background:var(--acc);animation:pbar 1s ease-in-out infinite}
+@keyframes pbar{0%{left:-30%}100%{left:100%}}
+body.genstale #card .kr .v,body.genstale .ev,body.genstale [data-eng] td{color:var(--mut)!important;transition:color .2s}
+body.genstale #card .kr.c{background:var(--sf2)}
+@media (prefers-reduced-motion:reduce){.pbar i{animation:none;left:0;width:100%;opacity:.5}}
+/* подсказки под пустыми полями */
+.fh{grid-column:1/-1;font-size:12px;color:var(--mut);margin-top:-4px;padding-left:2px}
+.fh::before{content:"↳ "}
+.f.empty-f .vin input{border-style:dashed}
+/* ТУ из PDF */
+.tut td{vertical-align:top}.snip{font-style:italic;color:var(--mut);max-width:340px;overflow-wrap:anywhere;margin-top:2px}
+.drop{position:fixed;inset:0;z-index:60;background:rgb(232 115 26/.12);border:3px dashed var(--acc);display:grid;place-items:center;pointer-events:none}
+.drop[hidden]{display:none}
+.drop div{background:var(--sf);padding:18px 26px;border-radius:12px;box-shadow:0 10px 30px rgb(0 0 0/.18);text-align:center}.drop b{display:block;font-size:16px;margin-bottom:4px}
+/* новый проект и мастер */
+.np{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.npc{display:grid;gap:4px;text-align:left;padding:12px 14px;border:1px solid var(--ln);border-radius:10px;background:var(--sf)}
+.npc:hover{border-color:var(--acc);background:var(--sel)}.npc.pri{border-color:var(--acc);background:var(--acc-bg)}
+.npc b{font-size:14.5px}.npc span{font-size:12.5px;color:var(--mut)}
+.h3{font-size:13.5px;margin:16px 0 6px}
+.tpl{border:1px solid var(--ln);border-radius:10px}
+.tpr{display:flex;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--ln2)}.tpr:first-child{border-top:0}.tpr>div{flex:1}
+.wzbar{display:flex;gap:4px;padding:2px 20px 10px;flex-wrap:wrap}
+.wzs{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);padding:4px 10px 4px 4px;border-radius:999px}
+.wzs i{font-style:normal;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--ln);display:grid;place-items:center;font-size:11px;font-weight:600}
+.wzs.on{background:var(--acc-bg);color:var(--acc-ink);font-weight:600}.wzs.on i{border-color:var(--acc)}
+.wzs.done i{background:var(--ok);border-color:var(--ok);color:#fff}
+.wzb{padding:0 4px}.req{color:var(--err);margin-left:2px;font-weight:600}
+.wzc .inp{height:30px;min-width:64px}.wzc .inp.r{text-align:right;width:76px}.wzc td{padding:4px 4px}
+.chkl{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px}
+/* каталог */
+.catt td{padding:3px 3px}.catt .inp{height:28px;font-size:12.5px}
+.catb{margin-top:10px;padding:8px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--sf)}
+.cath{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+.cati{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 0;border-top:1px solid var(--ln2)}
+.cati .pill{text-align:center}
+/* контуры: порядок и копия */
+.ib{border:1px solid transparent;background:none;border-radius:5px;width:24px;height:24px;color:var(--mut);padding:0}
+.ib:hover:not(:disabled){border-color:var(--ln);color:var(--ink)}.ib:disabled{opacity:.3;cursor:default}
+/* готовность */
+.rdy{display:flex;gap:14px;align-items:center;margin-bottom:14px;font-size:13.5px}
+.rdyb{flex:1;max-width:420px;height:8px;border-radius:99px;background:var(--ln2);overflow:hidden}.rdyb i{display:block;height:100%;background:var(--ok)}
+/* главный экран */
+nav .d.hm{border:0;font-size:15px;color:var(--mut)}nav a.on .d.hm{color:var(--acc-ink)}
+.kpi{text-align:left;cursor:pointer;font:inherit;color:inherit}.kpi:hover{border-color:var(--acc)}
+.lnk{color:var(--acc-ink);cursor:pointer;text-decoration:underline;text-underline-offset:2px;font-weight:400}
+.lg.hl{padding:7px 16px;grid-template-columns:84px minmax(0,1fr) auto}
+.ws{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px}
+@media (max-width:860px){.np{grid-template-columns:1fr}.work.split.right{flex-direction:column}.work.split.right main.data{width:auto!important}}

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -13,13 +14,15 @@ UI = Path(__file__).resolve().parents[1] / "desktop" / "ui"
 
 class Handler(SimpleHTTPRequestHandler):
     engine: Engine
+    lock = threading.Lock()     # по одному запросу, как у программы (Mutex над модулем схемы)
 
     def do_POST(self):  # noqa: N802
         if self.path != "/rpc":
             self.send_error(404)
             return
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
-        resp = self.engine.handle(json.loads(body.decode("utf-8")))
+        with self.lock:
+            resp = self.engine.handle(json.loads(body.decode("utf-8")))
         data = json.dumps(resp, ensure_ascii=True).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")

@@ -10,6 +10,7 @@ const SchemeView = (() => {
   const STATUS = {ok: ['подобрано', 'p-ok'], pre: ['предварительно', 'p-pre'], none: ['нет данных', 'p-none']};
   /** «8,59 т/ч» → число и единица мельче: числа читаются столбиком, единица не спорит с числом. */
   const NU = /^([−\-]?\d[\d\s]*(?:,\d+)?(?:\s*(?:\/|…|–|→)\s*[−\-]?\d[\d\s]*(?:,\d+)?)*)\s+([^\d]{1,14})$/;
+  const MODN = {MAINS: 'магистраль ввода', INLET: 'ввод', GVS: 'ГВС', GVS2: 'ГВС, 2-я зона', MU: 'подпитка', AUTO: 'автоматика', METER: 'узел учёта'};
   const numUnit = v => { const m = NU.exec(String(v ?? '')); return m ? `${esc(m[1])}<small class="un">${esc(m[2])}</small>` : esc(v); };
 
   function draw(host, g, zoom) {
@@ -42,7 +43,7 @@ const SchemeView = (() => {
       view.classList.add('grab'); view.setPointerCapture(e.pointerId);
     };
     view.onpointermove = e => {
-      if (!d) return;
+      if (!d) { hover(view, e.clientX, e.clientY); return; }
       if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 4) d.moved = true;
       view.scrollLeft = d.l - (e.clientX - d.x); view.scrollTop = d.t - (e.clientY - d.y);
     };
@@ -51,6 +52,7 @@ const SchemeView = (() => {
       d = null; view.classList.remove('grab');
     };
     view.onpointercancel = () => { d = null; view.classList.remove('grab'); };
+    view.onpointerleave = () => { if (view._hov) { view._hov = null; trace(view); } };
     view.onwheel = e => {
       if (!e.ctrlKey) return;
       e.preventDefault();
@@ -82,17 +84,58 @@ const SchemeView = (() => {
       if (!best || a < best.a) best = {a, e};
     }
     if (best) return {type: 'el', key: best.e.key, rect: best.e.rect, e: best.e};
+    return pipeAt(g, p, tol);
+  }
+  /** Ближайший к точке участок трубопровода: трубопровод и его участок в модуле (контур, ГВС, магистраль). */
+  function pipeAt(g, p, tol) {
     let near = null;
-    for (const pp of g.pick.pipes) for (const s of pp.segs) {
+    for (const pp of g.pick.pipes) for (const r of pp.runs || [{module: '', segs: pp.segs}]) for (const s of r.segs) {
       const dd = segDist(p.x, p.y, s);
-      if (dd <= tol && (!near || dd < near.d)) near = {d: dd, sel: {type: 'pipe', code: pp.code, x: p.x, y: p.y, p: pp}};
+      if (dd <= tol && (!near || dd < near.d)) near = {d: dd, sel: {type: 'pipe', code: pp.code, module: r.module, x: p.x, y: p.y, p: pp, run: r.segs === pp.segs ? null : r}};
     }
     return near?.sel || null;
+  }
+  /** Наведение на трубопровод — его участок подсвечивается (без щелчка). */
+  function hover(host, cx, cy) {
+    if (hover.f) return;
+    hover.f = requestAnimationFrame(() => {
+      hover.f = 0;
+      const p = sheetPoint(host, cx, cy);
+      const s = p ? pipeAt(host._g, p, Math.max(0.8, 5 * p.mmPerPx)) : null;
+      const k = s ? `${s.code}|${s.module}` : '';
+      if (k === (host._hov?.k || '')) return;
+      host._hov = s ? {k, run: s.run, p: s.p} : null;
+      host.style.cursor = s ? 'pointer' : '';
+      trace(host);
+    });
+  }
+  /** Участок трубопровода поверх схемы: выбранный — ярко, под курсором — светлее. */
+  function trace(host) {
+    host.querySelectorAll('.pk-trace').forEach(n => n.remove());
+    if (!host._g?.pick || !host.querySelector('svg')) return;
+    const runs = [];
+    if (host._sel?.type === 'pipe') runs.push([host._sel.run?.segs || host._sel.p.segs, 'on', host._sel.p.color]);
+    if (host._hov && !(host._sel?.type === 'pipe' && `${host._sel.code}|${host._sel.module}` === host._hov.k)) runs.push([host._hov.run?.segs || host._hov.p.segs, 'hov', host._hov.p.color]);
+    if (!runs.length) return;
+    const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'pk-trace');
+    svg.setAttribute('width', host.scrollWidth); svg.setAttribute('height', host.scrollHeight);
+    for (const [segs, cls] of runs) {
+      let d = '';
+      for (const s of segs) { const a = place(host, s[0], s[1]), b = place(host, s[2], s[3]); d += `M${a.left.toFixed(1)} ${a.top.toFixed(1)}L${b.left.toFixed(1)} ${b.top.toFixed(1)}`; }
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', d); path.setAttribute('class', cls);
+      svg.appendChild(path);
+    }
+    host.appendChild(svg);
   }
   /** Тот же выбор в новой карте: по ключу элемента, среди одинаковых ключей — ближайший к прежнему месту. */
   function resolve(g, sel) {
     if (!g?.pick) return null;
-    if (sel.type === 'pipe') { const p = g.pick.pipes.find(x => x.code === sel.code); return p ? {...sel, p} : null; }
+    if (sel.type === 'pipe') {
+      const p = g.pick.pipes.find(x => x.code === sel.code);
+      return p ? {...sel, p, run: (p.runs || []).find(r => r.module === sel.module) || null} : null;
+    }
     const cx = (sel.rect[0] + sel.rect[2]) / 2, cy = (sel.rect[1] + sel.rect[3]) / 2;
     let best = null;
     for (const e of g.pick.elements) {
@@ -119,6 +162,7 @@ const SchemeView = (() => {
   /** Рамки поверх схемы: выбранный элемент и дополнительные (list — [{rect, cls, label, pad}]). */
   function overlays(host, list) {
     host.querySelectorAll('.pk-hl,.pk-mod,.pk-st,.pk-pin,.pk-chg').forEach(n => n.remove());
+    trace(host);
     if (!host._g?.pick || !host.querySelector('svg')) return;
     const all = [...(list || [])];
     if (host._sel?.type === 'el') all.push({rect: host._sel.rect, cls: 'pk-hl', pad: 1.2});
@@ -151,10 +195,18 @@ const SchemeView = (() => {
     const x = closable ? '<button class="x" data-pk-x aria-label="Закрыть">×</button>' : '';
     if (!sel) return '';
     if (sel.type === 'pipe') {
-      const pp = sel.p;
-      return `<div class="kh"><b>Трубопровод ${esc(pp.code)}</b>${x}</div>
+      const pp = sel.p, r = sel.run, row = (n, v, s, f) => `<div class="kr ${s === 'calc' ? 'c' : ''}"${f ? ` title="${esc(f)}"` : ''}><span class="nm">${n}</span><span class="v">${numUnit(v)}</span>${srcChip(s)}</div>`;
+      const n2 = v => Number.isFinite(v) ? String(v).replace('.', ',') : '—';
+      return `<div class="kh"><i class="sw" style="background:${esc(pp.color || '#1b1a18')}"></i><b>Трубопровод ${esc(pp.code)}</b>${x}</div>
         <div class="kt">${esc(pp.name || 'Обозначение не из таблицы ГОСТ 21.205')}</div>
-        <div class="kg">Параметры</div><div class="kr"><span class="nm">Условный проход</span><span class="v">${esc(pp.dn || '—')}</span>${srcChip(pp.dn ? 'pre' : 'none')}</div>`;
+        ${r ? `<div class="km">Участок: ${esc(MODN[r.module] || 'контур ' + r.module)}${r.note ? ' · ' + esc(r.note) : ''}</div>` : ''}
+        <div class="kg">Параметры участка</div>
+        ${r && Number.isFinite(r.g) ? row('Расход G', `${n2(r.g)} т/ч`, 'calc', 'Расход теплоносителя на участке по расчёту контура или ГВС') : ''}
+        ${r && Number.isFinite(r.t) ? row('Температура', `${n2(r.t)} °C`, 'calc', 'Расчётная температура воды на участке (Р1)') : ''}
+        ${row('Условный проход', (r?.dn || pp.dn) || '—', (r?.dn || pp.dn) ? 'pre' : 'none', 'Предварительно — по скорости воды не более заданной')}
+        ${r && Number.isFinite(r.v) ? row('Скорость', `${n2(r.v)} м/с`, 'calc', 'v = G / (ρ · π · d² / 4), d — внутренний диаметр') : ''}
+        ${r?.items?.length ? `<div class="kg">На участке, по ходу</div><div class="kit">${r.items.map(t => `<div>${esc(t)}</div>`).join('')}</div>` : ''}
+        <div class="kn">Наведите на трубопровод — участок подсвечивается; щелчок — параметры.</div>`;
     }
     const e = sel.e, c = e.calc;
     const head = [e.pos && `Поз. ${e.pos}`, e.tag].filter(Boolean).join(' · ') || e.title;
@@ -201,5 +253,5 @@ const SchemeView = (() => {
   });
 
   return {draw, panZoom, clamp, step: (z, dir) => dir === 0 ? 1 : clamp(z * (dir > 0 ? 1.25 : 0.8)),
-    overlays, focus, boxOf, cardHtml, srcChip, numUnit, place, SRC, STATUS, esc};
+    overlays, focus, boxOf, cardHtml, srcChip, numUnit, place, trace, SRC, STATUS, esc};
 })();

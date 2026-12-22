@@ -1,4 +1,5 @@
 """0.8: трубопроводы по участкам, слои просмотра, ТУ из PDF, каталог и шаблоны мастерской, записка, комплект."""
+import base64
 import json
 import zipfile
 
@@ -36,6 +37,16 @@ def test_pipe_runs_have_flow_and_items(eng, model):
     assert any("насос" in x for x in run["items"])
     t1 = next(p for p in r["pick"]["pipes"] if p["code"] == "Т1")
     assert {x["module"] for x in t1["runs"]} >= {"INLET", "C1"}
+    # ответвление без подобранной арматуры — DN по арматуре участка, а не по магистрали
+    runs = {x["module"]: x for x in t1["runs"]}
+    assert runs["C2"]["dn"] != runs["MAINS"]["dn"] and 0.3 < runs["C2"]["v"] < 2.5
+
+
+def test_empty_fields_named_in_model_error(eng, model):
+    bad = json.loads(json.dumps(model))
+    bad["circuits"][0]["q_kw"] = None
+    r = eng.handle({"id": 1, "cmd": "generate", "args": {"model": bad}})
+    assert not r["ok"] and r["kind"] == "model" and "circuits.0.q_kw: не заполнено" in r["error"]
 
 
 def test_render_hidden_layers(eng, model):
@@ -75,6 +86,11 @@ def test_tu_pdf_roundtrip(eng, tmp_path):
     r = eng.parse_tu(str(pdf))
     paths = {f["path"] for f in r["found"]}
     assert {"tu.tau1", "tu.p1.1", "tu.qGvs"} <= paths and r["pages"] == 1
+    # перетаскивание в окно: содержимое файла в base64 вместо пути
+    r2 = eng.parse_tu(data=base64.b64encode(pdf.read_bytes()).decode())
+    assert r2["found"] == r["found"]
+    junk = eng.handle({"id": 1, "cmd": "parse_tu", "args": {"data": "не base64"}})
+    assert not junk["ok"] and junk["kind"] == "file"
     blank = tmp_path / "blank.pdf"
     plt.figure().savefig(blank)
     bad = eng.handle({"id": 1, "cmd": "parse_tu", "args": {"path": str(blank)}})

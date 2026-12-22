@@ -1,6 +1,8 @@
 """Команды модуля схемы: generate, export, open, save, ping."""
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import os
 import sys
@@ -52,7 +54,8 @@ def _model(data: dict) -> ProjectModel:
         lines = []
         for e in exc.errors()[:8]:
             where = ".".join(str(p) for p in e["loc"])
-            lines.append(f"{where}: {e['msg']}")
+            empty = e.get("input") is None and e["type"] in ("float_type", "int_type", "string_type", "missing")
+            lines.append(f"{where}: не заполнено" if empty else f"{where}: {e['msg']}")
         raise UserError("Исходные данные не прошли проверку модели:\n" + "\n".join(lines), "model") from exc
 
 
@@ -206,12 +209,18 @@ class Engine:
         files.append(self.save(str(base / f"{code}.itp"), project)["path"])
         return {"folder": str(base), "files": files, "checks_ok": pr.ok}
 
-    def parse_tu(self, path: str) -> dict:
-        """Значения из ТУ в PDF (текстовый слой): со страницей и фрагментом для проверки."""
+    def parse_tu(self, path: str = "", data: str = "") -> dict:
+        """Значения из ТУ в PDF (текстовый слой): со страницей и фрагментом для проверки.
+        Файл — путем или содержимым в base64 (перетаскивание в окно программы: у файла нет пути)."""
         from generators.dxf.tu_pdf import parse_pdf
         try:
+            if data:
+                with tempfile.TemporaryDirectory() as d:
+                    tmp = Path(d) / "tu.pdf"
+                    tmp.write_bytes(base64.b64decode(data, validate=True))
+                    return parse_pdf(tmp)
             return parse_pdf(Path(path))
-        except ValueError as exc:
+        except (ValueError, binascii.Error) as exc:
             raise UserError(str(exc), "file") from exc
 
     # ------------------------------------------------------------------ каталог и шаблоны мастерской

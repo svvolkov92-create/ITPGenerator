@@ -8,7 +8,7 @@ from __future__ import annotations
 from ezdxf.colors import aci2rgb
 
 from .answers import FIELDS, calc_hint, edit_codes
-from .assemble import Sheet
+from .assemble import OWN_DN, Sheet
 from .calcparams import velocity
 from .svgview import MARGIN
 
@@ -101,11 +101,25 @@ def pick_map(sheet: Sheet, margin: float = MARGIN) -> dict:
                     run["v"] = round(velocity(g, dn_n, t if t is not None else 60), 2)
             e["runs"].append(run)
         run["segs"] += segs
+    el_dn: dict[tuple[str, str], int] = {}
     for el in elements:          # арматура и приборы на участке — по порядку вдоль трубопровода
-        if el["pipe"] and el["pos"]:
-            run = runs.get((el["pipe"], el["module"] or "MAINS"))
-            if run is not None:
-                run["items"].append([el["rect"][0], el["pos"], el["title"]])
+        if not el["pipe"]:
+            continue
+        k = (el["pipe"], el["module"] or "MAINS")
+        run = runs.get(k)
+        if run is not None and el["pos"]:
+            run["items"].append([el["rect"][0], el["pos"], el["title"]])
+        if el["block"] not in OWN_DN:     # DN арматуры участка (у клапанов и счётчиков — свой, по расчёту)
+            for g in (el["calc"] or {}).get("groups", []):
+                for r in g["rows"]:
+                    if r["name"] == "Условный проход DN" and str(r["value"]).isdigit():
+                        el_dn[k] = max(el_dn.get(k, 0), int(r["value"]))
+    for (code, module), run in runs.items():
+        size = el_dn.get((code, module))
+        if (module, code) not in sheet.branch_dn and size and hy is not None:
+            run["dn"] = f"DN {size}"      # ответвление — по арматуре на нём, не по магистрали
+            if run.get("g"):
+                run["v"] = round(velocity(run["g"], size, run["t"] if run.get("t") is not None else 60), 2)
     for run in runs.values():
         uniq: dict[str, str] = {}
         for _, pos, t in sorted(run["items"]):

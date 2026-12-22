@@ -13,13 +13,22 @@
   <div class="menu" id="fileMenu">
    <button class="btn" id="bFile" aria-haspopup="menu" aria-expanded="false">Файл <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
    <div class="menu-list" role="menu">
-    <button role="menuitem" data-file="new">Новый <kbd>Ctrl+N</kbd></button>
+    <button role="menuitem" data-file="new">Новый… <kbd>Ctrl+N</kbd></button>
+    <button role="menuitem" data-file="wizard">Мастер нового проекта… <kbd></kbd></button>
     <button role="menuitem" data-file="open">Открыть… <kbd>Ctrl+O</kbd></button>
     <button role="menuitem" data-file="save">Сохранить <kbd>Ctrl+S</kbd></button>
     <button role="menuitem" data-file="saveas">Сохранить как… <kbd>Ctrl+Shift+S</kbd></button>
-    <button role="menuitem" data-file="export">Экспорт схемы и спецификации… <kbd></kbd></button>
-    <button role="menuitem" data-file="window">Схема в отдельном окне <kbd>Ctrl+Shift+W</kbd></button>
+    <button role="menuitem" data-file="tpl">Сохранить как шаблон… <kbd></kbd></button>
+    <hr>
+    <button role="menuitem" data-file="tu">ТУ из PDF… <kbd></kbd></button>
     <button role="menuitem" data-file="answers">Загрузить ответы производителей… <kbd></kbd></button>
+    <button role="menuitem" data-file="catalog">Каталог оборудования мастерской… <kbd></kbd></button>
+    <hr>
+    <button role="menuitem" data-file="export">Экспорт схемы и спецификации… <kbd></kbd></button>
+    <button role="menuitem" data-file="report">Расчётная записка… <kbd></kbd></button>
+    <button role="menuitem" data-file="release">Выпустить комплект… <kbd></kbd></button>
+    <hr>
+    <button role="menuitem" data-file="window">Схема в отдельном окне <kbd>Ctrl+Shift+W</kbd></button>
     <button role="menuitem" data-file="log">Журнал правок <kbd>Ctrl+H</kbd></button>
    </div>
   </div>
@@ -40,15 +49,19 @@
   <nav id="nav" aria-label="Шаги проекта"></nav>
   <div class="work split" id="work">
    <main class="data"><div class="page" id="page"></div></main>
+   <div class="spl" id="spl" title="Перетащите — граница данных и схемы; двойной щелчок — по умолчанию" hidden></div>
    <section class="pane" id="pane" aria-label="Живая схема">
     <div class="ph2"><b>Схема</b><span class="st" id="pSt"><i></i><span>запуск…</span></span>
      <span style="flex:1"></span>
-     <span class="hint">Щелчок по элементу — параметры</span>
+     <span class="hint">Щелчок по элементу или трубе — параметры</span>
+     <div class="menu" id="layMenu"><button class="btn sm" id="bLay" aria-haspopup="true" title="Скрыть на схеме КИП, автоматику, выноски или подписи DN — только для просмотра">Слои</button><div class="menu-list lay" id="layList"></div></div>
+     <button class="btn sm" id="bOri" title="Схема справа от данных или под ними — запоминается для каждого шага">Схема справа</button>
      <button class="btn sm tg" id="bStat" aria-pressed="false" title="Обвести элементы по статусу подбора: подобрано, предварительно, нет данных">Статус подбора</button>
      <button class="btn sm" id="bWin" title="Открыть схему в отдельном окне — например, на втором мониторе (Ctrl+Shift+W)">Отдельное окно</button>
      <button class="btn sm" data-zoom="-1" aria-label="Уменьшить">−</button>
      <button class="btn sm" data-zoom="0">Вписать</button>
      <button class="btn sm" data-zoom="1" aria-label="Увеличить">+</button></div>
+    <div class="pbar" id="pBar" hidden><i></i></div>
     <div class="mods" id="pMods"></div>
     <div class="pbody">
      <div class="view" id="pView"></div>
@@ -66,6 +79,8 @@
  <div class="db" id="dB"></div>
 </aside>
 <div class="toast" id="toast" hidden></div>
+<div class="drop" id="drop" hidden><div><b>Отпустите файл</b>ТУ в PDF — значения будут предложены для сверки</div></div>
+<input type="file" id="fPdf" accept=".pdf,application/pdf" hidden>
 <div class="chg" id="chg" hidden role="status"></div>
 <div class="tip" id="tip" hidden role="tooltip"></div>
 <div class="modal" id="modal" hidden><div class="mbox" role="dialog" aria-modal="true"></div></div>

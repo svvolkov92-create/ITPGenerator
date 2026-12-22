@@ -45,25 +45,27 @@ const EXAMPLE = () => ({
   equipment: {},
   sheet: {format: 'авто', rows: 'auto', org: 'ООО ПМ «Тандем»', dev: '', chk: '', nk: '', gip: ''},
   review: [],   // замечания ГИП: к полю или элементу схемы, статусы open / fixed / accepted
-  log: []       // журнал правок версии
+  log: [],      // журнал правок версии
+  versions: []  // утверждённые версии: данные на момент утверждения — для сравнения
 });
 const ROWS = {auto: 'Авто по формату', 1: 'В один ряд', 2: 'В два ряда (ГВС снизу)'};
 const FORMATS = ['авто', 'А3', 'А2', 'А1', 'А0', 'А3×3', 'А3×4', 'А2×3', 'А2×4', 'А1×3'];
 /* у каждого шага свой режим окна по умолчанию; выбор инженера запоминается для шага */
-const MODE_DEF = {object: 'split', circuits: 'split', gvs: 'split', check: 'data', scheme: 'split', calc: 'split', pick: 'split', docs: 'data'};
+const MODE_DEF = {home: 'data', ready: 'data', object: 'split', circuits: 'split', gvs: 'split', check: 'data', scheme: 'split', calc: 'split', pick: 'split', docs: 'data'};
 
 const S = {
   d: EXAMPLE(), step: 'object', role: 'eng', regime: 'P1', path: null, dirty: false, editDec: null,
   mode: 'split', modeBy: {}, zoom: 1, circuit: null, specTab: 'spec', specFilter: 'all',
   gen: {state: 'start', svg: '', msg: '', ms: 0, at: 0, checks: [], checksOk: true, spec: [], template: '', warnings: [], questionnaires: 0},
   exportRes: null, olRes: null, pickFilter: 'all', pickOpen: null, statusMap: false, modOn: null, flash: null, cmp: null,
-  undo: [], redo: [], cur: null, prevGen: null, fi: {}
+  undo: [], redo: [], cur: null, prevGen: null, fi: {},
+  hidden: [], spot: false, catM: null, relRes: null, repRes: null, docStale: false, chg: null
 };
 const D = () => S.d;
 const approved = () => D().status === 'ok';
 
-const STEPS = [['g', 'Исходные данные'], ['object', 'Объект и ТУ'], ['circuits', 'Контуры'], ['gvs', 'ГВС и ХВС'], ['check', 'Проверки'],
-  ['g', 'Решения и расчёт'], ['scheme', 'Схема'], ['calc', 'Расчёт'], ['pick', 'Подбор'], ['g', 'Выпуск'], ['docs', 'Экспорт']];
+const STEPS = [['home', 'Проект'], ['g', 'Исходные данные'], ['object', 'Объект и ТУ'], ['circuits', 'Контуры'], ['gvs', 'ГВС и ХВС'], ['check', 'Проверки'],
+  ['g', 'Решения и расчёт'], ['scheme', 'Схема'], ['calc', 'Расчёт'], ['pick', 'Подбор'], ['g', 'Выпуск'], ['ready', 'Готовность'], ['docs', 'Экспорт']];
 
 /* ---------- модель для модуля схемы ---------- */
 const MAP = {
@@ -122,6 +124,7 @@ const gvsQ = () => D().gvs.qmax + (D().gvs.zones === 2 ? D().gvs.z2.qmax : 0);
 let genTimer = null, genBusy = false, genAgain = false;
 function scheduleGen(delay = 350) { clearTimeout(genTimer); genTimer = setTimeout(runGen, delay); setPaneState('stale'); }
 async function runGen() {
+  genTimer = null;
   if (genBusy) { genAgain = true; return; }
   const tid = templateId();
   if (!tid) {
@@ -130,10 +133,10 @@ async function runGen() {
   }
   genBusy = true; setPaneState('busy');
   try {
-    const r = await call('generate', {model: toModel()});
+    const r = await call('generate', {model: toModel(), hidden: S.hidden});
     const prev = S.prevGen;
-    S.prevGen = {pick: r.pick, spec: r.spec};
-    if (prev?.pick) showChanges(diffGen(prev, S.prevGen), r.ms);
+    S.prevGen = {pick: r.pick, spec: r.spec}; S.docStale = false;
+    if (prev?.pick) { const df = diffGen(prev, S.prevGen); showChanges(df, r.ms); S.chg = df.keys; }
     Object.assign(S.gen, {state: 'ok', summary: r.summary, svg: r.svg, msg: '', ms: r.ms, at: Date.now(), checks: r.checks, checksOk: r.checks_ok,
       spec: r.spec, template: r.template, rows: r.rows, warnings: r.warnings, counts: r.counts, pick: r.pick, format: r.format, questionnaires: r.questionnaires, calcWarnings: r.calc_warnings || []});
   } catch (e) {
@@ -144,10 +147,13 @@ async function runGen() {
   renderChrome();
   const typing = $('#page').contains(document.activeElement) && document.activeElement.matches('input,select,textarea');
   if (!typing && S.step !== 'calc') renderPage();
+  flashChanged();
   if (genAgain) { genAgain = false; runGen(); }
 }
 function setPaneState(st) {
   pushScheme({kind: 'status', status: st});
+  $('#pBar').hidden = !(st === 'busy' || st === 'stale');
+  document.body.classList.toggle('genstale', st === 'busy' || st === 'stale');
   const el = $('#pSt');
   el.className = 'st ' + ({busy: 'busy', stale: 'stale', error: 'err'}[st] || '');
   el.lastChild.textContent = {busy: 'собирается…', stale: 'изменения…', error: 'ошибка'}[st] || el.lastChild.textContent;
@@ -163,9 +169,11 @@ view._after = () => overlays();
 function overlays() {
   const list = [], pk = S.gen.pick;
   const c = D().circuits.find(x => x.id === S.circuit);
-  if (c && ['circuits', 'calc'].includes(S.step) && pk) {
-    const els = pk.elements.filter(e => e.module === c.id);
-    if (els.length) list.push({rect: SchemeView.boxOf(els), cls: 'pk-mod', label: `${c.id} · ${c.name}`});
+  const mid = S.modOn || (c && ['circuits', 'calc'].includes(S.step) ? c.id : null);
+  if (mid && pk) {
+    const els = pk.elements.filter(e => e.module === mid), cc = D().circuits.find(x => x.id === mid);
+    const name = cc ? `${cc.id} · ${cc.name}` : MOD_NAME[mid] || mid;
+    if (els.length) list.push({rect: SchemeView.boxOf(els), cls: 'pk-mod' + (S.spot ? ' spot' : ''), label: S.spot ? `${name} · Esc — весь лист` : name});
   }
   view.classList.toggle('dim', !!(S.statusMap && pk));
   if (S.statusMap && pk) {
@@ -184,6 +192,7 @@ view.addEventListener('click', e => { const p = e.target.closest('.pk-pin'); if 
 const paneShown = () => !schemeWin && S.mode !== 'data';
 function drawPane() {
   const g = S.gen;
+  if (!genBusy && !genTimer) { $('#pBar').hidden = true; document.body.classList.remove('genstale'); }
   const el = $('#pSt');
   el.className = 'st ' + (g.state === 'error' ? 'err' : g.state === 'msg' ? 'stale' : '');
   el.lastChild.textContent = genStatusText(g);
@@ -202,14 +211,17 @@ function drawPane() {
 }
 function renderCard() {
   const el = $('#card'), sel = view._sel;
+  if (el.contains(document.activeElement) && document.activeElement.matches('input') && el._sel === sel?.key) return;   // правка подбора в карточке
+  el._sel = sel?.key;
   if (!sel) {
     el.innerHTML = `<div class="empty"><b>Параметры элемента</b><br>Щёлкните элемент на схеме — здесь появятся его расчётные и подобранные параметры с источниками. Расчётные подсвечены; наведите на значение — формула.<br><br>
       <span class="legend">${['calc', 'pre', 'tu', 'cfg', 'pick', 'none'].map(chip).join('')}</span></div>`;
     return;
   }
   const spec = sel.type === 'el' && sel.e.pos ? S.gen.spec.find(r => String(r.pos) === sel.e.pos) : null;
-  el.innerHTML = SchemeView.cardHtml(sel, spec, true) + cardActions(sel, spec);
+  el.innerHTML = SchemeView.cardHtml(sel, spec, true) + quickEdit(spec) + cardActions(sel, spec);
   el.querySelector('[data-pk-x]').onclick = () => { view._sel = null; renderCard(); overlays(); };
+  bindQuickEdit(el, spec);
   el.querySelectorAll('[data-act]').forEach(b => { b.onclick = () => cardAct(b.dataset.act, sel, spec); });
 }
 /** Переходы из карточки: строка спецификации, контур, подбор, опросные листы, замечание. */
@@ -235,6 +247,7 @@ function cardAct(k, sel, spec) {
 function focusModule(id) {
   const els = S.gen.pick?.elements.filter(e => e.module === id) || [];
   if (!els.length || !paneShown()) return;
+  S.spot = true; overlays();
   SchemeView.focus(view, SchemeView.boxOf(els), () => S.zoom, setZoom);
 }
 
@@ -291,6 +304,10 @@ const vel = (g, dn, t = 60) => m3h(g, t) / 3600 / (Math.PI * (PIPE_ID[dn] / 1000
 function hyd(c) { const g = flow(c.q, c.t1 - c.t2), dn = dnFor(g, c.t1); return {g, dn, v: vel(g, dn, c.t1)}; }
 function netAt(tn) {
   const T = D().tu.table.slice().sort((a, b) => a[0] - b[0]);
+  if (!T.length) {   // без таблицы ТСО — линейный график по τ1/τ2 со срезкой, как у модуля схемы
+    const d = D(), k = (20 - tn) / (20 - d.project.tout), t1 = 20 + (d.tu.tau1 - 20) * k;
+    return {t1: d.tu.cut ? Math.min(t1, d.tu.cut) : t1, t2: 20 + (d.tu.tau2 - 20) * k};
+  }
   if (tn <= T[0][0]) return {t1: T[0][1], t2: T[0][2]};
   for (let i = 1; i < T.length; i++) { const [a, b] = [T[i - 1], T[i]]; if (tn <= b[0]) { const k = (tn - a[0]) / (b[0] - a[0]); return {t1: a[1] + k * (b[1] - a[1]), t2: a[2] + k * (b[2] - a[2])}; } }
   return {t1: T.at(-1)[1], t2: T.at(-1)[2]};
@@ -388,16 +405,18 @@ function touch(redraw = false, why = '') {
 }
 const PK = {'МПа': 1, 'кгс/см²': 10.197, 'м вод. ст.': 101.97};
 let punit = 'МПа';
-const pv = v => fmt(v * PK[punit], punit === 'МПа' ? 2 : 1);
+const pv = v => v == null || v === '' ? '' : fmt(v * PK[punit], punit === 'МПа' ? 2 : 1);
 function fld(lbl, inner, src = 'in', hint = '') {
   const path = pathOf(inner), iss = (path && S.fi[path]) || [], lv = iss.some(x => x[0] === 'e') ? 'e' : iss.some(x => x[0] === 'w') ? 'w' : iss.length ? 'r' : '';
   const ch = path && src !== 'in' ? chip(src).replace('<span class="src', `<span data-refp="${path}" data-refs="${src}" class="src`) : chip(src);
   const flag = path && S.role === 'gip' && !approved() ? `<button class="rvf" data-rvf="${path}" title="Замечание к полю" aria-label="Замечание к полю">⚑</button>` : '';
-  return `<div class="f${lv ? ' has-' + lv : ''}"><label>${lbl}${hint ? `<small>${hint}</small>` : ''}</label><div class="vin">${inner}</div>${ch}${flag}${iss.map(([l, t]) => `<div class="fi ${l}">${esc(t)}</div>`).join('')}</div>`;
+  const val = path ? getPath(path) : undefined, empty = path && HINTS[path] && !filled(Array.isArray(val) ? val[0] : val);
+  return `<div class="f${lv ? ' has-' + lv : ''}${empty ? ' empty-f' : ''}"><label>${lbl}${hint ? `<small>${hint}</small>` : ''}</label><div class="vin">${inner}</div>${ch}${flag}${empty ? `<div class="fh">Откуда взять: ${HINTS[path]}</div>` : ''}${iss.map(([l, t]) => `<div class="fi ${l}">${esc(t)}</div>`).join('')}</div>`;
 }
 const num = (path, v, u = '') => `<input inputmode="decimal" data-p="${path}" value="${esc(v)}" aria-label="${esc(path)}"><span class="u">${u}</span>`;
 const txt = (path, v) => `<input class="t" data-s="${path}" value="${esc(v)}">`;
 const p3 = k => `<div class="triple">${D().tu[k].map((v, i) => `<input inputmode="decimal" data-pp="${k}.${i}" value="${pv(v)}" aria-label="${k} ${['расч.', 'мин.', 'макс.'][i]}">`).join('')}</div><span class="u">${esc(punit)}</span>`;
+const vv = v => v ?? '';
 const opts = (list, cur) => list.map(o => `<option${o === cur ? ' selected' : ''}>${esc(o)}</option>`).join('');
 const calcOut = (v, u) => `<span class="calcv">${v}</span><span class="u">${u}</span>`;
 const legend = `<span class="legend">${['calc', 'pre', 'tu', 'ref', 'cfg', 'pick'].map(chip).join('')}</span>`;
@@ -407,13 +426,14 @@ const P = {};
 P.object = () => {
   const p = D().project, t = D().tu, sh = D().sheet;
   return `${!p.code ? '<div class="banner n"><b>С чего начать</b><span>Технические условия на этой странице → «Контуры» → «ГВС и ХВС». Схема собирается сама после каждой правки; Ctrl+K — поиск по проекту.</span></div>' : ''}<div class="ph"><div><h1>Объект и технические условия</h1><p>Метка стоит только у значений не из ручного ввода: ${legend}</p></div>
+  <button class="btn" data-tupdf${approved() ? ' disabled' : ''} title="Номер ТУ, давления, график, нагрузки — из текстового PDF; каждое значение со страницей и фрагментом для проверки. Можно перетащить файл в окно.">ТУ из PDF…</button>
   <div class="vin" style="width:auto"><span class="muted nw">Давление в</span><select class="inp" id="punit" style="width:auto">${opts(Object.keys(PK), punit)}</select></div></div>
   <div class="grid2">
   <section class="card"><h2>Объект</h2><div class="cb">
   ${fld('Шифр', txt('project.code', p.code))}
   ${fld('Наименование', txt('project.name', p.name))}
   ${fld('Адрес', txt('project.addr', p.addr))}
-  ${fld('Город', `<select data-s="project.city">${opts(['Хабаровск', 'Владивосток', 'Комсомольск-на-Амуре', 'Благовещенск', 'Южно-Сахалинск'], p.city)}</select>`, 'ref')}
+  ${fld('Город', `<select data-s="project.city">${opts(CITIES, p.city)}</select>`, 'ref')}
   ${fld('Расчётная температура наружного воздуха', num('project.tout', p.tout, '°C'), 'ref', 'СП 131, по городу; можно уточнить')}
   ${fld('Стадия', `<select data-s="project.stage">${opts(['П', 'Р'], p.stage)}</select>`)}
   ${fld('ТСО', txt('project.tso', p.tso))}
@@ -427,8 +447,8 @@ P.object = () => {
   ${fld('Регулятор перепада давления на вводе', `<select data-b="tu.rdd"><option value="1"${t.rdd ? ' selected' : ''}>Есть (M03)</option><option value=""${t.rdd ? '' : ' selected'}>Нет</option></select>`)}
   </div></section>
   <section class="card"><h2>Температурный график сети</h2><div class="cb">
-  ${fld('График τ1 / τ2 при tн.р', `<input data-p="tu.tau1" value="${t.tau1}"><input data-p="tu.tau2" value="${t.tau2}"><span class="u">°C</span>`, 'tu')}
-  ${fld('Срезка / точка излома', `<input data-p="tu.cut" value="${t.cut}"><input data-p="tu.brk" value="${t.brk}"><span class="u">°C</span>`, 'tu')}
+  ${fld('График τ1 / τ2 при tн.р', `<input data-p="tu.tau1" value="${vv(t.tau1)}"><input data-p="tu.tau2" value="${vv(t.tau2)}"><span class="u">°C</span>`, 'tu')}
+  ${fld('Срезка / точка излома', `<input data-p="tu.cut" value="${vv(t.cut)}"><input data-p="tu.brk" value="${vv(t.brk)}"><span class="u">°C</span>`, 'tu')}
   ${fld('Летом τ1', num('tu.sumTau1', t.sumTau1, '°C'), 'tu')}
   <p class="sub" style="margin:12px 0 6px">График таблицей ТСО — приоритетнее формулы, между точками линейная интерполяция</p>
   <div class="tw"><table><thead><tr><th class="r">tн, °C</th><th class="r">τ1, °C</th><th class="r">τ2, °C</th></tr></thead><tbody>
@@ -437,7 +457,7 @@ P.object = () => {
   <section class="card"><h2>Требования ТУ</h2><div class="cb">
   ${fld('Схема присоединения отопления', `<select data-s="tu.reqHeat"><option value="independent"${t.reqHeat === 'independent' ? ' selected' : ''}>Независимая</option><option value="dependent"${t.reqHeat === 'dependent' ? ' selected' : ''}>Зависимая</option><option value=""${!t.reqHeat ? ' selected' : ''}>Не задана</option></select>`, 'tu')}
   ${fld('Схема ГВС', `<select data-s="tu.reqGvs"><option value=""${!t.reqGvs ? ' selected' : ''}>Не задана</option><option value="M20"${t.reqGvs === 'M20' ? ' selected' : ''}>Одноступенчатая</option><option value="M21"${t.reqGvs === 'M21' ? ' selected' : ''}>Двухступенчатая смешанная</option></select>`, 'tu')}
-  ${fld('Нагрузка по ТУ: отопление / ГВС макс.', `<input data-p="tu.qHeat" value="${t.qHeat}"><input data-p="tu.qGvs" value="${t.qGvs}"><span class="u">кВт</span>`, 'tu', 'для сверки с контурами')}
+  ${fld('Нагрузка по ТУ: отопление / ГВС макс.', `<input data-p="tu.qHeat" value="${vv(t.qHeat)}"><input data-p="tu.qGvs" value="${vv(t.qGvs)}"><span class="u">кВт</span>`, 'tu', 'для сверки с контурами')}
   ${fld('Требования к учёту', txt('tu.meter', t.meter), 'tu')}
   </div></section>
   <section class="card"><h2>Лист схемы <small>основная надпись, ГОСТ Р 21.101 форма 3</small></h2><div class="cb">
@@ -450,6 +470,7 @@ P.object = () => {
   ${fld('ГИП', txt('sheet.gip', sh.gip))}
   </div></section></div>`;
 };
+const CITIES = ['Хабаровск', 'Владивосток', 'Комсомольск-на-Амуре', 'Благовещенск', 'Южно-Сахалинск'];
 const sel2 = (i, k, list, v) => `<select class="ci" data-c="${i}.${k}">${opts(list, v)}</select>`;
 P.circuits = () => {
   const cf = D().cfg;
@@ -458,18 +479,18 @@ P.circuits = () => {
     <td class="r bl"><input class="ci" data-c="${i}.q" value="${plain(c.q, 1)}"></td>
     <td class="r"><input class="ci" style="width:44px" data-c="${i}.t1" value="${c.t1}">/<input class="ci" style="width:44px" data-c="${i}.t2" value="${c.t2}"></td>
     <td class="r calcv" title="G = 3,6 · Q / (c · Δt) = 3,6 · ${c.q} / (4,19 · ${c.t1 - c.t2})">${fmt(k.g, 2)}</td>
-    <td><input class="ci w" style="width:84px" data-c="${i}.pipes" value="${esc(c.pipes)}"></td>
+    <td><div class="pcell">${pipeSw(c.pipes)}<input class="ci w" style="width:84px" data-c="${i}.pipes" value="${esc(c.pipes)}"></div></td>
     <td class="r bl"><input class="ci" data-c="${i}.dp" value="${plain(c.dp, 1)}"></td>
     <td class="r"><input class="ci" data-c="${i}.h" value="${plain(c.h, 1)}"></td>
     <td class="r"><input class="ci" data-c="${i}.v" value="${plain(c.v, 0)}"></td>
     <td class="r"><input class="ci" style="width:52px" data-c="${i}.pa" value="${c.pa == null ? '' : plain(c.pa, 2)}" title="Допустимое рабочее давление системы: по нему — давление настройки предохранительного клапана и бак"></td>
-    <td class="r" title="по скорости воды ≤ ${fmt(cf.v)} м/с">${k.dn}<span class="pre">предв.</span></td>
+    <td class="r" title="по скорости воды ≤ ${fmt(cf.v)} м/с">${Number.isFinite(k.dn) ? k.dn : '—'}<span class="pre">предв.</span></td>
     <td class="r calcv" title="v = G / (ρ · π · DN² / 4)">${fmt(k.v, 2)}</td>
     <td class="bl">${sel2(i, 'conn', Object.keys(MAP.conn), c.conn)}</td>
     <td>${sel2(i, 'hx', Object.keys(MAP.hx), c.hx)}</td>
     <td>${sel2(i, 'pump', Object.keys(MAP.pump), c.pump)}</td>
-    <td><button class="link" data-del="${i}"${approved() ? ' disabled' : ''}>Удалить</button></td></tr>`; }).join('');
-  return `<div class="ph"><div><h1>Контуры</h1><p>До 6 вторичных контуров. Щелчок по строке — схема приближается к модулю контура. Ctrl+V таблицы из Excel — вставка контуров.</p></div>
+    <td class="nw"><button class="ib" data-mv="${i}:-1" title="Выше: порядок контуров на схеме"${!i || approved() ? ' disabled' : ''}>↑</button><button class="ib" data-mv="${i}:1" title="Ниже"${i === D().circuits.length - 1 || approved() ? ' disabled' : ''}>↓</button><button class="ib" data-cp="${i}" title="Копировать контур"${D().circuits.length >= 6 || approved() ? ' disabled' : ''}>⧉</button> <button class="link" data-del="${i}"${approved() ? ' disabled' : ''}>Удалить</button></td></tr>`; }).join('');
+  return `<div class="ph"><div><h1>Контуры</h1><p>До 6 вторичных контуров. Щелчок по строке — схема приближается к модулю контура, остальное гаснет (Esc — весь лист). ↑↓ — порядок на схеме, ⧉ — копия. Ctrl+V таблицы из Excel — вставка контуров.</p></div>
     <button class="btn" id="addC"${D().circuits.length >= 6 || approved() ? ' disabled' : ''}>Добавить контур</button></div>
   <div class="card tw"><table style="min-width:1180px">
     <thead><tr class="grp"><th class="stick"></th><th colspan="4" class="bl">Нагрузка и график</th><th colspan="6" class="bl">Система и гидравлика</th><th colspan="3" class="bl">Схема и оборудование</th><th></th></tr>
@@ -488,10 +509,10 @@ const PUMPS = Object.keys(MAP.pump);
 P.gvs = () => {
   const g = D().gvs, z = g.z2, two = g.zones === 2, gg = flow(g.qmax, g.th - g.tcw), gc = flow(g.circ, 10);
   const zsel = `<select data-n="gvs.zones"><option value="1"${two ? '' : ' selected'}>Одна зона</option><option value="2"${two ? ' selected' : ''}>Две зоны</option></select>`;
-  const calcRow = (lbl, key, row, hint = '') => { const v = elValue(key, row); return fld(lbl, v ? calcOut(esc(v.value.replace(/ [^ ]+$/, '')), esc(v.value.split(' ').at(-1))) : '<span class="muted" style="margin-left:auto">—</span>', v ? v.src : 'none', hint || (v?.formula || '')); };
+  const calcRow = (lbl, key, row, hint = '') => { const v = elValue(key, row); return fld(lbl, v ? `<span class="ev" style="margin-left:auto">${calcOut(esc(v.value.replace(/ [^ ]+$/, '')), esc(v.value.split(' ').at(-1)))}</span>` : '<span class="muted" style="margin-left:auto">—</span>', v ? v.src : 'none', hint || (v?.formula || '')); };
   const zone2 = !two ? '' : `<section class="card"><h2>${esc(z.name)} <small>свой теплообменник, циркуляция и подача холодной воды</small></h2><div class="cb">
   ${fld('Наименование зоны', txt('gvs.z2.name', z.name))}
-  ${fld('Нагрузка максимальная / средняя', `<input data-p="gvs.z2.qmax" value="${z.qmax}"><input data-p="gvs.z2.qavg" value="${z.qavg}"><span class="u">кВт</span>`, 'in', 'по разделу ВК')}
+  ${fld('Нагрузка максимальная / средняя', `<input data-p="gvs.z2.qmax" value="${vv(z.qmax)}"><input data-p="gvs.z2.qavg" value="${vv(z.qavg)}"><span class="u">кВт</span>`, 'in', 'по разделу ВК')}
   ${fld('Теплопотери циркуляции', num('gvs.z2.circ', z.circ, 'кВт'))}
   ${fld('Требуемый напор ГВС зоны', num('gvs.z2.hreq', z.hreq, 'м'), 'in', 'на выходе из ИТП, по разделу ВК')}
   ${fld('Трубопроводы: подающий / циркуляционный / ХВС', txt('gvs.z2.pipes', z.pipes), 'in', 'обозначения на схеме')}
@@ -518,8 +539,8 @@ P.gvs = () => {
   ${zone2}
   <section class="card"><h2>Холодная вода и температуры</h2><div class="cb">
   ${fld('Температура ГВС у теплообменника', num('gvs.th', g.th, '°C'), 'ref', 'СанПиН 1.2.3685-21')}
-  ${fld('Холодная вода зимой / летом', `<input data-p="gvs.tcw" value="${g.tcw}"><input data-p="gvs.tcs" value="${g.tcs}"><span class="u">°C</span>`, 'ref')}
-  ${fld('Напор ХВС на вводе: гарантированный / наибольший', `<input data-p="gvs.hcw" value="${g.hcw}"><input data-p="gvs.hcwMax" value="${g.hcwMax ?? ''}"><span class="u">м</span>`, 'tu', 'наибольший — для Pнастр предохранительных клапанов и шкал')}
+  ${fld('Холодная вода зимой / летом', `<input data-p="gvs.tcw" value="${vv(g.tcw)}"><input data-p="gvs.tcs" value="${vv(g.tcs)}"><span class="u">°C</span>`, 'ref')}
+  ${fld('Напор ХВС на вводе: гарантированный / наибольший', `<input data-p="gvs.hcw" value="${vv(g.hcw)}"><input data-p="gvs.hcwMax" value="${g.hcwMax ?? ''}"><span class="u">м</span>`, 'tu', 'наибольший — для Pнастр предохранительных клапанов и шкал')}
   ${fld('Термическая дезинфекция', `<select data-s="gvs.dis"><option value="1"${g.dis ? ' selected' : ''}>Требуется</option><option value=""${g.dis ? '' : ' selected'}>Не требуется</option></select>`)}
   ${fld('Принятая схема ГВС', `<span style="margin-left:auto">${esc(decided('scheme.gvs'))}</span>`, D().dec['scheme.gvs'] ? 'in' : 'calc', 'можно переопределить на шаге «Схема»')}
   </div></section></div>`;
@@ -590,14 +611,14 @@ P.docs = () => {
     for (const r of show) {
       if (r.section !== last) { body += `<tr class="sec"><td colspan="6">${esc(r.section)}</td></tr>`; last = r.section; }
       const st = STATUS[r.status] || STATUS.pre;
-      body += `<tr${S.hlPos === r.pos ? ' class="on" id="hlRow"' : ''}><td class="r" style="font-weight:600">${r.pos}</td><td><div>${esc(r.name)}</div>${r.summary ? `<div class="sub">${esc(r.summary)}</div>` : ''}</td><td>${esc(r.marka || '—')}</td>
+      body += `<tr data-pos="${esc(r.pos)}"${S.hlPos === r.pos ? ' class="on" id="hlRow"' : ''}><td class="r" style="font-weight:600">${r.pos}</td><td><div>${esc(r.name)}</div>${r.summary ? `<div class="sub">${esc(r.summary)}</div>` : ''}</td><td>${esc(r.marka || '—')}</td>
         <td class="r">${r.qty}</td><td>${esc(r.unit)}</td><td><span class="pill ${st[1]}">${st[0]}</span></td></tr>`;
     }
     body = `<table style="min-width:900px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Наименование и техническая характеристика</th><th>Тип, марка</th><th class="r">Кол.</th><th>Ед.</th><th style="width:140px">Подбор</th></tr></thead><tbody>${body}</tbody></table>`;
   } else {
     for (const r of show) {
       const all = (r.calc?.groups || []).flatMap(gr => gr.rows.map(x => ({...x, gr: gr.name})));
-      all.forEach((x, i) => { body += `<tr>${i ? '<td></td>' : `<td class="r" style="font-weight:600">${r.pos}</td>`}<td class="sub">${i && all[i - 1].gr === x.gr ? '' : esc(x.gr)}</td><td>${esc(x.name)}</td><td class="r ${x.bad ? 'bad' : ''}" style="font-weight:600">${SchemeView.numUnit(x.value)}</td><td>${x.src === 'in' ? '<span class="muted">ввод</span>' : chip(x.src)}</td><td class="sub">${esc(x.formula)}</td></tr>`; });
+      all.forEach((x, i) => { body += `<tr data-pos="${esc(r.pos)}">${i ? '<td></td>' : `<td class="r" style="font-weight:600">${r.pos}</td>`}<td class="sub">${i && all[i - 1].gr === x.gr ? '' : esc(x.gr)}</td><td>${esc(x.name)}</td><td class="r ${x.bad ? 'bad' : ''}" style="font-weight:600">${SchemeView.numUnit(x.value)}</td><td>${x.src === 'in' ? '<span class="muted">ввод</span>' : chip(x.src)}</td><td class="sub">${esc(x.formula)}</td></tr>`; });
     }
     body = `<table style="min-width:1000px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Группа</th><th>Параметр</th><th class="r">Значение</th><th>Источник</th><th>Как получено</th></tr></thead><tbody>${body}</tbody></table>`;
   }
@@ -605,7 +626,9 @@ P.docs = () => {
   return `<div class="ph"><div><h1>Экспорт</h1><p>Схема DXF${g.format ? ` (${esc(g.format)})` : ''}, спецификация XLSX по ГОСТ 21.110 с листом «Расчётные параметры», протокол проверок. Опросные листы — по позициям без данных подбора.</p></div>
     <button class="btn" id="bOl"${blk || !g.questionnaires ? ' disabled' : ''} title="XLSX: перечень и по листу на каждую позицию без данных">Опросные листы (${g.questionnaires || 0})…</button>
     <button class="btn" data-ans${approved() ? ' disabled' : ''} title="Заполненный производителями файл опросных листов — со сверкой с расчётом">Загрузить ответы…</button>
+    <button class="btn" data-report${blk ? ' disabled' : ''} title="DOCX: исходные данные, режимы, расчёт по позициям с формулами и источниками — те же формулы, что у схемы">Расчётная записка…</button>
     <button class="btn pri" id="bExport"${blk ? ' disabled' : ''}>Экспорт схемы и спецификации…</button></div>
+  ${repBanner()}
   ${blk ? `<div class="banner w"><b>Экспорт недоступен</b><span>${g.state !== 'ok' ? 'Схема не собрана — см. панель схемы.' : 'Есть ошибки в исходных данных — см. «Проверки».'}</span></div>` : ''}
   ${er ? `<div class="banner o"><b>Готово</b><span>Файлы сохранены${er.checks_ok ? ', проверки 7.4 пройдены' : ' — в протоколе есть ошибки'}.</span>${TAURI ? '<button class="btn sm" data-reveal="exp">Открыть папку</button>' : ''}</div>
   <div class="res"><code>${esc(er.dxf)}</code><code>${esc(er.xlsx)}</code><code>${esc(er.checks)}</code></div>` : ''}
@@ -617,7 +640,7 @@ P.docs = () => {
   <section class="card"><div class="bar">
     <div class="tabs" role="tablist"><button role="tab" data-tab="spec" class="${S.specTab === 'spec' ? 'on' : ''}">Спецификация</button><button role="tab" data-tab="calc" class="${S.specTab === 'calc' ? 'on' : ''}">Расчётные параметры</button></div>
     <span style="flex:1"></span><div class="chips">${F.map(([k, l]) => `<button class="chip ${S.specFilter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div></div>
-    <div class="tw">${body}</div>
+    <div class="tw" data-eng>${body}</div>
     <div class="note" style="padding:0 14px 12px">Серая строка под наименованием — расчётные параметры позиции; полностью — на вкладке «Расчётные параметры» и в XLSX на одноимённом листе.</div></section>`;
 };
 
@@ -658,7 +681,7 @@ function parseQty(text, target = '') {
   const v = evalExpr(s.replace(/(\d) (?=\d{3}\b)/g, '$1').replace(/,/g, '.').replace(/[×·]/g, '*').replace(/[−–]/g, '-'));
   return v === null ? null : v * k;
 }
-const plain = (x, d = 6) => String(+x.toFixed(d)).replace('.', ',');
+const plain = (x, d = 6) => x == null || !Number.isFinite(+x) ? '' : String(+(+x).toFixed(d)).replace('.', ',');
 const COLU = {q: 'кВт', dp: 'кПа', h: 'м', v: 'л', pa: 'МПа', t1: '°C', t2: '°C'};
 const unitOf = e => e.dataset.c ? COLU[e.dataset.c.split('.')[1]] || '' : e.dataset.tb ? '°C' : e.closest('.vin')?.querySelector('.u')?.textContent.trim() || '';
 const isNumIn = e => e?.matches?.('input[data-p],input[data-pp],input[data-pq],input[data-tb],input[data-eqn]') || (e?.matches?.('input[data-c]') && e.dataset.c.split('.')[1] in COLU);
@@ -705,7 +728,7 @@ function bindSmartInputs(pg) {
 }
 
 /* ---------- отмена, повтор и журнал правок ---------- */
-const snap = () => { const {log, review, ...rest} = D(); return JSON.stringify(rest); };
+const snap = () => { const {log, review, versions, ...rest} = D(); return JSON.stringify(rest); };
 function flat(o, pre = '', out = {}) {
   if (o && typeof o === 'object') { for (const [k, v] of Object.entries(o)) flat(v, pre ? `${pre}.${k}` : k, out); }
   else out[pre] = o;
@@ -746,8 +769,8 @@ function resetHistory() { S.undo = []; S.redo = []; S.cur = snap(); S.prevGen = 
 function travel(from, to, label) {
   if (approved() || !from.length) return;
   const prev = from.pop(); to.push(S.cur);
-  const {log, review} = D(), was = JSON.parse(S.cur);
-  S.d = {...JSON.parse(prev), log, review};
+  const {log, review, versions} = D(), was = JSON.parse(S.cur);
+  S.d = {...JSON.parse(prev), log, review, versions};
   logDiff(was, JSON.parse(prev), label);
   S.cur = prev; S.dirty = true; S.exportRes = S.olRes = null;
   scheduleGen(); render(); toast(label);
@@ -821,7 +844,7 @@ const filled = v => v !== '' && v !== null && v !== undefined && v !== false && 
 function stepProgress(k) {
   const d = D(), g = d.gvs, z = g.z2;
   const req = {
-    object: [d.project.code, d.project.name, d.project.addr, d.project.tout, d.tu.p1[0], d.tu.p2[0], d.tu.tau1, d.tu.tau2, d.tu.qHeat, d.tu.qGvs, d.tu.table.length >= 2],
+    object: [d.project.code, d.project.name, d.project.addr, d.project.tout, d.tu.p1[0], d.tu.p2[0], d.tu.tau1, d.tu.tau2, d.tu.qHeat, d.tu.qGvs, d.tu.brk],
     circuits: d.circuits.length ? d.circuits.flatMap(c => [c.name, c.q, c.t1, c.t2, c.dp, c.h, c.v, String(c.pipes).split('/').length === 2]) : [false],
     gvs: [g.qmax, g.qavg, g.th, g.tcw, g.hcw, g.hreq, ...(g.zones === 2 ? [z.qmax, z.hreq, ...(z.booster === 'external' ? [z.extP, z.extG] : [])] : [])]
   }[k];
@@ -884,7 +907,11 @@ const ACTIONS = () => [
   ['Загрузить ответы производителей…', '', importAnswers], ['Схема в отдельном окне', 'Ctrl+Shift+W', openSchemeWindow],
   ['Журнал правок', 'Ctrl+H', openLog], ['Отменить', 'Ctrl+Z', undo], ['Повторить', 'Ctrl+Y', redo],
   [S.statusMap ? 'Скрыть статус подбора на схеме' : 'Показать статус подбора на схеме', '', toggleStatus],
-  ['Сравнить варианты решения', '', () => go('scheme')], [UI.compact ? 'Обычная плотность' : 'Компактный режим', '', () => setUi({compact: !UI.compact})]];
+  ['Сравнить варианты решения', '', () => go('scheme')], [UI.compact ? 'Обычная плотность' : 'Компактный режим', '', () => setUi({compact: !UI.compact})],
+  ['Мастер нового проекта', '', FILE.wizard], ['ТУ из PDF…', '', () => tuFromPdf()], ['Сохранить как шаблон…', '', saveTemplate],
+  ['Каталог оборудования мастерской…', '', openCatalog], ['Расчётная записка…', '', doReport], ['Выпустить комплект…', '', doRelease],
+  ['Готовность к выпуску', '', () => go('ready')], [orient() === 'right' ? 'Схема снизу' : 'Схема справа', '', toggleOrient],
+  ...LAYERS.map(([k, l]) => [`${S.hidden.includes(k) ? 'Показать' : 'Скрыть'} на схеме: ${l}`, '', () => toggleLayer(k)])];
 function paletteItems() {
   const it = [];
   for (const [k, t] of STEPS) if (k !== 'g') it.push({kind: 'Шаг', title: t, run: () => go(k)});
@@ -934,6 +961,7 @@ $('#bCmd').onclick = openCmd;
 function modal(html, wide = false) {
   const m = $('#modal'), b = m.querySelector('.mbox');
   b.className = 'mbox' + (wide ? ' wide' : ''); b.innerHTML = html; m.hidden = false;
+  b.onchange = b.onkeydown = b.oninput = null;     // обработчики прежнего окна
   b.querySelectorAll('[data-mx]').forEach(x => { x.onclick = closeModal; });
   return b;
 }
@@ -970,6 +998,7 @@ P.pick = () => {
       <span class="vin"><input class="${f.code in EQ_DEC ? '' : 't'}" data-eq="${f.code}|${esc(k0)}"${f.code in EQ_DEC ? ` data-eqn="1"` : ''} value="${esc(f.value)}" placeholder="${esc(f.calc ? 'расчёт ' + f.calc : '')}"><span class="u">${esc(f.unit)}</span></span></label>`).join('')}</div>
       ${r.info ? `<div class="sub" style="margin-top:6px"><b>Сведения производителя:</b> ${esc(r.info)}</div>` : ''}
       ${w.map(x => `<div class="kw">${esc(x)}</div>`).join('')}
+      ${catBlock(r)}
       <div class="pea"><span class="sub">Элементы схемы: ${r.keys.map(esc).join(', ')}</span><span style="flex:1"></span>
       <button class="btn sm" data-pkshow="${r.pos}">Показать на схеме</button><button class="btn sm" data-pkclr="${esc(k0)}"${approved() ? ' disabled' : ''}>Очистить подбор</button></div></td></tr>`;
   };
@@ -977,7 +1006,7 @@ P.pick = () => {
   for (const r of list) {
     if (r.section !== last) { body += `<tr class="sec"><td colspan="7">${esc(r.section)}</td></tr>`; last = r.section; }
     const st = STATUS[r.status] || STATUS.pre, open = S.pickOpen && r.keys.includes(S.pickOpen);
-    body += `<tr class="pk${open ? ' on' : ''}" data-pk="${esc(r.keys[0] || '')}"><td class="r" style="font-weight:600">${r.pos}</td><td><div>${esc(r.name)}</div>${r.summary ? `<div class="sub">${esc(r.summary)}</div>` : ''}</td>
+    body += `<tr class="pk${open ? ' on' : ''}" data-pos="${esc(r.pos)}" data-pk="${esc(r.keys[0] || '')}"><td class="r" style="font-weight:600">${r.pos}</td><td><div>${esc(r.name)}</div>${r.summary ? `<div class="sub">${esc(r.summary)}</div>` : ''}</td>
       <td>${esc(r.marka || '—')}</td><td>${esc(r.vendor || '—')}</td><td class="r">${r.qty}</td><td><span class="pill ${st[1]}">${st[0]}</span></td><td class="r"><span class="chev">${open ? '▾' : '▸'}</span></td></tr>${open ? editor(r) : ''}`;
   }
   return `<div class="ph"><div><h1>Подбор оборудования</h1><p>Марка, изготовитель и параметры принятого оборудования. Пустое поле — по расчёту (серым). В поле можно писать с единицами: «6 бар», «DN 25».</p></div>
@@ -986,7 +1015,7 @@ P.pick = () => {
   ${rows.length ? `<div class="prog"><div style="width:${(n('ok') / rows.length * 100).toFixed(1)}%"></div></div><p class="sub" style="margin:-6px 0 12px">Подобрано ${n('ok')} из ${rows.length} позиций</p>` : ''}
   <section class="card"><div class="bar"><b style="font-weight:600">Позиции спецификации</b><span style="flex:1"></span>
     <div class="chips">${PICK_F.map(([k, l]) => `<button class="chip ${S.pickFilter === k ? 'on' : ''}" data-pkf="${k}">${l}${k === 'all' ? '' : ` · ${n(k)}`}</button>`).join('')}</div></div>
-    <div class="tw">${rows.length ? `<table style="min-width:900px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Наименование и техническая характеристика</th><th>Тип, марка</th><th>Изготовитель</th><th class="r">Кол.</th><th style="width:130px">Подбор</th><th style="width:30px"></th></tr></thead><tbody>${body}</tbody></table>`
+    <div class="tw" data-eng>${rows.length ? `<table style="min-width:900px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Наименование и техническая характеристика</th><th>Тип, марка</th><th>Изготовитель</th><th class="r">Кол.</th><th style="width:130px">Подбор</th><th style="width:30px"></th></tr></thead><tbody>${body}</tbody></table>`
       : '<p class="muted" style="padding:14px">Позиции появятся после сборки схемы.</p>'}</div>
     <div class="note" style="padding:0 14px 12px">Щелчок по строке — поля подбора. Значение записывается всем элементам позиции. Подобранное оборудование важнее расчёта: схема и спецификация пересобираются по нему.</div></section>`;
 };
@@ -1113,7 +1142,7 @@ function drawMods() {
 $('#pMods').onclick = e => {
   const b = e.target.closest('[data-mod]'); if (!b) return;
   S.modOn = b.dataset.mod || null;
-  if (!S.modOn) setZoom(1); else focusModule(S.modOn);
+  if (!S.modOn) { S.spot = false; setZoom(1); } else focusModule(S.modOn);
   drawMods();
 };
 function updMini() {
@@ -1246,6 +1275,7 @@ async function runCompare() {
     vs[i].apply(copy); S.d = copy;
     let model; try { model = toModel(); } finally { S.d = saved; }
     try { S.cmp.res[i] = (await call('generate', {model})).summary; } catch (e) { S.cmp.res[i] = {error: e.message}; }
+    S.docStale = true;
     if (S.step === 'scheme') renderPage();
   }
   S.cmp.busy = false; if (S.step === 'scheme') renderPage();
@@ -1295,10 +1325,14 @@ function renderChrome() {
     pick: g.state === 'ok' && g.questionnaires ? ['i', g.questionnaires] : null};
   const fi = S.fi = fieldIssues(), stepErr = k => Object.keys(fi).some(p => fi[p].some(x => x[0] === 'e') && (k === 'circuits' ? p.startsWith('circuits.') : k === 'gvs' ? p.startsWith('gvs.') : /^(project|tu|sheet)\./.test(p)));
   const done = {object: stepProgress('object') === 1 && !stepErr('object'), circuits: stepProgress('circuits') === 1 && !stepErr('circuits'), gvs: stepProgress('gvs') === 1 && !stepErr('gvs'),
-    check: !(c.e + bad7 + c.w + cn.w + rvN) && g.state === 'ok', scheme: g.state === 'ok', calc: g.state === 'ok' && !cn.w, pick: stepProgress('pick') === 1, docs: !!S.exportRes};
+    check: !(c.e + bad7 + c.w + cn.w + rvN) && g.state === 'ok', scheme: g.state === 'ok', calc: g.state === 'ok' && !cn.w, pick: stepProgress('pick') === 1, docs: !!S.exportRes || !!S.relRes};
+  const rd = readiness(), rdE = rd.filter(x => x[0] === 'e').length;
+  done.ready = !rdE && !rd.some(x => x[0] === 'w');
+  if (rdE) badge.ready = ['e', rdE];
   let n = 0;
   $('#nav').innerHTML = STEPS.map(([k, t]) => {
     if (k === 'g') return `<div class="grp">${t}</div>`;
+    if (k === 'home') return `<a href="#home" class="${k === S.step ? 'on' : ''}"><span class="d hm" aria-hidden="true">⌂</span><span>${t}</span></a>`;
     n++;
     const b = badge[k];
     return `<a href="#${k}" class="${k === S.step ? 'on' : ''}"${k === 'pick' && b ? ' title="Позиций без данных подбора"' : ''}>${ring(n, stepProgress(k), done[k])}<span>${t}</span>${b ? `<span class="b ${b[0]}">${b[1]}</span>` : ''}</a>`;
@@ -1317,7 +1351,8 @@ function renderChrome() {
   $('#bSend').title = gip && !approved() && rvN ? `Не приняты замечания: ${rvN}` : '';
   // режим окна: если схема открыта в отдельном окне, здесь только данные
   const mode = schemeWin ? 'data' : S.mode;
-  $('#work').className = 'work ' + {split: 'split', data: 'data-only', scheme: 'scheme-only'}[mode];
+  $('#work').className = 'work ' + {split: 'split', data: 'data-only', scheme: 'scheme-only'}[mode] + (mode === 'split' && orient() === 'right' ? ' right' : '');
+  applySplit(mode);
   document.querySelectorAll('#modes button').forEach(b => { b.classList.toggle('on', b.dataset.mode === mode); b.disabled = schemeWin && b.dataset.mode !== 'data'; });
   $('#modes').title = schemeWin ? 'Схема открыта в отдельном окне' : '';
   $('#foot').innerHTML = `<span>Модуль схемы: <b>${g.state === 'ok' ? `готов · ${fmt(g.ms / 1000, 1)} с` : g.state === 'error' ? 'ошибка' : g.state === 'msg' ? 'нет шаблона' : 'запуск'}</b></span><span>Библиотека УГО: <b>ITP_UGO ${esc(S.libVersion || '—')}</b></span><span>Шаблон: <b>${esc(templateId() || '—')}</b></span><span>Формат: <b>${esc(g.format || '—')}</b></span><span>Файл: <b>${esc(S.path || 'не сохранён')}</b></span><span>Программа: <b>${esc(S.appVersion || '—')}</b></span>
@@ -1356,7 +1391,7 @@ function bindPage() {
     const v = eqValue(code, e.value); if (v === null) { bad(e); return; }
     setEquipment(r.keys, code, v); S.pickOpen = k0; touch(true, `Подбор поз. ${r.pos}`);
   }; });
-  pg.querySelectorAll('tr[data-pk]').forEach(tr => { tr.onclick = () => { const k = tr.dataset.pk; S.pickOpen = S.pickOpen && rowByKey(k)?.keys.includes(S.pickOpen) ? null : k; renderPage(); if (S.pickOpen) selectPos(rowByKey(k)?.pos); }; });
+  pg.querySelectorAll('tr[data-pk]').forEach(tr => { tr.onclick = () => { const k = tr.dataset.pk; S.pickOpen = S.pickOpen && rowByKey(k)?.keys.includes(S.pickOpen) ? null : k; renderPage(); if (S.pickOpen) { $('#page').querySelector('tr.pe')?.scrollIntoView({block: 'nearest', behavior: 'smooth'}); selectPos(rowByKey(k)?.pos); } }; });
   pg.querySelectorAll('[data-pkf]').forEach(b => { b.onclick = () => { S.pickFilter = b.dataset.pkf; renderPage(); }; });
   pg.querySelectorAll('[data-pkshow]').forEach(b => { b.onclick = () => selectPos(b.dataset.pkshow); });
   pg.querySelectorAll('[data-pkclr]').forEach(b => { b.onclick = () => { const r = rowByKey(b.dataset.pkclr); if (!r) return; for (const k of r.keys) delete D().equipment[k]; touch(true, `Подбор поз. ${r.pos} очищен`); }; });
@@ -1371,6 +1406,9 @@ function bindPage() {
   const cw = $('#cmpWhat'); if (cw) cw.onchange = () => { S.cmp = null; renderPage(); };
   pg.querySelectorAll('tr[data-circ]').forEach(tr => { tr.onclick = e => { if (e.target.closest('input,select,button')) return; S.circuit = tr.dataset.circ; markCircuitRow(); overlays(); focusModule(S.circuit); }; });
   pg.querySelectorAll('[data-del]').forEach(e => { e.onclick = () => { D().circuits.splice(+e.dataset.del, 1); touch(true); }; });
+  pg.querySelectorAll('[data-mv]').forEach(e => { e.onclick = () => { const [i, dir] = e.dataset.mv.split(':').map(Number), L = D().circuits, j = i + dir; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; touch(true, `Порядок контуров: ${L[j].id} ${dir < 0 ? 'выше' : 'ниже'}`); }; });
+  pg.querySelectorAll('[data-cp]').forEach(e => { e.onclick = () => copyCircuit(+e.dataset.cp); });
+  bindPage08(pg);
   const add = $('#addC'); if (add) add.onclick = () => {
     const ids = new Set(D().circuits.map(c => c.id)); let k = 1; while (ids.has('C' + k)) k++;
     D().circuits.push({id: 'C' + k, type: 'Вентиляция', name: 'Вентиляция', pipes: `Т1${k}/Т2${k}`, q: 100, t1: 80, t2: 60, conn: 'авто', dp: 20, h: 10, v: 500, pa: .6, hx: '1×100 %', pump: '1 раб. + 1 рез.'});
@@ -1410,7 +1448,7 @@ async function saveProject(as = false) {
     path = await TAURI.dialog.save({defaultPath: `${(D().project.code || 'Проект').replace(/[\\/:*?"<>|]/g, '_')}.itp`, filters: FILTER});
     if (!path) return false;
   }
-  try { await call('save', {path, project: D()}); S.path = path; S.dirty = false; renderChrome(); toast('Сохранено'); return true; }
+  try { await call('save', {path, project: D()}); S.path = path; S.dirty = false; addRecent(path); renderChrome(); if (S.step === 'home' || S.step === 'ready') renderPage(); toast('Сохранено'); return true; }
   catch (e) { toast('Не удалось сохранить: ' + e.message, 6000); return false; }
 }
 /** Проект из файла: недостающие поля (файлы прежних версий программы) — из значений по умолчанию. */
@@ -1421,6 +1459,7 @@ function fromFile(p) {
   d.gvs.z2 = {...Z2(), ...(p.gvs?.z2 || {})};
   d.review = Array.isArray(p.review) ? p.review : [];
   d.log = Array.isArray(p.log) ? p.log : [];
+  d.versions = Array.isArray(p.versions) ? p.versions : [];
   return d;
 }
 function resetView() { view._sel = null; S.circuit = null; S.zoom = 1; S.cmp = null; S.pickOpen = null; S.modOn = null; $('#chg').hidden = true; resetHistory(); }
@@ -1428,14 +1467,41 @@ async function openProject() {
   if (!TAURI) { toast('Открытие файла работает в установленной программе'); return; }
   if (!await confirmDiscard()) return;
   const path = await TAURI.dialog.open({multiple: false, filters: FILTER});
-  if (!path) return;
-  try { const r = await call('open', {path}); S.d = fromFile(r.project); S.path = path; S.dirty = false; S.exportRes = S.olRes = null; resetView(); go('object'); scheduleGen(0); }
+  if (path) openPath(path);
+}
+async function openPath(path) {
+  try { const r = await call('open', {path}); S.d = fromFile(r.project); S.path = path; S.dirty = false; S.exportRes = S.olRes = S.relRes = S.repRes = null; addRecent(path); resetView(); go('home'); scheduleGen(0); }
   catch (e) { toast(e.message, 6000); }
 }
+function startProject(d, dirty = false, step = 'object') {
+  S.d = fromFile(d); S.path = null; S.dirty = dirty; S.exportRes = S.olRes = S.relRes = S.repRes = null; resetView(); go(step); scheduleGen(0);
+}
 async function newProject() {
-  if (!await confirmDiscard()) return;
-  S.d = EXAMPLE(); S.d.project.code = ''; S.d.project.name = 'Новый объект'; S.d.circuits = S.d.circuits.slice(0, 1);
-  S.path = null; S.dirty = false; S.exportRes = S.olRes = null; resetView(); go('object'); scheduleGen(0);
+  let tpl = [];
+  try { tpl = (await call('templates')).items; } catch { /* шаблонов нет — только мастер и пустой проект */ }
+  const b = modal(`<div class="mh"><h2>Новый проект</h2><button class="x" data-mx aria-label="Закрыть">×</button></div>
+    <div class="mb"><div class="np">
+      <button class="npc pri" data-np="wizard"><b>Мастер — 4 шага</b><span>Объект → ТУ → контуры → ГВС. Только обязательные поля, проверка перед «Дальше».</span></button>
+      <button class="npc" data-np="blank"><b>Пустой проект</b><span>Все разделы сразу; под пустыми полями — откуда взять значение.</span></button>
+      <button class="npc" data-np="example"><b>Пример</b><span>Жилой дом, два контура отопления, ГВС по двухступенчатой схеме.</span></button></div>
+    <h3 class="h3">Шаблоны мастерской</h3>
+    ${tpl.length ? `<div class="tpl">${tpl.map((t, i) => `<div class="tpr"><div><b>${esc(t.name)}</b><div class="sub">${esc(t.note || '')}${t.saved ? ` · ${esc(new Date(t.saved).toLocaleDateString('ru-RU'))}` : ''}</div></div>
+      <button class="btn sm pri" data-npt="${i}">Создать</button><button class="link" data-npd="${i}">Удалить</button></div>`).join('')}</div>`
+      : '<p class="sub">Шаблонов пока нет. Откройте типовой проект и «Файл → Сохранить как шаблон…» — контуры, настройки расчёта, подписи и подбор войдут в шаблон.</p>'}</div>
+    <div class="mf"><span style="flex:1"></span><button class="btn" data-mx>Отмена</button></div>`, true);
+  const go2 = async f => { if (!await confirmDiscard()) return; closeModal(); f(); };
+  b.querySelector('[data-np="wizard"]').onclick = () => go2(() => wizard());
+  b.querySelector('[data-np="blank"]').onclick = () => go2(() => startProject(blankProject()));
+  b.querySelector('[data-np="example"]').onclick = () => go2(() => startProject(EXAMPLE()));
+  b.querySelectorAll('[data-npt]').forEach(x => { x.onclick = () => go2(async () => {
+    try { const r = await call('template_load', {name: tpl[+x.dataset.npt].name}); startProject(fromTemplate(r.project), true); toast(`Проект по шаблону «${r.name}»: укажите шифр, объект и ТУ`, 5000); }
+    catch (e) { toast('Шаблон не открылся: ' + e.message, 6000); }
+  }); });
+  b.querySelectorAll('[data-npd]').forEach(x => { x.onclick = async () => {
+    const t = tpl[+x.dataset.npd];
+    if (TAURI && !await TAURI.dialog.ask(`Удалить шаблон «${t.name}»?`, {title: 'ИТП-Конструктор', kind: 'warning', okLabel: 'Удалить', cancelLabel: 'Отмена'})) return;
+    try { await call('template_delete', {name: t.name}); newProject(); } catch (e) { toast(e.message, 6000); }
+  }; });
 }
 const baseName = s => `${(D().project.code || 'Схема ИТП').replace(/[\\/:*?"<>|]/g, '_')} ${s}`;
 async function askPath(name, ext, label) {
@@ -1476,7 +1542,8 @@ window.addEventListener('resize', () => drawPane());
 $('#dX').onclick = () => { $('#drawer').classList.remove('open'); };
 const menu = $('#fileMenu');
 const closeMenu = () => { menu.classList.remove('open'); $('#bFile').setAttribute('aria-expanded', 'false'); };
-const FILE = {new: newProject, open: openProject, save: () => saveProject(false), saveas: () => saveProject(true), export: () => go('docs'), window: openSchemeWindow, answers: importAnswers, log: openLog};
+const FILE = {new: newProject, open: openProject, save: () => saveProject(false), saveas: () => saveProject(true), export: () => go('docs'), window: openSchemeWindow, answers: importAnswers, log: openLog,
+  wizard: () => confirmDiscard().then(ok => ok && wizard()), tpl: saveTemplate, tu: () => tuFromPdf(), catalog: openCatalog, report: doReport, release: doRelease};
 document.addEventListener('click', e => {
   const f = e.target.closest('[data-file]'); if (f) { closeMenu(); FILE[f.dataset.file](); return; }
   if (e.target.closest('#bFile')) { const o = !menu.classList.contains('open'); menu.classList.toggle('open', o); $('#bFile').setAttribute('aria-expanded', String(o)); return; }
@@ -1487,7 +1554,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-refs="cfg"]') && S.step !== 'calc') { hideTip(); go('calc'); }
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { $('#dX').click(); closeMenu(); closeCmd(); closeModal(); hideTip(); }
+  if (e.key === 'Escape') { $('#dX').click(); closeMenu(); closeCmd(); closeModal(); hideTip(); $('#layMenu').classList.remove('open'); if (S.spot) { S.spot = false; S.modOn = null; drawMods(); overlays(); } }
   if (e.ctrlKey && !e.altKey) {
     const k = e.key.toLowerCase(), inText = e.target.matches?.('input:not([type=checkbox]),textarea');
     if (k === 'k' || k === 'л') { e.preventDefault(); openCmd(); return; }
@@ -1514,7 +1581,10 @@ $('#bSend').onclick = () => {
   const d = D();
   const was = d.status;
   if (S.role !== 'gip') d.status = 'rev';
-  else if (!approved()) { d.status = 'ok'; d.approvedBy = `ГИП, ${new Date().toLocaleDateString('ru-RU')}`; }
+  else if (!approved()) {
+    d.status = 'ok'; d.approvedBy = `ГИП, ${new Date().toLocaleDateString('ru-RU')}`;
+    d.versions = [...(d.versions || []).filter(v => v.ver !== d.ver), {ver: d.ver, at: Date.now(), by: d.approvedBy, data: versionData()}].slice(-20);
+  }
   else { d.status = 'draft'; d.ver++; d.approvedBy = ''; d.review = []; }
   const nm = {draft: 'черновик', rev: 'на проверке', ok: 'утверждена'};
   d.log.push({t: Date.now(), r: S.role === 'gip' ? 'ГИП' : 'Инженер', w: `Версия ${d.ver}`, a: nm[was], b: nm[d.status]});
@@ -1532,9 +1602,547 @@ if (TAURI?.window?.getCurrentWindow) {
   });
 }
 
+/* ====================== 0.8: удобство и выпуск ====================== */
+
+/* ---------- подсказки «откуда взять» под пустыми полями ---------- */
+const HINTS = {
+  'project.code': 'договор или задание на проектирование',
+  'project.name': 'задание на проектирование',
+  'project.addr': 'строительный адрес — ГПЗУ или задание',
+  'project.tuNo': 'первая страница ТУ; «ТУ из PDF…» заполнит сам',
+  'project.tso': 'организация, выдавшая ТУ',
+  'tu.p1': 'ТУ: «давление в подающем трубопроводе в точке подключения»',
+  'tu.p2': 'ТУ: «давление в обратном трубопроводе в точке подключения»',
+  'tu.pst': 'ТУ: статическое давление (напор при остановке сети)',
+  'tu.sumP1': 'ТУ: давления в летний (межотопительный) период',
+  'tu.tau1': 'ТУ: «температурный график» — например 130/70',
+  'tu.cut': 'ТУ: срезка графика и температура в точке излома',
+  'tu.sumTau1': 'ТУ: температура подачи летом',
+  'tu.qHeat': 'ТУ: «разрешённая тепловая нагрузка»; Гкал/ч переводятся сами',
+  'tu.meter': 'ТУ: раздел «требования к узлу учёта»',
+  'gvs.qmax': 'раздел ВК: максимальный часовой расход теплоты на ГВС',
+  'gvs.qavg': 'раздел ВК: средний часовой расход теплоты на ГВС',
+  'gvs.circ': 'раздел ВК: теплопотери циркуляционных трубопроводов',
+  'gvs.hreq': 'раздел ВК: требуемый напор на выходе из ИТП',
+  'gvs.hcw': 'ТУ водоканала: гарантированный напор в точке подключения',
+  'gvs.z2.qmax': 'раздел ВК, вторая зона',
+  'gvs.z2.hreq': 'раздел ВК, вторая зона: требуемый напор',
+  'sheet.dev': 'фамилия для основной надписи'
+};
+const getPath = (path, o = D()) => path.split('.').reduce((a, k) => a?.[k], o);
+function setPathOn(o, path, val) { const ks = path.split('.'); for (const k of ks.slice(0, -1)) o = o[k]; o[ks.at(-1)] = val; }
+function saveUi() { try { localStorage.setItem('itp-ui', JSON.stringify(UI)); } catch { /* настройка на сеанс */ } }
+
+/* ---------- цвет трубопровода в таблицах — как на схеме ---------- */
+const pipeColor = code => S.gen.pick?.pipes.find(p => p.code === code)?.color;
+const pipeSw = s => String(s || '').split('/').map(x => x.trim()).filter(Boolean)
+  .map(c => { const col = pipeColor(c); return col ? `<i class="sw" style="background:${esc(col)}" title="${esc(c)} — цвет на схеме"></i>` : ''; }).join('');
+
+/* ---------- быстрая правка подбора в карточке элемента ---------- */
+function quickEdit(spec) {
+  if (!spec?.fields?.length || approved()) return '';
+  return `<div class="kg">Подбор<span class="kgs">Enter — сохранить и к следующей позиции без подбора</span></div><div class="qe">${spec.fields.map(f =>
+    `<label><span>${esc(f.label)}</span><span class="vin"><input class="${f.code in EQ_DEC ? '' : 't'}" data-qe="${f.code}" value="${esc(f.value)}" placeholder="${esc(f.calc ? 'расчёт ' + f.calc : '')}"><span class="u">${esc(f.unit)}</span></span></label>`).join('')}</div>`;
+}
+function bindQuickEdit(el, spec) {
+  el.querySelectorAll('[data-qe]').forEach(inp => {
+    inp.onfocus = () => { inp._orig = inp.value; };
+    inp.onchange = () => {
+      const v = eqValue(inp.dataset.qe, inp.value);
+      if (v === null) { bad(inp); return; }
+      setEquipment(spec.keys, inp.dataset.qe, v); touch(S.step === 'pick', `Подбор поз. ${spec.pos}`);
+    };
+    inp.onkeydown = e => {
+      if (e.key === 'Escape') { inp.value = inp._orig ?? inp.value; e.stopPropagation(); inp.blur(); return; }
+      if (e.key !== 'Enter') return;
+      e.preventDefault(); inp.blur();
+      nextUnpicked(spec.pos);
+    };
+  });
+}
+function nextUnpicked(pos) {
+  const sp = S.gen.spec, i = sp.findIndex(r => String(r.pos) === String(pos));
+  for (let k = 1; k < sp.length; k++) {
+    const r = sp[(i + k) % sp.length];
+    if (r.status === 'ok' || !r.fields?.length) continue;
+    selectPos(r.pos);
+    requestAnimationFrame(() => requestAnimationFrame(() => { const f = $('#card [data-qe]'); f?.focus(); f?.select(); }));
+    return;
+  }
+  toast('Других позиций без подбора нет');
+}
+/** После пересборки — мигнуть строками и карточкой, у которых поменялись значения. */
+function flashChanged() {
+  const keys = S.chg; S.chg = null;
+  if (!keys?.length || !S.gen.pick) return;
+  const pos = new Set(S.gen.pick.elements.filter(e => e.pos && keys.includes(e.key)).map(e => e.pos));
+  const blink = n => { n.classList.remove('flash'); void n.offsetWidth; n.classList.add('flash'); };
+  for (const p of pos) $('#page').querySelectorAll(`tr[data-pos="${CSS.escape(p)}"]`).forEach(blink);
+  if (view._sel?.key && keys.includes(view._sel.key)) blink($('#card'));
+}
+
+/* ---------- слои схемы: только просмотр, DXF не меняется ---------- */
+const LAYERS = [['kip', 'КИП'], ['auto', 'Автоматика и сигналы'], ['leaders', 'Выноски'], ['dn', 'Подписи DN']];
+function drawLayers() {
+  $('#layList').innerHTML = LAYERS.map(([k, l]) => `<label class="lyr"><input type="checkbox" data-lay="${k}"${S.hidden.includes(k) ? '' : ' checked'}> ${l}</label>`).join('')
+    + '<div class="sub lyn">Только просмотр: в DXF и на печати всё на месте.</div>';
+  const b = $('#bLay'); b.classList.toggle('on', S.hidden.length > 0); b.textContent = S.hidden.length ? `Слои · скрыто ${S.hidden.length}` : 'Слои';
+}
+function toggleLayer(k) { setLayers(S.hidden.includes(k) ? S.hidden.filter(x => x !== k) : [...S.hidden, k]); }
+async function setLayers(list) {
+  S.hidden = list; UI.hidden = list; saveUi(); drawLayers();
+  if (genBusy || genTimer || S.docStale || S.gen.state !== 'ok') { scheduleGen(0); return; }
+  setPaneState('busy');
+  try { const r = await call('render', {hidden: list}); S.gen.svg = r.svg; S.gen.at = Date.now(); }
+  catch (e) { toast('Схема не перерисована: ' + e.message, 5000); }
+  drawPane();
+}
+$('#bLay').onclick = e => { e.stopPropagation(); $('#layMenu').classList.toggle('open'); };
+$('#layList').onchange = e => { const k = e.target.dataset.lay; if (k) toggleLayer(k); };
+document.addEventListener('click', e => { if (!e.target.closest('#layMenu')) $('#layMenu').classList.remove('open'); });
+
+/* ---------- схема справа или снизу, граница перетаскивается; запоминается для шага ---------- */
+function orient(st = S.step) { return UI.split?.[st]?.o || (innerWidth >= 1680 ? 'right' : 'bottom'); }
+function applySplit(mode) {
+  const m = $('main.data'), sz = UI.split?.[S.step]?.p, right = orient() === 'right';
+  Object.assign(m.style, {width: '', height: '', maxHeight: '', flex: ''});
+  $('#spl').hidden = mode !== 'split';
+  $('#bOri').textContent = right ? 'Схема снизу' : 'Схема справа';
+  if (mode !== 'split') return;
+  if (right) m.style.width = ((sz || 0.46) * 100).toFixed(1) + '%';
+  else if (sz) Object.assign(m.style, {height: (sz * 100).toFixed(1) + '%', maxHeight: 'none', flex: 'none'});
+}
+function toggleOrient() { UI.split = {...UI.split, [S.step]: {o: orient() === 'right' ? 'bottom' : 'right'}}; S.zoom = 1; S.modOn = null; S.spot = false; setUi({}); }
+$('#bOri').onclick = toggleOrient;
+(() => {
+  const h = $('#spl');
+  h.onpointerdown = e => {
+    const w = $('#work').getBoundingClientRect(), right = orient() === 'right', m = $('main.data');
+    h.setPointerCapture(e.pointerId); h.classList.add('on');
+    h.onpointermove = ev => {
+      const p = Math.min(0.8, Math.max(0.2, right ? (ev.clientX - w.left) / w.width : (ev.clientY - w.top) / w.height)); h._p = p;
+      if (right) m.style.width = p * 100 + '%'; else Object.assign(m.style, {height: p * 100 + '%', maxHeight: 'none', flex: 'none'});
+    };
+    h.onpointerup = () => { h.onpointermove = null; h.classList.remove('on'); if (h._p) { UI.split = {...UI.split, [S.step]: {o: orient(), p: h._p}}; h._p = 0; setUi({}); } };
+  };
+  h.ondblclick = () => { UI.split = {...UI.split, [S.step]: {o: orient()}}; setUi({}); };
+  let t; window.addEventListener('resize', () => { if (UI.split?.[S.step]?.o) return; clearTimeout(t); t = setTimeout(renderChrome, 150); });
+})();
+
+/* ---------- ТУ из PDF ---------- */
+const fileB64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(f); });
+/** Значения из текстового PDF ТУ — в окно сверки; target — проект или черновик мастера, onDone — вернуться в мастер. */
+async function tuFromPdf(file, target, onDone) {
+  if (!target && approved()) { toast('Версия утверждена — данные не меняются'); return; }
+  if (!file) {
+    const inp = $('#fPdf'); inp.value = '';
+    inp.onchange = () => { if (inp.files[0]) tuFromPdf(inp.files[0], target, onDone); };
+    inp.click(); return;
+  }
+  if (!/\.pdf$/i.test(file.name)) { toast('Нужен файл PDF с текстом ТУ'); return; }
+  toast(`Читаю «${file.name}»…`, 30000);
+  try {
+    const r = await call('parse_tu', {data: await fileB64(file)});
+    toast(r.found.length ? `Найдено значений: ${r.found.length}` : 'Знакомых значений не нашлось');
+    showTu(r, file.name, target, onDone);
+  } catch (e) { toast('ТУ не прочитаны: ' + e.message, 8000); onDone?.(0); }
+}
+function showTu(r, name, target, onDone) {
+  const tgt = target || D(), F = r.found;
+  const val = (v, u) => v === null || v === undefined || v === '' ? '—' : typeof v === 'number' ? `${plain(v, 3)} ${u}` : String(v);
+  const b = modal(`<div class="mh"><h2>ТУ из PDF</h2><button class="x" id="tuX1" aria-label="Закрыть">×</button></div>
+    <p class="sub" style="margin:0 20px 8px">${esc(name)} · страниц ${r.pages}. Отметьте, что внести. Значения «проверить» (диапазон, среднее) не отмечены — сверьте с фрагментом.</p>
+    <div class="mb">${F.length ? `<table class="itab tut"><thead><tr><th></th><th>Параметр</th><th>Сейчас</th><th>Из ТУ</th><th>Где в ТУ</th></tr></thead><tbody>${F.map((f, i) =>
+      `<tr><td><input type="checkbox" data-tu="${i}"${f.sure ? ' checked' : ''} aria-label="${esc(f.label)}"></td><td>${esc(f.label)}${f.sure ? '' : ' <span class="pre">проверить</span>'}</td>
+      <td class="muted nw">${esc(val(getPath(f.path, tgt), f.unit))}</td><td class="nw"><b>${esc(val(f.value, f.unit))}</b></td><td class="sub">стр. ${f.page}<div class="snip">«${esc(f.snippet)}»</div></td></tr>`).join('')}</tbody></table>`
+      : '<p class="muted">В тексте не нашлось знакомых формулировок (номер ТУ, давления, график, нагрузки). Внесите значения вручную.</p>'}</div>
+    <div class="mf"><span class="sub" id="tuN"></span><span style="flex:1"></span><button class="btn" id="tuX">Отмена</button><button class="btn pri" id="tuOk"${F.length ? '' : ' disabled'}>Принять</button></div>`, true);
+  const cntN = () => { const n = b.querySelectorAll('[data-tu]:checked').length; b.querySelector('#tuN').textContent = `Отмечено: ${n}`; };
+  b.onchange = cntN; cntN();
+  const cancel = () => { closeModal(); onDone?.(0); };
+  b.querySelector('#tuX').onclick = cancel; b.querySelector('#tuX1').onclick = cancel;
+  b.querySelector('#tuOk').onclick = () => {
+    let n = 0;
+    b.querySelectorAll('[data-tu]:checked').forEach(x => { const f = F[+x.dataset.tu]; setPathOn(tgt, f.path, f.value); n++; });
+    closeModal();
+    if (onDone) onDone(n);
+    else if (n) { touch(true, `ТУ из PDF: ${n} знач.`); toast(`Внесено из ТУ: ${n}`); }
+  };
+}
+(() => {   // перетаскивание PDF в окно программы
+  let n = 0;
+  const files = e => [...(e.dataTransfer?.types || [])].includes('Files');
+  document.addEventListener('dragenter', e => { if (files(e)) { n++; $('#drop').hidden = false; } });
+  document.addEventListener('dragleave', e => { if (files(e) && --n <= 0) { n = 0; $('#drop').hidden = true; } });
+  document.addEventListener('dragover', e => { if (files(e)) e.preventDefault(); });
+  document.addEventListener('drop', e => {
+    if (!files(e)) return;
+    e.preventDefault(); n = 0; $('#drop').hidden = true;
+    const f = e.dataTransfer.files[0]; if (!f) return;
+    if (WZ && !$('#modal').hidden) { wzRead(); tuFromPdf(f, WZ.d, () => wzDraw()); } else tuFromPdf(f);
+  });
+})();
+
+/* ---------- новый проект: пустой, из шаблона, мастер ---------- */
+function blankProject() {
+  const d = EXAMPLE();
+  Object.assign(d.project, {code: '', name: '', addr: '', tuNo: '', customer: '', tso: ''});
+  Object.assign(d.tu, {p1: [null, null, null], p2: [null, null, null], pst: null, sumP1: null, sumP2: null, tau1: null, tau2: null, cut: null, brk: null,
+    sumTau1: null, table: [], qHeat: null, qGvs: null});
+  d.circuits = [{id: 'C1', type: 'Отопление', name: 'Отопление', pipes: 'Т11/Т21', q: null, t1: 80, t2: 60, conn: 'авто', dp: null, h: null, v: null, pa: null, hx: '1×100 %', pump: '1 раб. + 1 рез.'}];
+  Object.assign(d.gvs, {qmax: null, qavg: null, circ: null, hreq: null, hcw: null, hcwMax: null});
+  return d;
+}
+function versionData() { const {log, review, versions, ...rest} = structuredClone(D()); return rest; }
+function fromTemplate(p) {
+  const d = fromFile(p);
+  Object.assign(d.project, {code: '', name: '', addr: '', tuNo: ''});
+  return Object.assign(d, {ver: 1, status: 'draft', approvedBy: '', review: [], log: [], versions: []});
+}
+let WZ = null;
+const WZ_T = ['Объект', 'Технические условия', 'Контуры', 'ГВС'];
+const WZ_F = [
+  [['project.code', 'Шифр', 't', 1], ['project.name', 'Наименование объекта', 't', 1], ['project.addr', 'Адрес', 't', 1],
+    ['project.city', 'Город (температура наружного воздуха по СП 131)', 'sel', 1, '', CITIES], ['project.stage', 'Стадия', 'sel', 1, '', ['П', 'Р']]],
+  [['project.tuNo', 'Номер и дата ТУ', 't', 0], ['project.tso', 'ТСО', 't', 0], ['tu.p1.0', 'Давление в подающем P1', 'n', 1, 'МПа'], ['tu.p2.0', 'Давление в обратном P2', 'n', 1, 'МПа'],
+    ['tu.pst', 'Статическое давление', 'n', 0, 'МПа'], ['tu.tau1', 'График: τ1 при tн.р', 'n', 1, '°C'], ['tu.tau2', 'График: τ2 при tн.р', 'n', 1, '°C'],
+    ['tu.cut', 'Срезка графика', 'n', 0, '°C'], ['tu.brk', 'Точка излома', 'n', 1, '°C'], ['tu.qHeat', 'Нагрузка отопления по ТУ', 'n', 1, 'кВт'], ['tu.qGvs', 'Нагрузка ГВС по ТУ', 'n', 1, 'кВт'],
+    ['tu.reqHeat', 'Схема присоединения отопления', 'sel', 0, '', [['independent', 'Независимая'], ['dependent', 'Зависимая'], ['', 'Не задана']]]],
+  null,
+  [['gvs.qmax', 'Нагрузка ГВС максимальная', 'n', 1, 'кВт'], ['gvs.qavg', 'Нагрузка ГВС средняя', 'n', 1, 'кВт'], ['gvs.circ', 'Теплопотери циркуляции', 'n', 0, 'кВт'],
+    ['gvs.hreq', 'Требуемый напор ГВС', 'n', 1, 'м'], ['gvs.hcw', 'Гарантированный напор ХВС', 'n', 1, 'м'], ['gvs.zones', 'Зоны ГВС', 'sel', 1, '', [[1, 'Одна зона'], [2, 'Две зоны — данные 2-й зоны на шаге «ГВС и ХВС»']]]]];
+const WZ_C = [['name', 'Наименование', 't'], ['type', 'Тип', 'sel', Object.keys(MAP.type)], ['q', 'Q, кВт', 'n', 'кВт'], ['t1', 't1, °C', 'n', '°C'], ['t2', 't2, °C', 'n', '°C'],
+  ['dp', 'Δp сист., кПа', 'n', 'кПа'], ['h', 'Отметка, м', 'n', 'м'], ['v', 'Объём, л', 'n', 'л']];
+function wizard(d) { WZ = {i: 0, d: d || blankProject(), err: {}}; wzDraw(); }
+function wzInput([path, , kind, , unit, list], d) {
+  const v = getPath(path, d);
+  if (kind === 'sel') return `<select data-w="${path}">${list.map(o => { const [x, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(x)}"${String(x) === String(v ?? '') ? ' selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`;
+  if (kind === 'n') return `<input inputmode="decimal" data-w="${path}" data-u="${esc(unit)}" value="${esc(plain(v, 4))}"><span class="u">${esc(unit)}</span>`;
+  return `<input class="t" data-w="${path}" value="${esc(v ?? '')}">`;
+}
+function wzDraw() {
+  const w = WZ, d = w.d, i = w.i, er = w.err;
+  const bar = WZ_T.map((t, k) => `<span class="wzs${k === i ? ' on' : k < i ? ' done' : ''}"><i>${k < i ? '✓' : k + 1}</i>${t}</span>`).join('');
+  let body;
+  if (i === 2) {
+    body = `<div class="tw"><table class="itab wzc"><thead><tr>${WZ_C.map(c => `<th>${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>${d.circuits.map((c, k) => `<tr>${WZ_C.map(([key, , kind, a]) => {
+      const e = er[`circuits.${k}.${key}`];
+      return `<td>${kind === 'sel' ? `<select class="inp" data-wc="${k}.${key}">${opts(a, c[key])}</select>`
+        : `<input class="inp${kind === 'n' ? ' r' : ''}${e ? ' inv' : ''}" data-wc="${k}.${key}"${kind === 'n' ? ` data-u="${a}" inputmode="decimal"` : ''} value="${esc(kind === 'n' ? plain(c[key], 3) : c[key] ?? '')}" title="${esc(e || '')}" aria-label="${esc(c.id)} ${key}">`}</td>`;
+    }).join('')}<td><button class="link" data-wcd="${k}"${d.circuits.length < 2 ? ' disabled' : ''}>Удалить</button></td></tr>`).join('')}</tbody></table></div>
+    <button class="btn sm" id="wzAdd"${d.circuits.length >= 6 ? ' disabled' : ''} style="margin-top:8px">Добавить контур</button>
+    ${Object.entries(er).map(([p, m]) => { const x = /^circuits\.(\d+)\.(\w+)/.exec(p); return `<div class="fi e" style="margin-top:6px">${x ? `${esc(d.circuits[+x[1]]?.id)}, ${esc(WZ_C.find(c => c[0] === x[2])?.[1] || x[2])}: ` : ''}${esc(m)}</div>`; }).join('')}
+    <p class="sub">Остальное у контура (схема присоединения, резервирование ТО и насосов, Pдоп) — на шаге «Контуры». Трубопроводы — Т1n/Т2n по номеру контура.</p>`;
+  } else {
+    body = WZ_F[i].map(f => { const hp = HINTS[f[0].replace(/\.\d$/, '')], e = er[f[0]];
+      return `<div class="f${e ? ' has-e' : ''}"><label>${esc(f[1])}${f[3] ? '<b class="req">*</b>' : ''}${hp ? `<small>${esc(hp)}</small>` : ''}</label><div class="vin">${wzInput(f, d)}</div><span></span>${e ? `<div class="fi e">${esc(e)}</div>` : ''}</div>`; }).join('');
+  }
+  const b = modal(`<div class="mh"><h2>Новый проект · мастер</h2><button class="x" data-wzx aria-label="Закрыть">×</button></div>
+    <div class="wzbar">${bar}</div>
+    <div class="mb">${i === 1 ? '<div class="banner n"><span>ТУ в PDF? Значения подставятся с номером страницы для сверки. Файл можно перетащить в окно.</span><button class="btn sm" id="wzPdf">ТУ из PDF…</button></div>' : ''}<div class="cb wzb">${body}</div></div>
+    <div class="mf"><span class="sub"><b class="req">*</b> — обязательные; остальное можно заполнить потом.</span><span style="flex:1"></span>
+    ${i ? '<button class="btn" id="wzB">Назад</button>' : '<button class="btn" data-wzx>Отмена</button>'}<button class="btn pri" id="wzN">${i === 3 ? 'Создать проект' : 'Дальше'}</button></div>`, true);
+  b.querySelectorAll('[data-wzx]').forEach(x => { x.onclick = () => { WZ = null; closeModal(); }; });
+  const q = s => b.querySelector(s);
+  if (q('#wzB')) q('#wzB').onclick = () => { wzRead(); w.i--; w.err = {}; wzDraw(); };
+  q('#wzN').onclick = () => { const a = wzRead(), c = wzCheck(); if (a && c) { if (i === 3) wzFinish(); else { w.i++; w.err = {}; wzDraw(); } } else wzDraw(); };
+  if (q('#wzPdf')) q('#wzPdf').onclick = () => { wzRead(); tuFromPdf(null, d, () => wzDraw()); };
+  if (q('#wzAdd')) q('#wzAdd').onclick = () => {
+    wzRead(); const ids = new Set(d.circuits.map(c => c.id)); let k = 1; while (ids.has('C' + k)) k++;
+    d.circuits.push({id: 'C' + k, type: 'Отопление', name: '', pipes: `Т1${k}/Т2${k}`, q: null, t1: 80, t2: 60, conn: 'авто', dp: null, h: null, v: null, pa: null, hx: '1×100 %', pump: '1 раб. + 1 рез.'});
+    w.err = {}; wzDraw();
+  };
+  b.querySelectorAll('[data-wcd]').forEach(x => { x.onclick = () => { wzRead(); d.circuits.splice(+x.dataset.wcd, 1); w.err = {}; wzDraw(); }; });
+  b.onkeydown = e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); q('#wzN').click(); } };
+  (b.querySelector('.has-e input, input.inv') || b.querySelector('.mb input, .mb select'))?.focus();
+}
+function wzRead() {
+  const d = WZ.d, er = WZ.err = {}, m = $('#modal');
+  const num1 = (el, set, key) => { const s = el.value.trim(); if (!s) { set(null); return; } const v = parseQty(s, el.dataset.u); if (v === null) er[key] = `Не понял «${s}»: число, выражение или число с единицей`; else set(v); };
+  m.querySelectorAll('[data-w]').forEach(el => {
+    const p = el.dataset.w;
+    if (el.tagName === 'SELECT') setPathOn(d, p, p === 'gvs.zones' ? +el.value : el.value);
+    else if (el.dataset.u !== undefined) num1(el, v => setPathOn(d, p, v), p);
+    else setPathOn(d, p, el.value.trim());
+  });
+  m.querySelectorAll('[data-wc]').forEach(el => {
+    const [k, key] = el.dataset.wc.split('.'), c = d.circuits[+k];
+    if (el.dataset.u !== undefined) num1(el, v => { c[key] = v; }, `circuits.${k}.${key}`); else c[key] = el.value.trim();
+  });
+  return !Object.keys(er).length;
+}
+function wzCheck() {
+  const d = WZ.d, er = WZ.err, i = WZ.i;
+  const need = p => { if (!er[p] && !filled(getPath(p, d))) er[p] = 'Обязательное поле'; };
+  if (i === 2) {
+    d.circuits.forEach((c, k) => {
+      for (const key of ['name', 'q', 't1', 't2', 'dp', 'h', 'v']) need(`circuits.${k}.${key}`);
+      if (Number.isFinite(c.q) && c.q <= 0) er[`circuits.${k}.q`] = 'нагрузка больше нуля';
+      if (Number.isFinite(c.t1) && Number.isFinite(c.t2) && c.t1 <= c.t2) er[`circuits.${k}.t2`] = 'температура обратной ниже подачи';
+    });
+  } else for (const f of WZ_F[i]) if (f[3]) need(f[0]);
+  const t = d.tu;
+  if (i === 1) {
+    if (t.p1[0] > 2.5) er['tu.p1.0'] = 'Больше 2,5 МПа — проверьте единицы: можно писать «7 кгс/см²»';
+    if (t.p1[0] && t.p2[0] && t.p1[0] <= t.p2[0]) er['tu.p2.0'] = 'P2 должно быть меньше P1';
+    if (t.tau1 && t.tau2 && t.tau1 <= t.tau2) er['tu.tau2'] = 'τ2 должна быть ниже τ1';
+  }
+  if (i === 3 && d.gvs.qavg > d.gvs.qmax) er['gvs.qavg'] = 'Средняя нагрузка больше максимальной';
+  return !Object.keys(er).length;
+}
+function wzFinish() {
+  const d = WZ.d, t = d.tu; WZ = null; closeModal();
+  t.p1 = [t.p1[0], t.p1[1] ?? t.p1[0], t.p1[2] ?? t.p1[0]]; t.p2 = [t.p2[0], t.p2[1] ?? t.p2[0], t.p2[2] ?? t.p2[0]];
+  if (t.sumP1 === null) t.sumP1 = t.p1[0];
+  if (t.sumP2 === null) t.sumP2 = t.p2[0];
+  if (t.sumTau1 === null) t.sumTau1 = t.brk;
+  startProject(d, true, 'home');
+  toast('Проект создан. Под пустыми полями — откуда взять значения; летние давления приняты равными расчётным', 6000);
+}
+async function saveTemplate() {
+  const b = modal(`<div class="mh"><h2>Сохранить как шаблон</h2><button class="x" data-mx aria-label="Закрыть">×</button></div>
+    <div class="mb"><p class="sub" style="margin-top:0">Шаблон мастерской: контуры, ГВС, ТУ, настройки расчёта, подписи. В новом проекте по шаблону шифр, объект, адрес и номер ТУ пустые, журнал и замечания не переносятся.</p>
+    <label class="pf2"><span>Название</span><input class="inp" id="tpN" value="${esc(D().project.name || '')}"></label>
+    <label class="pf2" style="margin-top:8px"><span>Примечание</span><input class="inp" id="tpD" placeholder="например: жилой дом, 2 контура, ГВС двухступенчатая"></label>
+    <label class="chkl"><input type="checkbox" id="tpE" checked> С подобранным оборудованием</label></div>
+    <div class="mf"><span style="flex:1"></span><button class="btn" data-mx>Отмена</button><button class="btn pri" id="tpOk">Сохранить</button></div>`);
+  const n = b.querySelector('#tpN'); n.focus(); n.select();
+  b.querySelector('#tpOk').onclick = async () => {
+    const name = n.value.trim(); if (!name) { n.focus(); return; }
+    const data = versionData(); if (!b.querySelector('#tpE').checked) data.equipment = {};
+    try { await call('template_save', {name, project: data, note: b.querySelector('#tpD').value.trim()}); closeModal(); toast(`Шаблон «${name}» сохранён — «Новый проект…»`); }
+    catch (e) { toast('Шаблон не сохранён: ' + e.message, 6000); }
+  };
+}
+
+/* ---------- каталог оборудования мастерской ---------- */
+const CAT_KIND = {pump: 'Насос', valve: 'Клапан регулирующий', rdd: 'Регулятор перепада', hx: 'Теплообменник', tank: 'Бак', safety: 'Клапан предохранительный', meter: 'Учёт', auto: 'Автоматика', generic: 'Прочее'};
+const CAT_COL = [['MARKA', 'Марка', 170], ['ZAVOD', 'Изготовитель', 120], ['G', 'Q, м³/ч', 62], ['H', 'H, м', 56], ['N', 'N, кВт', 56], ['KVS', 'Kvs', 56], ['DN', 'DN', 50],
+  ['DP_SET', 'Уставка, кПа', 66], ['F', 'F, м²', 56], ['V', 'V, л', 56], ['PSET', 'Pнастр, МПа', 66], ['MASSA', 'Масса, кг', 62], ['PRIM', 'Примечание', 150]];
+async function openCatalog() {
+  try { const r = await call('catalog_get'); catDraw({items: r.items, path: r.path, kind: ''}); }
+  catch (e) { toast(e.message, 6000); }
+}
+function catDraw(st) {
+  const L = st.items, rows = L.map((x, i) => [x, i]).filter(([x]) => !st.kind || x.kind === st.kind);
+  const b = modal(`<div class="mh"><h2>Каталог оборудования мастерской</h2><button class="x" data-mx aria-label="Закрыть">×</button></div>
+    <p class="sub" style="margin:0 20px 6px">Принятые в мастерской марки. На шаге «Подбор» каталог предлагает подходящие позиции с проверкой по расчёту. Файл: ${esc(st.path)}</p>
+    <div class="bar"><div class="chips"><button class="chip${st.kind ? '' : ' on'}" data-catk="">Все · ${L.length}</button>${Object.entries(CAT_KIND).filter(([k]) => L.some(x => x.kind === k)).map(([k, l]) => `<button class="chip${st.kind === k ? ' on' : ''}" data-catk="${k}">${l} · ${L.filter(x => x.kind === k).length}</button>`).join('')}</div>
+    <span style="flex:1"></span><select class="inp" id="catK" style="width:auto">${Object.entries(CAT_KIND).map(([k, l]) => `<option value="${k}"${(st.kind || 'pump') === k ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn sm" id="catAdd">Добавить</button></div>
+    <div class="mb"><div class="tw"><table class="itab catt"><thead><tr><th>Тип</th>${CAT_COL.map(c => `<th>${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>
+    ${rows.map(([x, i]) => `<tr><td><select class="inp" data-ck="${i}.kind">${Object.entries(CAT_KIND).map(([k, l]) => `<option value="${k}"${x.kind === k ? ' selected' : ''}>${l}</option>`).join('')}</select></td>
+      ${CAT_COL.map(([k, l, w]) => `<td><input class="inp" style="width:${w}px" data-ck="${i}.${k}" value="${esc(x[k] || '')}" aria-label="${esc(l)}"></td>`).join('')}<td><button class="link" data-cdel="${i}" title="Удалить строку">×</button></td></tr>`).join('')
+      || `<tr><td colspan="${CAT_COL.length + 2}" class="muted">Позиций нет. «Добавить» или «В каталог» в строке шага «Подбор».</td></tr>`}</tbody></table></div></div>
+    <div class="mf"><span class="sub">${L.length} поз. Числа — как в подборе: «6,3», «DN 25», «6 бар».</span><span style="flex:1"></span><button class="btn" data-mx>Отмена</button><button class="btn pri" id="catSave">Сохранить каталог</button></div>`, true);
+  const sync = () => b.querySelectorAll('[data-ck]').forEach(el => { const [i, k] = el.dataset.ck.split('.'), v = el.value.trim(); if (v) L[+i][k] = v; else delete L[+i][k]; });
+  b.querySelectorAll('[data-catk]').forEach(x => { x.onclick = () => { sync(); st.kind = x.dataset.catk; catDraw(st); }; });
+  b.querySelectorAll('[data-cdel]').forEach(x => { x.onclick = () => { sync(); L.splice(+x.dataset.cdel, 1); catDraw(st); }; });
+  b.querySelector('#catAdd').onclick = () => {
+    sync(); const kind = b.querySelector('#catK').value; L.push({kind}); if (st.kind && st.kind !== kind) st.kind = kind; catDraw(st);
+    $('#modal').querySelector(`[data-ck="${L.length - 1}.MARKA"]`)?.focus();
+  };
+  b.querySelector('#catSave').onclick = async () => {
+    sync();
+    const items = L.filter(x => Object.keys(x).some(k => k !== 'kind' && k !== 'id' && x[k]));
+    try { const r = await call('catalog_put', {items}); closeModal(); S.catM = null; toast(`Каталог сохранён: ${r.items.length} поз.`); if (S.step === 'pick') renderPage(); }
+    catch (e) { toast('Каталог не сохранён: ' + e.message, 7000); }
+  };
+}
+const CAT_LV = {ok: ['подходит', 'p-ok'], warn: ['проверить', 'p-pre'], bad: ['не подходит', 'p-none']};
+function catBlock(r) {
+  const k0 = r.keys[0], m = S.catM;
+  if (!m || m.key !== k0 || m.at !== S.gen.at) { loadCat(r); return '<div class="catb sub">Каталог мастерской: подбираю…</div>'; }
+  if (m.err) return `<div class="catb sub">Каталог мастерской: ${esc(m.err)}</div>`;
+  const it = m.res.items;
+  return `<div class="catb"><div class="cath"><b>Из каталога мастерской</b><span class="sub">${m.res.total ? `позиций этого типа ${m.res.total} · сначала подходящие и ближайшие к расчёту` : 'позиций этого типа нет'}</span><span style="flex:1"></span>
+    ${approved() ? '' : '<button class="btn sm" data-catadd title="Записать марку и параметры этой позиции в каталог мастерской">В каталог</button>'}<button class="btn sm" data-catopen>Каталог…</button></div>
+    ${it.slice(0, 4).map((x, i) => {
+      const lv = CAT_LV[x.level] || CAT_LV.warn;
+      const main = ['G', 'H', 'KVS', 'DN', 'F', 'V', 'PSET', 'DP_SET', 'N'].filter(k => x.fields[k]).map(k => `${EQ_NAME[k] || k} ${x.fields[k]}`).join(' · ');
+      return `<div class="cati"><span class="pill ${lv[1]}">${lv[0]}</span><div><b>${esc(x.fields.MARKA || '—')}</b> <span class="sub">${esc([x.fields.ZAVOD, main].filter(Boolean).join(' · '))}</span>${x.checks.length ? `<div class="sub">${esc(x.checks.join('; '))}</div>` : ''}</div>
+        <button class="btn sm" data-catpick="${i}"${approved() ? ' disabled' : ''}>Выбрать</button></div>`;
+    }).join('')}</div>`;
+}
+function loadCat(r) {
+  const key = r.keys[0], at = S.gen.at, tag = `${key}|${at}`;
+  if (loadCat.tag === tag) return;
+  loadCat.tag = tag;
+  call('catalog_match', {model: toModel(), keys: r.keys}).then(res => ({key, at, res}), e => ({key, at, err: e.message})).then(m => {
+    if (loadCat.tag === tag) loadCat.tag = '';
+    S.catM = m;
+    if (S.step === 'pick' && rowByKey(key)?.keys.includes(S.pickOpen)) renderPage();
+  });
+}
+
+/* ---------- контуры: копия ---------- */
+function copyCircuit(i) {
+  const L = D().circuits; if (L.length >= 6) return;
+  const ids = new Set(L.map(c => c.id)); let k = 1; while (ids.has('C' + k)) k++;
+  const c = {...structuredClone(L[i]), id: 'C' + k, name: `${L[i].name} (копия)`, pipes: `Т1${k}/Т2${k}`};
+  L.splice(i + 1, 0, c); S.circuit = c.id;
+  touch(true, `Копия контура ${L[i].id} → ${c.id}`);
+}
+
+/* ---------- готовность к выпуску ---------- */
+/** Пункты готовности: [уровень, что, подробно, шаг, поле, действие]; e — блокирует выпуск. */
+function readiness() {
+  const d = D(), g = S.gen, c = cnt(checks()), cn = cnt(calcNotes()), sp = g.state === 'ok' ? g.spec : [];
+  const bad7 = g.state === 'ok' ? g.checks.filter(x => !x.ok).length : 0, rv = rvOpen().length, pc = k => Math.round((stepProgress(k) ?? 0) * 100);
+  const sg = [['dev', 'Разраб.'], ['chk', 'Пров.'], ['nk', 'Н.контр.'], ['gip', 'ГИП']].filter(([k]) => !d.sheet[k]).map(x => x[1]);
+  return [
+    [pc('object') === 100 ? 'o' : 'e', 'Объект и ТУ заполнены', `${pc('object')} % обязательных полей`, 'object'],
+    [pc('circuits') === 100 ? 'o' : 'e', 'Контуры заполнены', `${d.circuits.length} конт. · ${pc('circuits')} % полей`, 'circuits'],
+    [pc('gvs') === 100 ? 'o' : 'e', 'ГВС и ХВС заполнены', `${pc('gvs')} % обязательных полей`, 'gvs'],
+    [c.e ? 'e' : 'o', 'Исходные данные без ошибок', c.e ? `Ошибок: ${c.e}` : 'Ошибок нет', 'check'],
+    [g.state !== 'ok' || bad7 ? 'e' : 'o', 'Схема собрана, проверки ТЗ 7.4 пройдены', g.state !== 'ok' ? (g.msg || 'Схема не собрана').replace('|', ': ') : bad7 ? `Ошибок проверок схемы: ${bad7}` : `${g.template} · ${g.format}`, 'check'],
+    [cn.w + c.w ? 'w' : 'o', 'Замечания расчёта разобраны', cn.w + c.w ? `Предупреждений: ${cn.w + c.w}` : 'Предупреждений нет', 'check'],
+    [g.questionnaires ? 'w' : 'o', 'Оборудование подобрано', sp.length ? `Подобрано ${sp.filter(r => r.status === 'ok').length} из ${sp.length}${g.questionnaires ? ` · без данных ${g.questionnaires} — опросные листы` : ''}` : '—', 'pick'],
+    [rv ? 'e' : 'o', 'Замечания ГИП приняты', rv ? `Не приняты: ${rv}` : 'Открытых замечаний нет', 'check'],
+    [d.project.tuNo ? 'o' : 'w', 'Номер и дата ТУ указаны', d.project.tuNo || 'Не указаны', 'object', 'project.tuNo'],
+    [sg.length ? 'w' : 'o', 'Подписи основной надписи', sg.length ? `Не заполнено: ${sg.join(', ')}` : 'Заполнены', 'object', `sheet.${['dev', 'chk', 'nk', 'gip'].find(k => !d.sheet[k]) || 'dev'}`],
+    [approved() ? 'o' : 'w', 'Версия утверждена ГИПом', approved() ? d.approvedBy : 'Черновик: выпуск возможен, но без утверждения', ''],
+    [S.dirty ? 'w' : 'o', 'Проект сохранён', S.dirty ? 'Есть несохранённые изменения' : (S.path || 'Файл проекта'), '', '', S.dirty ? 'save' : '']];
+}
+const rdRow = ([l, t, p, st, path, act]) => `<div class="chk"><span class="lvl ${l}">${{e: 'Блокирует', w: 'Внимание', o: 'Готово'}[l]}</span><div><b style="font-weight:500">${esc(t)}</b><p>${esc(p)}</p></div>${
+  act === 'save' ? '<button class="link" data-act8="save">Сохранить</button>' : l !== 'o' && path ? `<button class="link" data-gof="${path}">Перейти</button>` : l !== 'o' && st ? `<button class="link" data-go="${st}">Перейти</button>` : '<span></span>'}</div>`;
+const relBanner = () => !S.relRes ? '' : `<div class="banner o"><b>Комплект выпущен</b><span>${esc(S.relRes.folder)} · файлов ${S.relRes.files.length}${S.relRes.checks_ok ? '' : ' · в протоколе проверок есть ошибки'}</span>${TAURI ? '<button class="btn sm" data-reveal8="rel">Открыть папку</button>' : ''}</div>
+  <div class="res">${S.relRes.files.map(f => `<code>${esc(f.split(/[\\/]/).pop())}</code>`).join('')}</div>`;
+const repBanner = () => !S.repRes ? '' : `<div class="banner o"><b>Расчётная записка</b><span>${esc(S.repRes.path)}</span>${TAURI ? '<button class="btn sm" data-reveal8="rep">Открыть папку</button>' : ''}</div>`;
+P.ready = () => {
+  const it = readiness(), e = it.filter(x => x[0] === 'e').length, w = it.filter(x => x[0] === 'w').length, ok = it.length - e - w;
+  return `<div class="ph"><div><h1>Готовность к выпуску</h1><p>Всё, что проверяется перед выдачей комплекта. «Перейти» — к месту, где исправить.</p></div>
+    <button class="btn" data-report${S.gen.state !== 'ok' ? ' disabled' : ''}>Расчётная записка…</button>
+    <button class="btn pri" data-release${e ? ' disabled' : ''} title="${e ? 'Сначала устраните пункты «Блокирует»' : 'Одна папка: схема, спецификация, проверки, опросные листы, записка, файл проекта'}">Выпустить комплект…</button></div>
+  <div class="rdy"><div class="rdyb"><i style="width:${(ok / it.length * 100).toFixed(1)}%"></i></div><span><b>${ok} из ${it.length}</b> готово${e ? ` · блокирует выпуск: ${e}` : ''}${w ? ` · внимание: ${w}` : ''}</span></div>
+  ${relBanner()}${repBanner()}
+  <section class="card">${it.map(rdRow).join('')}</section>
+  <section class="card"><h2>Комплект выпуска <small>одна папка: шифр, версия, дата</small></h2><div class="cb kit">${['Схема DXF', 'Спецификация XLSX с листом «Расчётные параметры»', 'Протокол проверок ТЗ 7.4',
+    'Опросные листы XLSX — если есть позиции без данных подбора', 'Расчётная записка DOCX', 'Файл проекта .itp этой версии'].map(t => `<div>${t}</div>`).join('')}</div></section>`;
+};
+async function doReport() {
+  if (S.gen.state !== 'ok') { toast('Записка строится по собранной схеме — сначала устраните ошибку схемы', 5000); return; }
+  const path = await askPath(baseName('расчётная записка'), 'docx', 'Документ Word');
+  if (!path) return;
+  toast('Формирую расчётную записку…', 30000);
+  try { S.repRes = await call('report', {model: toModel(), path}); toast('Расчётная записка готова'); if (['docs', 'ready'].includes(S.step)) renderPage(); }
+  catch (e) { toast('Записка не сформирована: ' + e.message, 7000); }
+}
+async function doRelease() {
+  if (readiness().some(x => x[0] === 'e')) { toast('Выпуск недоступен: есть пункты «Блокирует»'); go('ready'); return; }
+  let folder;
+  if (TAURI) folder = await TAURI.dialog.open({directory: true, multiple: false, title: 'Папка, в которой создать комплект', defaultPath: S.path ? S.path.replace(/[\\/][^\\/]*$/, '') : undefined});
+  else folder = prompt('Папка для комплекта выпуска', 'out');
+  if (!folder) return;
+  const d = D(), name = `${d.project.code || 'ИТП'} версия ${d.ver} ${new Date().toLocaleDateString('ru-RU')}`;
+  toast('Собираю комплект…', 60000);
+  try {
+    S.relRes = await call('release', {model: toModel(), project: d, folder, name});
+    d.log.push({t: Date.now(), r: S.role === 'gip' ? 'ГИП' : 'Инженер', w: 'Выпуск комплекта', a: '', b: S.relRes.folder.split(/[\\/]/).pop()});
+    S.dirty = true; toast(`Комплект выпущен: ${S.relRes.files.length} файлов`); render();
+  } catch (e) { toast('Комплект не выпущен: ' + e.message, 8000); }
+}
+
+/* ---------- версии: сравнение утверждённой с текущей ---------- */
+async function compareVersion(ver) {
+  const v = D().versions.find(x => x.ver === ver); if (!v) return;
+  const old = fromFile(v.data), cur = versionData(), idx = fieldIndex();
+  const fa = flat({...old, log: 0, review: 0, versions: 0}), fb = flat({...cur, log: 0, review: 0, versions: 0}), data = [];
+  for (const k of new Set([...Object.keys(fa), ...Object.keys(fb)])) if (fa[k] !== fb[k] && !/^(ver|status|approvedBy|log|review|versions)$/.test(k)) data.push([pathLabel(k, fa[k] === undefined ? cur : old, idx), show(fa[k]), show(fb[k])]);
+  toast(`Собираю версию ${ver} для сравнения…`, 30000);
+  const saved = S.d; S.d = old; let model; try { model = toModel(); } finally { S.d = saved; }
+  let r; try { r = await call('generate', {model}); } catch (e) { r = {error: e.message}; }
+  S.docStale = true;
+  const cg = !r.error && S.prevGen ? diffGen({pick: r.pick, spec: r.spec}, S.prevGen) : {items: [], keys: []};
+  const sd = [], keys = new Set(cg.keys);
+  if (!r.error && S.gen.state === 'ok') {
+    const by = L => new Map(L.map(x => [x.keys[0], x])), A = by(r.spec), B = by(S.gen.spec);
+    for (const [k, b] of B) { const a = A.get(k);
+      if (!a) { sd.push([`поз. ${b.pos}`, '—', `добавлена: ${b.name}`]); keys.add(k); continue; }
+      if ((a.marka || '') !== (b.marka || '')) { sd.push([`поз. ${b.pos} · марка`, a.marka || '—', b.marka || '—']); keys.add(k); }
+      if (String(a.qty) !== String(b.qty)) { sd.push([`поз. ${b.pos} · количество`, String(a.qty), String(b.qty)]); keys.add(k); } }
+    for (const [k, a] of A) if (!B.has(k)) sd.push([`поз. ${a.pos} (версия ${ver})`, a.name, 'удалена']);
+  }
+  const tbl = (rows, empty) => rows.length ? `<table class="itab"><thead><tr><th>Что</th><th>Версия ${ver}</th><th>Сейчас</th></tr></thead><tbody>${rows.map(([a, b, c]) => `<tr><td>${esc(a)}</td><td class="muted">${esc(b)}</td><td><b>${esc(c)}</b></td></tr>`).join('')}</tbody></table>` : `<p class="muted">${empty}</p>`;
+  toast(`Версия ${ver}: отличий в данных ${data.length}`);
+  const b = modal(`<div class="mh"><h2>Версия ${ver} → текущие данные</h2><button class="x" data-mx aria-label="Закрыть">×</button></div>
+    <p class="sub" style="margin:0 20px 8px">Утверждена: ${esc(v.by || '—')}, ${esc(new Date(v.at).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'}))}. Обе версии собраны полностью, как основная.</p>
+    <div class="mb"><h3 class="h3">Исходные данные и подбор · ${data.length}</h3>${tbl(data.slice(0, 200), 'Без изменений.')}
+    <h3 class="h3">Расчёт по элементам схемы · ${cg.items.length}</h3>${r.error ? `<p class="bad">Версия ${ver} не собирается: ${esc(r.error)}</p>` : tbl(cg.items, 'Расчётные значения не изменились.')}
+    <h3 class="h3">Спецификация · ${sd.length}</h3>${tbl(sd, 'Позиции, марки и количества те же.')}</div>
+    <div class="mf"><span style="flex:1"></span><button class="btn" data-mx>Закрыть</button><button class="btn pri" id="vShow"${keys.size ? '' : ' disabled'}>Показать изменённые на схеме</button></div>`, true);
+  b.querySelector('#vShow').onclick = () => {
+    closeModal(); if (S.mode === 'data' && !schemeWin) setMode('split');
+    requestAnimationFrame(() => { S.flash = [...keys]; overlays(); clearTimeout(S.flashT); S.flashT = setTimeout(() => { S.flash = null; overlays(); }, 6000); });
+  };
+}
+
+/* ---------- главный экран проекта ---------- */
+const getRecent = () => { try { return JSON.parse(localStorage.getItem('itp-recent') || '[]'); } catch { return []; } };
+function addRecent(path) {
+  const d = D(), L = [{path, title: `${d.project.code || 'без шифра'} · ${d.project.name || ''}`, at: Date.now()}, ...getRecent().filter(x => x.path !== path)].slice(0, 8);
+  try { localStorage.setItem('itp-recent', JSON.stringify(L)); } catch { /* без списка недавних */ }
+}
+P.home = () => {
+  const d = D(), g = S.gen, sm = g.summary || {}, sp = g.state === 'ok' ? g.spec : [], okN = sp.filter(r => r.status === 'ok').length;
+  const rd = readiness(), rdOk = rd.filter(x => x[0] === 'o').length, todo = rd.filter(x => x[0] !== 'o'), next = todo.find(x => x[3])?.[3] || 'ready';
+  const qh = d.circuits.reduce((a, c) => a + (+c.q || 0), 0), un = u => `<small class="un">${u}</small>`;
+  const kpi = (lbl, v, sub, st) => `<button class="stat kpi" data-go="${st}"><div class="sub">${lbl}</div><div>${v}</div><div class="sub">${sub}</div></button>`;
+  const L = d.log.slice(-8).reverse(), R = getRecent(), V = (d.versions || []).slice().reverse();
+  return `<div class="ph"><div><h1>${esc(d.project.code || 'Без шифра')} · ${esc(d.project.name || 'объект')}</h1>
+    <p>${esc([d.project.addr, d.project.stage && `стадия ${d.project.stage}`, `версия ${d.ver}`, {draft: 'черновик', rev: 'на проверке', ok: 'утверждена'}[d.status]].filter(Boolean).join(' · '))}</p></div>
+    <button class="btn" data-file="new">Новый проект…</button><button class="btn" data-file="open">Открыть…</button><button class="btn pri" data-go="${next}">Продолжить: ${esc(STEP_NAME[next])}</button></div>
+  <div class="stats">
+    ${kpi('Отопление', `${fmt(qh, 0)}${un('кВт')}`, `контуров ${d.circuits.length}`, 'circuits')}
+    ${kpi('ГВС, макс.', `${fmt(gvsQ(), 0)}${un('кВт')}`, d.gvs.zones === 2 ? 'две зоны' : 'одна зона', 'gvs')}
+    ${kpi('Сетевая вода', Number.isFinite(sm.g_net) ? `${fmt(sm.g_net, 2)}${un('т/ч')}` : '—', 'расход в режиме Р1', 'calc')}
+    ${kpi('Подбор', sp.length ? `${okN}${un('из ' + sp.length)}` : '—', g.questionnaires ? `без данных ${g.questionnaires}` : 'позиций спецификации', 'pick')}
+    ${kpi('Лист', esc(g.format || '—'), g.rows === 2 ? 'в два ряда' : 'в один ряд', 'scheme')}
+    ${kpi('Готовность', `${rdOk}${un('из ' + rd.length)}`, todo.length ? `осталось ${todo.length}` : 'можно выпускать', 'ready')}</div>
+  <div class="grid2">
+    <section class="card"><h2>Что осталось до выпуска <small><a class="lnk" data-go="ready">все пункты</a></small></h2>${todo.length ? todo.slice(0, 6).map(rdRow).join('')
+      : '<div class="chk"><span class="lvl o">Готово</span><div>Все пункты выполнены — «Выпустить комплект…» на странице «Готовность».</div><span></span></div>'}</section>
+    <section class="card"><h2>Последние правки <small><a class="lnk" data-log8>журнал</a></small></h2>${L.length ? L.map(x => `<div class="lg hl"><span class="sub">${new Date(x.t).toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}</span><div>${esc(x.w)}<div class="sub">${esc(x.r)}${x.y ? ' · ' + esc(x.y) : ''}</div></div><span class="lv">${x.a ? `${esc(x.a)} → ` : ''}<b>${esc(x.b)}</b></span></div>`).join('')
+      : '<p class="muted" style="padding:10px 16px;margin:0">Правок пока нет.</p>'}</section>
+    <section class="card"><h2>Версии <small>утверждённые ГИПом</small></h2>${V.length ? V.map(v => `<div class="chk"><span class="lvl o">Версия ${v.ver}</span><div>${esc(v.by || '')}<p>${esc(new Date(v.at).toLocaleString('ru-RU'))}</p></div><button class="btn sm" data-vcmp="${v.ver}">Сравнить с текущей</button></div>`).join('')
+      : '<p class="muted" style="padding:10px 16px;margin:0">Версия сохраняется при утверждении ГИПом — потом её можно сравнить с текущими данными: исходные данные, расчёт, спецификация.</p>'}</section>
+    <section class="card"><h2>Недавние проекты</h2>${R.length ? R.map((x, i) => `<div class="chk"><span class="lvl n">.itp</span><div>${esc(x.title)}<p>${esc(x.path)}</p></div><button class="btn sm" data-recent="${i}"${x.path === S.path ? ' disabled' : ''}>${x.path === S.path ? 'Открыт' : 'Открыть'}</button></div>`).join('')
+      : '<p class="muted" style="padding:10px 16px;margin:0">Здесь появятся сохранённые и открытые проекты.</p>'}</section>
+    <section class="card"><h2>Мастерская <small>общие для всех проектов</small></h2><div class="cb ws">
+      <button class="btn" data-file="wizard">Мастер нового проекта…</button><button class="btn" data-file="tpl">Сохранить как шаблон…</button>
+      <button class="btn" data-file="catalog">Каталог оборудования…</button><button class="btn" data-file="tu"${approved() ? ' disabled' : ''}>ТУ из PDF…</button></div></section>
+  </div>`;
+};
+
+function bindPage08(pg) {
+  pg.querySelectorAll('[data-tupdf]').forEach(b => { b.onclick = () => tuFromPdf(); });
+  pg.querySelectorAll('[data-report]').forEach(b => { b.onclick = doReport; });
+  pg.querySelectorAll('[data-release]').forEach(b => { b.onclick = doRelease; });
+  pg.querySelectorAll('[data-reveal8]').forEach(b => { b.onclick = () => TAURI.opener.revealItemInDir(b.dataset.reveal8 === 'rel' ? S.relRes.files[0] : S.repRes.path).catch(e => toast(String(e))); });
+  pg.querySelectorAll('[data-act8="save"]').forEach(b => { b.onclick = () => saveProject(false); });
+  pg.querySelectorAll('[data-vcmp]').forEach(b => { b.onclick = () => compareVersion(+b.dataset.vcmp); });
+  pg.querySelectorAll('[data-recent]').forEach(b => { b.onclick = async () => { const r = getRecent()[+b.dataset.recent]; if (r && await confirmDiscard()) openPath(r.path); }; });
+  pg.querySelectorAll('[data-log8]').forEach(b => { b.onclick = openLog; });
+  pg.querySelectorAll('[data-catopen]').forEach(b => { b.onclick = openCatalog; });
+  pg.querySelectorAll('[data-catpick]').forEach(b => { b.onclick = () => {
+    const m = S.catM, r = m && rowByKey(m.key), x = m?.res.items[+b.dataset.catpick]; if (!r || !x) return;
+    for (const [code, v] of Object.entries(x.fields)) setEquipment(r.keys, code, v);
+    S.pickOpen = m.key; touch(true, `Подбор поз. ${r.pos}: ${x.fields.MARKA} из каталога`);
+  }; });
+  pg.querySelectorAll('[data-catadd]').forEach(b => { b.onclick = async () => {
+    const m = S.catM, r = m && rowByKey(m.key); if (!r) return;
+    const item = {kind: m.res.kind || 'generic'};
+    for (const f of r.fields) if (f.value) item[f.code] = f.value;
+    if (!item.MARKA) { toast('Сначала укажите марку — без неё в каталог не добавить'); return; }
+    try { const cur = await call('catalog_get'); await call('catalog_put', {items: [...cur.items, item]}); S.catM = null; toast(`В каталог: ${item.MARKA}`); renderPage(); }
+    catch (e) { toast('Не добавлено: ' + e.message, 6000); }
+  }; });
+}
+
 async function boot() {
+  S.hidden = (UI.hidden || []).filter(k => LAYERS.some(x => x[0] === k));
+  drawLayers();
   resetHistory();
-  go(location.hash.slice(1) || 'object');
+  go(location.hash.slice(1) || 'home');
   for (let i = 0; i < 40; i++) {   // первый запуск модуля схемы из установленной программы — несколько секунд
     try { const p = await call('ping'); S.libVersion = p.library; S.appVersion = p.version; break; } catch (e) { if (i === 39) { Object.assign(S.gen, {state: 'error', msg: 'Модуль схемы не запустился|' + e.message}); drawPane(); return; } await new Promise(r => setTimeout(r, 500)); }
   }
