@@ -388,6 +388,7 @@ body.genstale #card .kr.c{background:var(--sf2)}
 .catb{margin-top:10px;padding:8px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--sf)}
 .cath{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
 .cati{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 0;border-top:1px solid var(--ln2)}
+tr:has([data-hxs]) td{vertical-align:middle}[data-hxs]{min-width:340px}
 .cati .pill{text-align:center}
 /* контуры: порядок и копия */
 .ib{border:1px solid transparent;background:none;border-radius:5px;width:24px;height:24px;color:var(--mut);padding:0}

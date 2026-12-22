@@ -336,7 +336,9 @@ def reconcile(sheet: Any, sheets: list[Sheet], legacy: bool) -> dict:
             old = eq.get(code, "")
             label, unit = FIELDS.get(code, (code, ""))
             item["fields"].append({"code": code, "label": label, "unit": unit, "old": old,
-                                   "calc": calc_hint(code, ec), "new": v, "apply": v != old})
+                                   "calc": calc_hint(code, ec), "new": v,
+                                   # ответ подтверждает предварительный подбор — марку внести и при совпадении
+                                   "apply": v != old or (code == "MARKA" and bool(eq.get("PREDV")))})
         levels = {c["level"] for c in item["checks"]}
         item["status"] = "bad" if "bad" in levels else "warn" if "warn" in levels else "ok"
         if item["lost"]:

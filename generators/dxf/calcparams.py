@@ -159,6 +159,7 @@ class HxCalc:
     count: int = 1
     lmtd: float | None = None
     f_est: float | None = None
+    g_heat_max: float | None = None   # наибольший по режимам расход греющей через аппарат, т/ч (патрубки)
     f_note: str = ""           # по какому режиму площадь
     formulas: dict = field(default_factory=dict)
 
@@ -280,6 +281,14 @@ class Hydro:
         self.dpv_max = max([v.dp for v in valves] + [self.s.dp_valve_kpa])
         self.rdd_set = round_up(self.dpv_max + self.s.dp_hx_kpa + self.s.dp_itp_kpa, 5)
 
+    def hx_of(self, key: str) -> HxCalc | None:
+        """Теплообменник по ключу элемента схемы («C1.hx», «GVS.hx_stage2»)."""
+        module, _, role = key.partition(".")
+        if module in self.circ:
+            return self.circ[module].hx
+        zone = self.zones.get(module)
+        return (zone.hx.get(role) or zone.hx.get("hx")) if zone else None
+
     # --- график сети
     def net_at(self, tn: float) -> tuple[float, float | None]:
         table = self.nc.get("table") or []
@@ -355,6 +364,7 @@ class Hydro:
         share = qu / c.q_kw
         hx = HxCalc(c.name, "зимний расчётный (Р1)", qu, c.q_kw, p1.tau1, p1.tau2, c.t_return, c.t_supply,
                     p1.g_net * share, p1.g_sec * share, c.hx_count, p1.lmtd, decisive.f_est)
+        hx.g_heat_max = max(r.g_net for r in regimes.values()) * share
         hx.f_note = (f"по режиму {decisive.name}" + (f" (Р1 {f(p1.f_est, 1)}, Р2 {f(regimes['P2'].f_est, 1)} м²)"
                                                     if "P2" in regimes else ""))
         hx.formulas = {
@@ -723,6 +733,7 @@ class ElementCalc:
     always_ask: bool = False                                  # без подбора всегда нужен производитель
     status: str = "pre"
     summary: str = ""
+    preselected: bool = False                                 # предварительный подбор: опросный лист всё равно нужен
 
     def rows(self) -> list[Row]:
         return [r for _, rs in self.groups for r in rs]
@@ -835,7 +846,7 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
 
     if blk == "ITP_TO_PLAST":
         e.kind, e.always_ask = "hx", True
-        hx = h.circ[module].hx if module in h.circ else (zone.hx.get(role) or zone.hx.get("hx")) if zone else None
+        hx = h.hx_of(key)
         if hx:
             fm = hx.formulas
             stage = "ступень" in hx.title
@@ -866,7 +877,8 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
                     fm.get("f", "") + f"; k = {f(s.hx_k, 0)} Вт/(м²·К) — допущение"),
                 Row("Запас поверхности", f"{f(s.hx_reserve_pct, 0)} %", "cfg"),
                 Row("Площадь F принятая", f_pick, "pick") if f_pick else Row("Площадь F принятая", "—", "none"),
-                Row("Число пластин, ходы", "—", "none"),
+                Row("Число пластин (без концевых)", eq["PREDV"], "pre", "предварительный подбор по каталогу")
+                if eq.get("PREDV") else Row("Число пластин, ходы", "—", "none"),
                 *pick_rows(),
             ]))
             e.fill["Q"] = f(hx.q, 0)
@@ -875,6 +887,9 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
                             f"нагреваемая {f(hx.th1, 0)}→{f(hx.th2, 0)} °C")
             e.summary = (f"Q {f(hx.q, 0)} кВт · греющая {f(hx.tg1, 0)}→{f(hx.tg2, 0)} °C, {f(hx.g_heat, 2)} т/ч · "
                          f"нагреваемая {f(hx.th1, 0)}→{f(hx.th2, 0)} °C, {f(hx.g_cold, 2)} т/ч · F≈{f(hx.f_est, 1)} м²")
+            if eq.get("PREDV") and hx.f_est and (num(f_pick) or 0) < hx.f_est * 0.999:
+                e.warnings.append(f"Предварительно подобранный {marka}: площадь {f_pick or '—'} м² меньше требуемой "
+                                  f"{f(hx.f_est, 2)} м² — исходные данные изменились, повторите подбор по каталогу.")
             if module in h.circ:
                 e.warnings += [w for w in h.circ[module].warnings if "Возврат" in w or "режиме" in w]
             if zone:
@@ -1171,7 +1186,9 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
         e.required = ["Условный проход DN"] if "DN" in ins.attrs else []
         e.ask = ASK["generic"]
     # статус
-    if marka:
+    if marka and eq.get("PREDV"):         # подбор по каталогу: до ответа производителя — предварительный
+        e.status, e.preselected = "pre", True
+    elif marka:
         e.status = "ok"
     elif e.always_ask or any(r.src == "none" for r in e.rows() if r.name in e.required):
         e.status = "none"

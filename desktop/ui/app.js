@@ -26,7 +26,7 @@ async function call(cmd, args = {}) {
 /* вторая зона ГВС: повысительные насосы ХВС — в составе ИТП (подбираются) или в насосной водоснабжения (давление и расход — ИД) */
 const Z2 = () => ({name: 'ГВС, 2-я зона', qmax: 180, qavg: 70, circ: 14, hreq: 62, pipes: 'Т3.2/Т4.2/В1.2', booster: 'itp',
   bstPump: '1 раб. + 1 рез.', circPump: '1 раб. + 1 рез.', extP: 0.7, extG: 3.5});
-const CFG = () => ({k: 5000, z: 10, dmin: 5, auth: 0.5, pmarg: 10, dpHx: 20, dpItp: 15, tol: 5, v: 1.2, dpValve: 25, tGvsRet: 30});
+const CFG = () => ({k: 5000, z: 10, dmin: 5, auth: 0.5, pmarg: 10, dpHx: 20, dpItp: 15, tol: 5, v: 1.2, dpValve: 25, tGvsRet: 30, portV: 3});
 const EXAMPLE = () => ({
   ver: 1, status: 'draft', approvedBy: '',
   project: {code: '00.00.00-ИТП', name: 'Жилой дом со встроенными помещениями', addr: 'г. Хабаровск', city: 'Хабаровск', tout: -29, stage: 'Р', customer: '', tso: 'АО «ДГК»', tuNo: 'ТУ-1234 от 02.12.2026'},
@@ -59,7 +59,7 @@ const S = {
   gen: {state: 'start', svg: '', msg: '', ms: 0, at: 0, checks: [], checksOk: true, spec: [], template: '', warnings: [], questionnaires: 0},
   exportRes: null, olRes: null, pickFilter: 'all', pickOpen: null, statusMap: false, modOn: null, flash: null, cmp: null,
   undo: [], redo: [], cur: null, prevGen: null, fi: {},
-  hidden: [], spot: false, catM: null, relRes: null, repRes: null, docStale: false, chg: null
+  hidden: [], spot: false, hx: null, hxRes: null, catM: null, relRes: null, repRes: null, docStale: false, chg: null
 };
 const D = () => S.d;
 const approved = () => D().status === 'ok';
@@ -106,7 +106,7 @@ function toModel() {
       q_circ_kw: d.gvs.circ, q_includes_circ: !!d.gvs.inclCirc, h_cold_m: d.gvs.hcw, h_cold_max_m: d.gvs.hcwMax || null, h_required_m: d.gvs.hreq,
       zone2: d.gvs.zones === 2 ? zone2Model(d.gvs.z2) : null},
     scheme: {template: templateId(), sheet_format: d.sheet.format === 'авто' ? 'auto' : d.sheet.format, rows: d.sheet.rows || 'auto'},
-    calc: {v_max: cf.v, dp_valve_kpa: cf.dpValve, dp_hx_kpa: cf.dpHx, dp_itp_kpa: cf.dpItp, auth_min: cf.auth, hx_k: cf.k, hx_reserve_pct: cf.z,
+    calc: {v_max: cf.v, dp_valve_kpa: cf.dpValve, dp_hx_kpa: cf.dpHx, dp_itp_kpa: cf.dpItp, auth_min: cf.auth, hx_k: cf.k, hx_reserve_pct: cf.z, hx_port_v: cf.portV,
       dt_min: cf.dmin, pump_margin_pct: cf.pmarg, t_gvs_return: cf.tGvsRet},
     equipment_defaults: d.equipmentDefaults, equipment: d.equipment, results: {}
   };
@@ -206,7 +206,7 @@ function drawPane() {
     ? `<span class="pill p-ok">подобрано ${sc('ok')}</span><span class="pill p-pre">предварительно ${sc('pre')}</span><span class="pill p-none">нет данных ${sc('none')}</span><a data-go="pick">Подбор</a>`
     : g.state === 'ok'
     ? `<span>Шаблон <b style="color:var(--ink)">${esc(g.template)}</b></span><span>Формат ${esc(g.format || '—')}${g.rows === 2 ? ', в два ряда' : ''}</span><span>Элементов ${g.counts?.elements ?? '—'} · позиций ${g.counts?.positions ?? '—'}</span>
-       <span>Проверки 7.4: <a data-go="check">${bad ? `ошибок ${bad}` : 'пройдены'}</a></span>${g.questionnaires ? `<span>Нет данных подбора: <a data-go="pick">${g.questionnaires} поз.</a></span>` : ''}`
+       <span>Проверки 7.4: <a data-go="check">${bad ? `ошибок ${bad}` : 'пройдены'}</a></span>${g.questionnaires ? `<span>Нужны опросные листы: <a data-go="pick">${g.questionnaires} поз.</a></span>` : ''}`
     : '';
 }
 function renderCard() {
@@ -384,7 +384,7 @@ function calcNotes() {
     const [head, ...rest] = w.split(': ');
     out.push(['w', head, rest.join(': ') || w, /^ГВС|зон/.test(w) ? 'gvs' : /^Контур/.test(w) ? 'circuits' : 'calc', warnPath(w) || '']);
   }
-  if (g.questionnaires) out.push(['n', `Нет данных подбора: ${g.questionnaires} поз.`, 'Теплообменники, учёт, автоматика и позиции без расчётных данных — по опросным листам производителям; ответы загружаются на шаге «Подбор».', 'pick']);
+  if (g.questionnaires) out.push(['n', `Нужны опросные листы: ${g.questionnaires} поз.`, 'Теплообменники, учёт, автоматика и позиции без расчётных данных — по опросным листам производителям; ответы загружаются на шаге «Подбор».', 'pick']);
   return out;
 }
 const cnt = r => ({e: r.filter(x => x[0] === 'e').length, w: r.filter(x => x[0] === 'w').length});
@@ -735,7 +735,7 @@ function flat(o, pre = '', out = {}) {
   return out;
 }
 const CIRC_COL = {name: 'наименование', q: 'нагрузка, кВт', t1: 't подачи', t2: 't обратки', dp: 'Δp системы, кПа', h: 'отметка, м', v: 'объём, л', pa: 'Pдоп, МПа', pipes: 'трубы', conn: 'присоединение', hx: 'теплообменники', pump: 'насосы', type: 'тип', id: 'обозначение'};
-const EQ_NAME = {MARKA: 'марка', ZAVOD: 'изготовитель', MASSA: 'масса', PRIM: 'примечание', INFO: 'сведения', F: 'F', G: 'Q', H: 'H', N: 'N', KVS: 'Kvs', DN: 'DN', DP_SET: 'уставка', PSET: 'Pнастр', V: 'V', DIAP: 'шкала'};
+const EQ_NAME = {MARKA: 'марка', ZAVOD: 'изготовитель', MASSA: 'масса', PRIM: 'примечание', INFO: 'сведения', F: 'F', G: 'Q', H: 'H', N: 'N', KVS: 'Kvs', DN: 'DN', DP_SET: 'уставка', PSET: 'Pнастр', V: 'V', DIAP: 'шкала', PREDV: 'пластин (предварительно)'};
 function pathLabel(p, d, idx) {
   const ks = p.split('.');
   if (ks[0] === 'circuits') return `${d.circuits[+ks[1]]?.id || 'Контур'} · ${CIRC_COL[ks[2]] || ks[2]}`;
@@ -861,7 +861,7 @@ function ring(n, p, done) {
 /* ---------- палитра команд Ctrl+K ---------- */
 const CFG_FIELDS = [['v', 'Скорость воды для выбора DN, не более', 'м/с'], ['dpValve', 'Потери на регулирующем клапане, не менее', 'кПа'], ['auth', 'Авторитет клапана, не менее', ''],
   ['dpHx', 'Потери в теплообменнике по стороне', 'кПа', 'допуск для опросного листа'], ['dpItp', 'Потери в обвязке ИТП', 'кПа'], ['k', 'Коэффициент теплопередачи для оценки F', 'Вт/(м²·К)'],
-  ['z', 'Запас поверхности теплообмена', '%'], ['dmin', 'Недогрев на теплообменнике δmin', '°C'], ['pmarg', 'Запас напора насоса', '%'],
+  ['z', 'Запас поверхности теплообмена', '%'], ['portV', 'Скорость в патрубках ТО при подборе по каталогу, не более', 'м/с', 'допущение, не предел изготовителя'], ['dmin', 'Недогрев на теплообменнике δmin', '°C'], ['pmarg', 'Запас напора насоса', '%'],
   ['tGvsRet', 'Греющая вода после ТО ГВС в точке излома', '°C'], ['tol', 'Допуск сверки нагрузок с ТУ', '%']];
 function fieldIndex() {
   const out = [], tmp = document.createElement('div'), fi = S.fi;
@@ -909,7 +909,7 @@ const ACTIONS = () => [
   [S.statusMap ? 'Скрыть статус подбора на схеме' : 'Показать статус подбора на схеме', '', toggleStatus],
   ['Сравнить варианты решения', '', () => go('scheme')], [UI.compact ? 'Обычная плотность' : 'Компактный режим', '', () => setUi({compact: !UI.compact})],
   ['Мастер нового проекта', '', FILE.wizard], ['ТУ из PDF…', '', () => tuFromPdf()], ['Сохранить как шаблон…', '', saveTemplate],
-  ['Каталог оборудования мастерской…', '', openCatalog], ['Расчётная записка…', '', doReport], ['Выпустить комплект…', '', doRelease],
+  ['Каталог оборудования мастерской…', '', openCatalog], ['Расчётная записка…', '', doReport], ['Протокол подбора теплообменников…', '', doHxProtocol], ['Выпустить комплект…', '', doRelease],
   ['Готовность к выпуску', '', () => go('ready')], [orient() === 'right' ? 'Схема снизу' : 'Схема справа', '', toggleOrient],
   ...LAYERS.map(([k, l]) => [`${S.hidden.includes(k) ? 'Показать' : 'Скрыть'} на схеме: ${l}`, '', () => toggleLayer(k)])];
 function paletteItems() {
@@ -984,6 +984,7 @@ function setEquipment(keys, code, value) {
   for (const k of keys) {
     const eq = (D().equipment[k] ||= {});
     if (value) eq[code] = value; else delete eq[code];
+    if (['MARKA', 'ZAVOD', 'F'].includes(code)) delete eq.PREDV;     // изменили вручную или по ответу — уже не предварительный подбор
     if (!Object.keys(eq).length) delete D().equipment[k];
   }
 }
@@ -1013,6 +1014,7 @@ P.pick = () => {
     <button class="btn" id="bOl2"${!g.questionnaires ? ' disabled' : ''}>Опросные листы (${g.questionnaires || 0})…</button>
     <button class="btn pri" data-ans${approved() ? ' disabled' : ''}>Загрузить ответы производителей…</button></div>
   ${rows.length ? `<div class="prog"><div style="width:${(n('ok') / rows.length * 100).toFixed(1)}%"></div></div><p class="sub" style="margin:-6px 0 12px">Подобрано ${n('ok')} из ${rows.length} позиций</p>` : ''}
+  <div id="hxCard">${hxCard()}</div>
   <section class="card"><div class="bar"><b style="font-weight:600">Позиции спецификации</b><span style="flex:1"></span>
     <div class="chips">${PICK_F.map(([k, l]) => `<button class="chip ${S.pickFilter === k ? 'on' : ''}" data-pkf="${k}">${l}${k === 'all' ? '' : ` · ${n(k)}`}</button>`).join('')}</div></div>
     <div class="tw" data-eng>${rows.length ? `<table style="min-width:900px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Наименование и техническая характеристика</th><th>Тип, марка</th><th>Изготовитель</th><th class="r">Кол.</th><th style="width:130px">Подбор</th><th style="width:30px"></th></tr></thead><tbody>${body}</tbody></table>`
@@ -1335,7 +1337,7 @@ function renderChrome() {
     if (k === 'home') return `<a href="#home" class="${k === S.step ? 'on' : ''}"><span class="d hm" aria-hidden="true">⌂</span><span>${t}</span></a>`;
     n++;
     const b = badge[k];
-    return `<a href="#${k}" class="${k === S.step ? 'on' : ''}"${k === 'pick' && b ? ' title="Позиций без данных подбора"' : ''}>${ring(n, stepProgress(k), done[k])}<span>${t}</span>${b ? `<span class="b ${b[0]}">${b[1]}</span>` : ''}</a>`;
+    return `<a href="#${k}" class="${k === S.step ? 'on' : ''}"${k === 'pick' && b ? ' title="Нужны опросные листы"' : ''}>${ring(n, stepProgress(k), done[k])}<span>${t}</span>${b ? `<span class="b ${b[0]}">${b[1]}</span>` : ''}</a>`;
   }).join('');
   $('#hRv').hidden = !rvN; $('#hRv').textContent = `Замечания ГИП: ${rvN}`;
   $('#bUndo').disabled = !S.undo.length || approved(); $('#bRedo').disabled = !S.redo.length || approved();
@@ -1470,11 +1472,11 @@ async function openProject() {
   if (path) openPath(path);
 }
 async function openPath(path) {
-  try { const r = await call('open', {path}); S.d = fromFile(r.project); S.path = path; S.dirty = false; S.exportRes = S.olRes = S.relRes = S.repRes = null; addRecent(path); resetView(); go('home'); scheduleGen(0); }
+  try { const r = await call('open', {path}); S.d = fromFile(r.project); S.path = path; S.dirty = false; S.exportRes = S.olRes = S.relRes = S.repRes = S.hxRes = S.hx = null; addRecent(path); resetView(); go('home'); scheduleGen(0); }
   catch (e) { toast(e.message, 6000); }
 }
 function startProject(d, dirty = false, step = 'object') {
-  S.d = fromFile(d); S.path = null; S.dirty = dirty; S.exportRes = S.olRes = S.relRes = S.repRes = null; resetView(); go(step); scheduleGen(0);
+  S.d = fromFile(d); S.path = null; S.dirty = dirty; S.exportRes = S.olRes = S.relRes = S.repRes = S.hxRes = S.hx = null; resetView(); go(step); scheduleGen(0);
 }
 async function newProject() {
   let tpl = [];
@@ -1543,7 +1545,7 @@ $('#dX').onclick = () => { $('#drawer').classList.remove('open'); };
 const menu = $('#fileMenu');
 const closeMenu = () => { menu.classList.remove('open'); $('#bFile').setAttribute('aria-expanded', 'false'); };
 const FILE = {new: newProject, open: openProject, save: () => saveProject(false), saveas: () => saveProject(true), export: () => go('docs'), window: openSchemeWindow, answers: importAnswers, log: openLog,
-  wizard: () => confirmDiscard().then(ok => ok && wizard()), tpl: saveTemplate, tu: () => tuFromPdf(), catalog: openCatalog, report: doReport, release: doRelease};
+  wizard: () => confirmDiscard().then(ok => ok && wizard()), tpl: saveTemplate, tu: () => tuFromPdf(), catalog: openCatalog, report: doReport, release: doRelease, hxprot: doHxProtocol};
 document.addEventListener('click', e => {
   const f = e.target.closest('[data-file]'); if (f) { closeMenu(); FILE[f.dataset.file](); return; }
   if (e.target.closest('#bFile')) { const o = !menu.classList.contains('open'); menu.classList.toggle('open', o); $('#bFile').setAttribute('aria-expanded', String(o)); return; }
@@ -1996,7 +1998,7 @@ function readiness() {
     [c.e ? 'e' : 'o', 'Исходные данные без ошибок', c.e ? `Ошибок: ${c.e}` : 'Ошибок нет', 'check'],
     [g.state !== 'ok' || bad7 ? 'e' : 'o', 'Схема собрана, проверки ТЗ 7.4 пройдены', g.state !== 'ok' ? (g.msg || 'Схема не собрана').replace('|', ': ') : bad7 ? `Ошибок проверок схемы: ${bad7}` : `${g.template} · ${g.format}`, 'check'],
     [cn.w + c.w ? 'w' : 'o', 'Замечания расчёта разобраны', cn.w + c.w ? `Предупреждений: ${cn.w + c.w}` : 'Предупреждений нет', 'check'],
-    [g.questionnaires ? 'w' : 'o', 'Оборудование подобрано', sp.length ? `Подобрано ${sp.filter(r => r.status === 'ok').length} из ${sp.length}${g.questionnaires ? ` · без данных ${g.questionnaires} — опросные листы` : ''}` : '—', 'pick'],
+    [g.questionnaires ? 'w' : 'o', 'Оборудование подобрано', sp.length ? `Подобрано ${sp.filter(r => r.status === 'ok').length} из ${sp.length}${g.questionnaires ? ` · нужны опросные листы: ${g.questionnaires}` : ''}` : '—', 'pick'],
     [rv ? 'e' : 'o', 'Замечания ГИП приняты', rv ? `Не приняты: ${rv}` : 'Открытых замечаний нет', 'check'],
     [d.project.tuNo ? 'o' : 'w', 'Номер и дата ТУ указаны', d.project.tuNo || 'Не указаны', 'object', 'project.tuNo'],
     [sg.length ? 'w' : 'o', 'Подписи основной надписи', sg.length ? `Не заполнено: ${sg.join(', ')}` : 'Заполнены', 'object', `sheet.${['dev', 'chk', 'nk', 'gip'].find(k => !d.sheet[k]) || 'dev'}`],
@@ -2017,7 +2019,7 @@ P.ready = () => {
   ${relBanner()}${repBanner()}
   <section class="card">${it.map(rdRow).join('')}</section>
   <section class="card"><h2>Комплект выпуска <small>одна папка: шифр, версия, дата</small></h2><div class="cb kit">${['Схема DXF', 'Спецификация XLSX с листом «Расчётные параметры»', 'Протокол проверок ТЗ 7.4',
-    'Опросные листы XLSX — если есть позиции без данных подбора', 'Расчётная записка DOCX', 'Файл проекта .itp этой версии'].map(t => `<div>${t}</div>`).join('')}</div></section>`;
+    'Опросные листы XLSX — если есть позиции без данных подбора', 'Расчётная записка DOCX', 'Протокол подбора теплообменников DOCX', 'Файл проекта .itp этой версии'].map(t => `<div>${t}</div>`).join('')}</div></section>`;
 };
 async function doReport() {
   if (S.gen.state !== 'ok') { toast('Записка строится по собранной схеме — сначала устраните ошибку схемы', 5000); return; }
@@ -2095,7 +2097,7 @@ P.home = () => {
     ${kpi('Отопление', `${fmt(qh, 0)}${un('кВт')}`, `контуров ${d.circuits.length}`, 'circuits')}
     ${kpi('ГВС, макс.', `${fmt(gvsQ(), 0)}${un('кВт')}`, d.gvs.zones === 2 ? 'две зоны' : 'одна зона', 'gvs')}
     ${kpi('Сетевая вода', Number.isFinite(sm.g_net) ? `${fmt(sm.g_net, 2)}${un('т/ч')}` : '—', 'расход в режиме Р1', 'calc')}
-    ${kpi('Подбор', sp.length ? `${okN}${un('из ' + sp.length)}` : '—', g.questionnaires ? `без данных ${g.questionnaires}` : 'позиций спецификации', 'pick')}
+    ${kpi('Подбор', sp.length ? `${okN}${un('из ' + sp.length)}` : '—', g.questionnaires ? `опросных листов ${g.questionnaires}` : 'позиций спецификации', 'pick')}
     ${kpi('Лист', esc(g.format || '—'), g.rows === 2 ? 'в два ряда' : 'в один ряд', 'scheme')}
     ${kpi('Готовность', `${rdOk}${un('из ' + rd.length)}`, todo.length ? `осталось ${todo.length}` : 'можно выпускать', 'ready')}</div>
   <div class="grid2">
@@ -2113,7 +2115,67 @@ P.home = () => {
   </div>`;
 };
 
+/* ---------- теплообменники: предварительный подбор по каталогу Ридан НН ---------- */
+const HX_V = {ok: 'подходит', area: 'мала площадь', velocity: 'велика скорость', large: 'велик типоразмер'};
+function loadHx() {
+  const at = S.gen.at; if (loadHx.at === at) return;
+  loadHx.at = at;
+  call('hx_select', {model: toModel()}).then(r => ({at, ...r}), e => ({at, items: [], err: e.message})).then(r => {
+    if (S.gen.at !== at) return;       // схема уже пересобрана — придёт свежий ответ
+    S.hx = r;
+    const c = $('#hxCard');            // только этот раздел: ввод в полях позиций не сбивается
+    if (S.step === 'pick' && c) { c.innerHTML = hxCard(); bindHx(c); }
+  });
+}
+function hxCard() {
+  if (S.gen.state !== 'ok') return '';
+  if (S.hx?.at !== S.gen.at) loadHx();
+  const h = S.hx, fresh = h?.at === S.gen.at, off = approved() || !fresh ? ' disabled' : '';
+  if (!h) return '<section class="card"><h2>Теплообменники · каталог Ридан НН</h2><p class="muted" style="padding:10px 16px;margin:0">Подбираю…</p></section>';
+  if (!h.err && !h.items.length) return '';
+  const row = (x, i) => {
+    const cur = x.models.find(m => m.model === x.marka), sel = cur || x.models.find(m => m.best), ok = x.models.filter(m => m.verdict === 'ok');
+    const list = cur && cur.verdict !== 'ok' ? [cur, ...ok] : ok;
+    const st = x.predv ? (cur?.verdict === 'ok' && x.area >= x.f_need * 0.999 ? ['предварительно', 'p-pre'] : ['подбор устарел', 'p-none']) : x.marka ? ['принято', 'p-ok'] : ['не принято', 'p-none'];
+    return `<tr><td class="r" style="font-weight:600">${x.pos ?? '—'}</td><td>${esc(x.title)}<div class="sub">${x.count > 1 ? `${x.count} шт. · ` : ''}${fmt(x.q, 0)} кВт · F треб. ${fmt(x.f_need, 2)} м²</div></td>
+      <td>${list.length ? `<select class="inp" data-hxs="${i}"${off} aria-label="Модель, ${esc(x.title)}">${list.map(m => `<option value="${esc(m.model)}"${m === sel ? ' selected' : ''}>${esc(m.model)} · DN ${m.dn} · ${m.n} пл. · ${fmt(m.area, 2)} м² · рама ${Math.round(m.fill * 100)} % · ${fmt(Math.max(m.v_heat, m.v_cold), 1)} м/с${m.best ? ' · наименьшая' : ''}${m.verdict !== 'ok' ? ' · ' + HX_V[m.verdict] : ''}</option>`).join('')}</select>` : '<span class="bad">Подходящих моделей нет</span>'}</td>
+      <td><span class="pill ${st[1]}">${st[0]}</span>${x.marka ? `<div class="sub">${esc(x.marka)}</div>` : ''}</td><td class="r"><button class="btn sm" data-hxp="${i}"${list.length ? off : ' disabled'}>Выбрать</button></td></tr>`;
+  };
+  return `<section class="card"><div class="bar"><b style="font-weight:600">Теплообменники · каталог Ридан НН</b><span style="flex:1"></span>
+      <button class="btn sm" data-hxall${off} title="Наименьшая подходящая модель для каждого теплообменника без принятой марки">Подобрать все</button>
+      <button class="btn sm" data-hxprot${fresh ? '' : ' disabled'} title="DOCX: исходные данные, расчёт площади, проверка всех моделей каталога, принятое решение">Протокол подбора…</button></div>
+    ${h.err ? `<p class="bad" style="padding:10px 16px;margin:0">${esc(h.err)}</p>` : `<div class="tw"><table style="min-width:820px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
+    <div class="note" style="padding:0 14px 12px">Предварительно: k = ${fmt(D().cfg.k, 0)} Вт/(м²·К), скорость в патрубках до ${fmt(D().cfg.portV, 1)} м/с — допущения («Расчёт»). Потери давления не считаются, поэтому опросный лист остаётся до ответа изготовителя. Источник: ${esc(h.source)}.</div>`}
+    ${S.hxRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.hxRes.path)}</span>${TAURI ? '<button class="btn sm" data-hxrev>Открыть папку</button>' : ''}</div>` : ''}</section>`;
+}
+function applyHx(x, m) {
+  const keys = rowByKey(x.key)?.keys || [x.key];
+  for (const [c, v] of [['MARKA', m.model], ['ZAVOD', S.hx.vendor], ['F', plain(m.area, 2)], ['PREDV', String(m.n)]]) setEquipment(keys, c, v);
+}
+async function doHxProtocol() {
+  if (S.gen.state !== 'ok') { toast('Протокол строится по собранной схеме — сначала устраните ошибку схемы', 5000); return; }
+  const path = await askPath(baseName('протокол подбора ТО'), 'docx', 'Документ Word');
+  if (!path) return;
+  try { S.hxRes = await call('hx_protocol', {model: toModel(), path}); toast(`Протокол готов, теплообменников: ${S.hxRes.count}`); if (S.step === 'pick') renderPage(); }
+  catch (e) { toast('Протокол не сформирован: ' + e.message, 7000); }
+}
+function bindHx(pg) {
+  pg.querySelectorAll('[data-hxp]').forEach(b => { b.onclick = () => {
+    const x = S.hx.items[+b.dataset.hxp], m = x.models.find(q => q.model === pg.querySelector(`[data-hxs="${b.dataset.hxp}"]`).value);
+    applyHx(x, m); touch(true, `Предварительный подбор: ${x.title} — ${m.model}`);
+  }; });
+  pg.querySelectorAll('[data-hxall]').forEach(b => { b.onclick = () => {
+    const L = S.hx.items.filter(x => (!x.marka || x.predv) && x.models.some(m => m.best));
+    if (!L.length) { toast('У всех теплообменников уже принята марка'); return; }
+    for (const x of L) applyHx(x, x.models.find(m => m.best));
+    touch(true, `Предварительный подбор ТО по каталогу: ${L.length}`); toast(`Подобрано предварительно: ${L.length}`);
+  }; });
+  pg.querySelectorAll('[data-hxprot]').forEach(b => { b.onclick = doHxProtocol; });
+  pg.querySelectorAll('[data-hxrev]').forEach(b => { b.onclick = () => TAURI.opener.revealItemInDir(S.hxRes.path).catch(e => toast(String(e))); });
+}
+
 function bindPage08(pg) {
+  bindHx(pg);
   pg.querySelectorAll('[data-tupdf]').forEach(b => { b.onclick = () => tuFromPdf(); });
   pg.querySelectorAll('[data-report]').forEach(b => { b.onclick = doReport; });
   pg.querySelectorAll('[data-release]').forEach(b => { b.onclick = doRelease; });

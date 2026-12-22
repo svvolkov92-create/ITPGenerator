@@ -142,6 +142,7 @@ class CalcSettings(_Open):
     auth_min: float = Field(default=0.5, ge=0, lt=1)    # минимальный авторитет регулирующего клапана
     hx_k: float = Field(default=5000, gt=0)             # коэффициент теплопередачи для оценки площади, Вт/(м²·К)
     hx_reserve_pct: float = Field(default=10, ge=0)     # запас поверхности теплообмена
+    hx_port_v: float = Field(default=3, gt=0)           # скорость в патрубках ТО при подборе по каталогу, м/с
     dt_min: float = Field(default=5, gt=0)              # недогрев на теплообменнике, °C
     pump_margin_pct: float = Field(default=10, ge=0)    # запас напора насоса
     t_gvs_return: float = 30            # греющая вода после ТО ГВС (одноступенчатая схема) в точке излома, °C

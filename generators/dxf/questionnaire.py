@@ -38,7 +38,7 @@ CODE_COL = 6          # скрытый столбец F: код поля стр�
 
 def pending(rows: list[SpecRow]) -> list[SpecRow]:
     """Позиции, по которым нужен опросный лист."""
-    return [r for r in rows if r.status == "none" and r.calc is not None]
+    return [r for r in rows if r.calc is not None and (r.status == "none" or r.calc.preselected)]
 
 
 def sheet_name(r: SpecRow, used: set[str]) -> str:

@@ -20,6 +20,8 @@ from generators.dxf.calcparams import CalcError
 from generators.dxf.checks import run_checks, save_protocol
 from generators.dxf.dsl import LayoutError
 from generators.dxf.emit import build_doc
+from generators.dxf.hxselect import as_dict as hx_as_dict
+from generators.dxf.hxselect import write_protocol
 from generators.dxf.manifest import Manifest
 from generators.dxf.model import ProjectModel
 from generators.dxf.pickmap import pick_map, spec_rows
@@ -183,6 +185,15 @@ class Engine:
         out = write_report(sheet, Path(path), VERSION)
         return {"path": str(out), "folder": str(out.parent)}
 
+    def hx_select(self, model: dict) -> dict:
+        """Теплообменники схемы с предварительным подбором по каталогу Ридан НН."""
+        return hx_as_dict(self._sheet(_model(model)), self.root)
+
+    def hx_protocol(self, model: dict, path: str) -> dict:
+        """Протокол подбора теплообменников DOCX."""
+        out, n = write_protocol(self._sheet(_model(model)), self.root, Path(path), VERSION)
+        return {"path": str(out), "folder": str(out.parent), "count": n}
+
     def release(self, model: dict, project: dict, folder: str, name: str) -> dict:
         """Комплект выпуска в одну папку: схема DXF, спецификация, протокол проверок, опросные листы,
         расчётная записка и файл проекта той же версии."""
@@ -206,6 +217,8 @@ class Engine:
         if write_questionnaires(sheet.spec, ol, m, VERSION):
             files.append(str(ol))
         files.append(str(write_report(sheet, base / f"{code} расчётная записка.docx", VERSION)))
+        if any(i.block == "ITP_TO_PLAST" for i in sheet.d.inserts):
+            files.append(str(write_protocol(sheet, self.root, base / f"{code} протокол подбора ТО.docx", VERSION)[0]))
         files.append(self.save(str(base / f"{code}.itp"), project)["path"])
         return {"folder": str(base), "files": files, "checks_ok": pr.ok}
 
@@ -307,7 +320,9 @@ class Engine:
                                                     "questionnaires": self.questionnaires,
                                                     "import_questionnaires": self.import_questionnaires,
                                                     "render": self.render, "report": self.report,
-                                                    "release": self.release, "parse_tu": self.parse_tu,
+                                                    "release": self.release,
+                                                    "hx_select": self.hx_select, "hx_protocol": self.hx_protocol,
+                                                    "parse_tu": self.parse_tu,
                                                     "catalog_get": self.catalog_get, "catalog_put": self.catalog_put,
                                                     "catalog_match": self.catalog_match, "templates": self.templates,
                                                     "template_save": self.template_save,

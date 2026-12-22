@@ -1,6 +1,6 @@
 [package]
 name = "itp-constructor"
-version = "0.8.0"
+version = "0.9.0"
 description = "ИТП-Конструктор — проектирование индивидуальных тепловых пунктов"
 edition = "2021"
 
