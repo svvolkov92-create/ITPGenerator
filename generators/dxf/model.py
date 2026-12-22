@@ -29,6 +29,7 @@ class TechConditions(_Open):
     network_curve: dict = Field(default_factory=dict)
     required_scheme: dict = Field(default_factory=dict)
     rdd: bool = True                    # регулятор перепада давления на вводе (M03)
+    rdd_place: Literal["return", "supply"] = "return"   # на каком трубопроводе ввода стоит РДД
     p1: float | None = None             # давление в подающем в точке подключения, МПа (расчётное)
     p2: float | None = None             # давление в обратном, МПа
     p1_min: float | None = None         # диапазоны по ТУ: худшие случаи для РДД, подпитки, шкал манометров
@@ -36,6 +37,9 @@ class TechConditions(_Open):
     p2_min: float | None = None
     p2_max: float | None = None
     pst: float | None = None            # статическое давление, МПа
+    tau1_summer: float | None = None    # τ1 в неотопительный период, °C (нет — точка излома)
+    p1_summer: float | None = None      # давления в неотопительный период, МПа
+    p2_summer: float | None = None
 
 
 class Circuit(_Open):
@@ -46,7 +50,8 @@ class Circuit(_Open):
     q_kw: float = Field(gt=0)
     t_supply: float
     t_return: float
-    connection: str = "auto"            # auto | independent | dependent
+    connection: Literal["auto", "independent", "dependent", "direct"] = "auto"
+    # auto и independent — через теплообменник; dependent — насос смешения на перемычке; direct — прямое
     hx_redundancy: str = "1x100"        # 1x100 | 2x50 | 2x100
     pump_redundancy: str = "1+1"        # 1+1 | twin | 1
     metering: str = "common"
@@ -68,6 +73,10 @@ class Circuit(_Open):
         if len(v) != 2:
             raise ValueError("у контура два трубопровода: подающий и обратный")
         return v
+
+    @property
+    def independent(self) -> bool:
+        return self.connection in ("auto", "independent")
 
     @property
     def hx_count(self) -> int:
@@ -131,6 +140,9 @@ class Scheme(_Open):
     template: str                       # результат модуля выбора схемы (ТЗ 4)
     sheet_format: str = "auto"          # формат листа по ГОСТ 2.301 («А1», «А2×3» …) или auto
     rows: Literal["auto", "1", "2"] = "auto"   # модули в один ряд, в два ряда (ГВС снизу) или авто по формату
+    album: bool = False                 # комплект листов в одном DXF: общие данные, схема, спецификация, план
+    # ручная правка положения, мм: «leader:ключ#n» — полка относительно острия, «label:…» и «module:…» — сдвиг
+    shifts: dict[str, tuple[float, float]] = Field(default_factory=dict)
 
 
 class CalcSettings(_Open):
@@ -146,6 +158,70 @@ class CalcSettings(_Open):
     dt_min: float = Field(default=5, gt=0)              # недогрев на теплообменнике, °C
     pump_margin_pct: float = Field(default=10, ge=0)    # запас напора насоса
     t_gvs_return: float = 30            # греющая вода после ТО ГВС (одноступенчатая схема) в точке излома, °C
+    cav_z: float = Field(default=0.5, gt=0, le=1)       # коэффициент начала кавитации клапана до подбора (паспорт)
+    meter_v_max: float = Field(default=10, gt=0)        # расходомер: скорость при Gmax, м/с (до паспорта прибора)
+    meter_range: float = Field(default=150, gt=1)       # расходомер: Gmax / Gmin (до паспорта прибора)
+
+
+class Meter(_Open):
+    """Диапазон измерения расходомера по паспорту: заменяет оценку для этого DN."""
+    dn: int = Field(gt=0)
+    gmin: float = Field(gt=0)
+    gmax: float = Field(gt=0)
+    name: str = ""
+
+    @model_validator(mode="after")
+    def _range(self) -> Meter:
+        if self.gmin >= self.gmax:
+            raise ValueError(f"расходомер DN {self.dn}: Gmin должен быть меньше Gmax")
+        return self
+
+
+class Opening(_Open):
+    """Дверь или ввод в стене: стена (N — верхняя на плане, E, S, W), отступ от её левого (нижнего) угла, ширина, м."""
+    wall: Literal["N", "E", "S", "W"] = "S"
+    at: float = Field(default=0.5, ge=0)
+    width: float = Field(default=0.9, gt=0)
+
+
+class Obstacle(_Open):
+    """Колонна, приямок, шахта — место, занятое в помещении. Координаты левого нижнего угла, м."""
+    name: str = "Колонна"
+    x: float = 0
+    y: float = 0
+    l: float = Field(default=0.4, gt=0)      # noqa: E741 — длина по X
+    b: float = Field(default=0.4, gt=0)
+    pit: bool = False                        # приямок: через него можно пройти по решётке
+
+
+class RoomItem(_Open):
+    """Правка инженера по одному предмету: габариты и положение (нет — автоматически)."""
+    l: float | None = Field(default=None, gt=0)      # noqa: E741
+    b: float | None = Field(default=None, gt=0)
+    h: float | None = Field(default=None, gt=0)
+    x: float | None = None
+    y: float | None = None
+    rot: bool = False
+
+
+class Room(_Open):
+    """Помещение ИТП, заданное инженером: план строится внутри него."""
+    l: float = Field(gt=0, le=100)           # noqa: E741 — длина по X, м
+    b: float = Field(gt=0, le=100)           # ширина по Y, м
+    h: float = Field(default=2.7, gt=0)      # высота в свету
+    doors: list[Opening] = Field(default_factory=list)
+    inlet: Opening = Field(default_factory=lambda: Opening(wall="W", at=1.6, width=0.6))   # ввод тепловой сети
+    obstacles: list[Obstacle] = Field(default_factory=list)
+    items: dict[str, RoomItem] = Field(default_factory=dict)
+
+
+class Revision(_Open):
+    """Изменение после выпуска: строка основной надписи и облака на схеме."""
+    no: int = Field(ge=1)
+    doc: str = ""                            # № док. (разрешение)
+    date: str = ""
+    keys: list[str] = Field(default_factory=list)     # изменённые элементы
+    text: str = ""
 
 
 class ProjectModel(_Open):
@@ -160,6 +236,9 @@ class ProjectModel(_Open):
     equipment: dict[str, dict[str, str]] = Field(default_factory=dict)           # по ключу «экземпляр.роль»
     results: dict = Field(default_factory=dict)                                 # результаты расчётного ядра
     calc: CalcSettings = Field(default_factory=CalcSettings)
+    meters: list[Meter] = Field(default_factory=list)                           # расходомеры по паспортам
+    room: Room | None = None                                                    # помещение ИТП
+    revisions: list[Revision] = Field(default_factory=list)                     # изменения после выпуска
 
 
 def pump_count(redundancy: str) -> int:

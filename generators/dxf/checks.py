@@ -206,6 +206,10 @@ def run_checks(sheet: Sheet, dxf_path: Path | None = None) -> Protocol:
             errs.append(f"трубопровод {p.code} на слое {p.layer}, ожидается {lay}")
     pr.add("Обозначения трубопроводов соответствуют контурам модели", sorted(set(errs)))
 
+    # проверки режимов: насосы, располагаемый напор, кавитация, расходомер (analysis.py)
+    if sheet.analysis:
+        pr.checks += sheet.analysis.checks()
+
     # 5. контроль DXF (ezdxf audit) и открытие сохранённого файла
     if dxf_path is not None:
         errs = []

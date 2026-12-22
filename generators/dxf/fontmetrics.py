@@ -13,6 +13,8 @@ FALLBACK_W = 0.72
 KNOWN_MISSING = frozenset("°–—−‑×…τΔθ")
 # Знаки, на месте которых в GOST type B стоят буквы из кодировки cp1251 (× → «Ч», ° → «є»): заменяются всегда.
 FORCE = {"×": "x"}
+# в таблице шрифта мастерской на этих местах стоят буквы кириллицы (кодировка 1251): «³» печатается как «і»
+WRONG_GLYPH = {"³", "²", "¹"}
 REPLACE = {"–": "-", "—": "-", "−": "-", "‑": "-", "×": "x", "…": "..."}
 
 
@@ -35,6 +37,8 @@ class FontMetrics:
             self.adv = {c: hmtx[g][0] / cap for c, g in self.cmap.items()}
 
     def has(self, ch: str) -> bool:
+        if ch in WRONG_GLYPH:
+            return False
         return ord(ch) in self.cmap if self.cmap else ch not in KNOWN_MISSING
 
     def width(self, text: str, height: float) -> float:

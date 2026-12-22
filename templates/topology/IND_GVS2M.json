@@ -1,7 +1,6 @@
 {
   "id": "IND_GVS2M",
   "title": "Независимое отопление (1–6 контуров) + ГВС двухступенчатая смешанная",
-  "connection": "independent",
   "mains": [
     {"id": "T1",  "pipe": "Т1", "y": 0,   "flow": "R"},
     {"id": "T2C", "pipe": "Т2", "y": -26, "flow": "R", "note": "обратная вода до I ступени ГВС"},
@@ -9,7 +8,8 @@
   ],
   "slots": [
     {"slot": "inlet",   "module": "M00_inlet", "mains": {"net_supply": "T1", "net_return": "T2"}},
-    {"slot": "heating", "module": "M10", "for_each": "circuit", "types": ["heating", "ventilation", "floor", "other"],
+    {"slot": "heating", "module": "M10", "by_connection": {"dependent": "M11", "direct": "M12"},
+     "for_each": "circuit", "types": ["heating", "ventilation", "floor", "other"],
      "max": 6, "mains": {"net_supply": "T1", "net_return": "T2C"}},
     {"slot": "gvs",     "module": "M21", "mains": {"net_supply": "T1", "collector_in": "T2C", "net_return": "T2"}},
     {"slot": "makeup",  "module": "M30", "band": "bottom", "mains": {"source": "T2"}, "feeds": "makeup"}

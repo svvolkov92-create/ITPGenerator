@@ -163,7 +163,8 @@ def _make(tip: Point, knee: Point, side: int, w: float, is_block: bool) -> Candi
     return Candidate(rnd(tip), rnd(knee), rnd(shelf_end), rnd(mid), trect, is_block)
 
 
-def place_leaders(d: Drawing, man: Manifest, obstacles: Obstacles, warnings: list[str]) -> Drawing:
+def place_leaders(d: Drawing, man: Manifest, obstacles: Obstacles, warnings: list[str],
+                  manual: dict[str, tuple[float, float]] | None = None) -> Drawing:
     out = Drawing()
     # Одинаковые элементы резервных веток (второй насос, второй теплообменник, ответвления подпитки)
     # номер позиции не повторяют: он указан у первой ветки (повтор допускается, но не обязателен).
@@ -171,6 +172,15 @@ def place_leaders(d: Drawing, man: Manifest, obstacles: Obstacles, warnings: lis
                and not man.block(i.block).pos_inside
                and max(i.meta.get("parallel", 1), i.meta.get("unit", 1), i.meta.get("branch", 1)) == 1]
     targets.sort(key=lambda i: (round(man.block(i.block).world_rect(i.pl).x0, 1), -i.pl.insert[1]))
+    ids: dict[int, str] = {}
+    seen: dict[str, int] = {}
+    for ins in targets:                    # один ключ бывает у нескольких элементов (пара кранов) — с номером
+        k = str(ins.meta.get("key"))
+        seen[k] = seen.get(k, 0) + 1
+        ids[id(ins)] = f"leader:{k}#{seen[k]}"
+    manual = manual or {}
+    # сначала выноски, поставленные вручную: автоматические обходят их
+    targets.sort(key=lambda i: ids[id(i)] not in manual)
     for ins in targets:
         r = man.block(ins.block).world_rect(ins.pl)
         pos = ins.attrs["POS"]
@@ -179,7 +189,13 @@ def place_leaders(d: Drawing, man: Manifest, obstacles: Obstacles, warnings: lis
         bd = man.block(ins.block)
         label = bd.label_inside
         tip_at = ins.pl.point(bd.leader_tip) if bd.leader_tip else None
-        for may_cross in (False, True):
+        lid = ids[id(ins)]
+        if lid in manual:
+            dx, dy = manual[lid]
+            tip = next(_candidates(r, pos, label, tip_at)).tip
+            w = max(8.0, fontmetrics.current().width(pos, TEXT_H) + 4.0)
+            chosen = _make(tip, (tip[0] + dx, tip[1] + dy), 1 if dx >= 0 else -1, w, False)
+        for may_cross in (False, True) if chosen is None else ():
             for c in _candidates(r, pos, label, tip_at):
                 if own.overlaps(c.text_rect, 0.0) or own.hits_segment(c.knee, c.shelf_end, 0.0):
                     continue      # полка и номер — вне своего элемента
@@ -192,15 +208,15 @@ def place_leaders(d: Drawing, man: Manifest, obstacles: Obstacles, warnings: lis
         if chosen is None:
             chosen = next(_candidates(r, pos, label, tip_at))
             warnings.append(f"выноска поз. {pos} ({ins.meta.get('key')}) не нашла свободного места")
-        _emit(out, chosen, pos, ins)
+        _emit(out, chosen, pos, ins, lid)
         obstacles.add_rect(chosen.text_rect.grow(0.4), None)
         obstacles.add_seg(chosen.tip, chosen.knee, None)
         obstacles.add_seg(chosen.knee, chosen.shelf_end, None)
     return out
 
 
-def _emit(out: Drawing, c: Candidate, pos: str, ins: InsertP) -> None:
-    meta = {"kind": "leader", "for": ins.meta.get("key"), "pos": pos}
+def _emit(out: Drawing, c: Candidate, pos: str, ins: InsertP, lid: str) -> None:
+    meta = {"kind": "leader", "id": lid, "for": ins.meta.get("key"), "pos": pos}
     if c.is_block:
         out.inserts.append(InsertP("ITP_VYNOSKA", Placement(c.tip), {"POS": pos}, meta))
         return

@@ -6,10 +6,12 @@ import math
 from dataclasses import dataclass, field
 from itertools import pairwise
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
-from . import fontmetrics
+from . import album, fontmetrics
+from .analysis import Analysis, analyse
 from .calcparams import Hydro, element_calc, f
 from .drawing import Drawing, InsertP, PolyP, TextP
 from .dsl import LayoutError, ModuleBuilder, wrap_words
@@ -55,9 +57,14 @@ class Sheet:
     expected_codes: set[str] = field(default_factory=set)
     links: list[tuple[str, float, str]] = field(default_factory=list)
     boxes: dict[str, list[Rect]] = field(default_factory=dict)
+    stamp_info: dict = field(default_factory=dict)
+    marks: Drawing = field(default_factory=Drawing)            # облака изменений (album.py)
+    pages: list[Any] = field(default_factory=list)             # листы комплекта (album.py), если он включён
+    module_boxes: dict[str, Rect] = field(default_factory=dict)   # модуль → габарит на листе
     dns: dict[str, str] = field(default_factory=dict)          # код трубопровода → «DN …» (hydraulics.py)
     frame: Drawing = field(default_factory=Drawing)            # рамка и основная надпись (sheetformat.py)
     format: SheetFormat | None = None
+    analysis: Analysis | None = None                           # проверки режимов (analysis.py)
     hydro: Hydro | None = None                                 # предварительный расчёт (calcparams.py)
     branch_dn: dict[tuple[str, str], str] = field(default_factory=dict)   # (модуль, код) → «DN …» по арматуре
     rows: int = 1                                              # модули в один или два ряда (ГВС — во втором)
@@ -99,18 +106,18 @@ def _instances(sheet: Sheet, slot: dict) -> list[tuple[str, dict]]:
     mo = max(sheet.layout["manifold_offsets"])
     base = {"net_sup": net.get("net_supply"), "net_ret": net.get("net_return"), "dn": sheet.dns}
     if slot["slot"] == "inlet":
-        return [("INLET", {**base, "kontur": "Ввод тепловой сети", "has_rdd": m.tech_conditions.rdd})]
+        rdd, place = m.tech_conditions.rdd, m.tech_conditions.rdd_place
+        return [("INLET", {**base, "kontur": "Ввод тепловой сети", "rdd_return": rdd and place == "return",
+                           "rdd_supply": rdd and place == "supply"})]
     if slot.get("for_each") == "circuit":
         cs: list[Circuit] = [c for c in m.circuits if c.type in slot["types"]]
         if len(cs) > slot.get("max", 6):
             raise LayoutError(f"шаблон {tmpl['id']}: контуров {len(cs)}, допускается не более {slot['max']}")
         out = []
         for c in cs:
-            if c.connection not in ("auto", tmpl["connection"]):
-                raise LayoutError(f"контур {c.id}: присоединение {c.connection} не соответствует шаблону "
-                                  f"{tmpl['id']} ({tmpl['connection']})")
             n = c.hx_count
-            out.append((c.id, {**base, "dn": _module_dn(sheet, c.id),
+            module = slot.get("by_connection", {}).get(c.connection, slot["module"])
+            out.append((c.id, {**base, "dn": _module_dn(sheet, c.id), "module_file": module,
                                "sup": c.pipes[0], "ret": c.pipes[1], "name": c.name.lower()[:1] + c.name[1:],
                                "kontur": c.name, "hx_count": n, "hx_q": fmt(round(c.hx_unit_q, 1)),
                                "hx_tail": 8 if n == 1 else 8 + mo, "hx_side": 6 if n == 1 else mo + 6,
@@ -185,7 +192,8 @@ def _layout_signature(model: ProjectModel) -> str:
     """Состав схемы, от которого зависит ширина рядов: модули, резервирование, зоны ГВС, формат."""
     g = model.gvs
     return json.dumps([model.scheme.template, model.scheme.sheet_format, model.tech_conditions.rdd,
-                       [(c.type, c.hx_redundancy, c.pump_redundancy, c.pipes, len(c.name) // 12)
+                       model.tech_conditions.rdd_place,
+                       [(c.type, c.connection, c.hx_redundancy, c.pump_redundancy, c.pipes, len(c.name) // 12)
                         for c in model.circuits],
                        bool(g), g and g.zone2 is not None, g and g.zone2 and g.zone2.booster,
                        g and g.hx_redundancy, g and g.circ_pump_redundancy], ensure_ascii=False, default=str)
@@ -193,6 +201,13 @@ def _layout_signature(model: ProjectModel) -> str:
 
 def _two_rows_possible(sheet: Sheet) -> bool:
     return bool(sheet.boxes.get("heating")) and any(sheet.boxes.get(k) for k in ROW2_SLOTS)
+
+
+def _module_shift(sheet: Sheet, inst: str) -> tuple[float, float]:
+    """Ручной сдвиг модуля, кратный шагу сетки: только вправо и вниз — слева и сверху соседи и магистрали."""
+    dx, dy = sheet.model.scheme.shifts.get(f"module:{inst}", (0.0, 0.0))
+    g = float(sheet.layout["grid"])
+    return max(0.0, round(dx / g) * g), min(0.0, round(dy / g) * g)
 
 
 def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
@@ -206,6 +221,7 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
     sheet = Sheet(man, model, tmpl, layout)
     sheet.rows = rows
     sheet.hydro = Hydro(model)
+    sheet.analysis = analyse(sheet.hydro)
     sheet.dns = pipe_dns(model, sheet.hydro)
     grid = float(layout["grid"])
     mains = {x["id"]: x for x in tmpl["mains"]}
@@ -225,12 +241,14 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
             if slot["slot"] != "inlet":
                 x_cursor, lead = x_cursor + lead, 0.0
             for inst, ctx in _instances(sheet, slot):
-                mdef = load_json(root / "templates" / "modules" / f"{slot['module']}.json")
-                mains_local = {role: row_mains[mid]["y"] - y_mod for role, mid in slot["mains"].items()}
+                mdef = load_json(root / "templates" / "modules" / f"{ctx.get('module_file', slot['module'])}.json")
+                sx, sy = _module_shift(sheet, inst)
+                y_inst = y_mod + sy
+                mains_local = {role: row_mains[mid]["y"] - y_inst for role, mid in slot["mains"].items()}
                 b = ModuleBuilder(man, mdef, ctx, mains_local, layout, inst, sheet.pipe_layer).build()
                 bb = b.d.bounds(man)
-                dx = 0.0 if slot["slot"] == "inlet" else snap_up(x_cursor - bb.x0, grid)
-                part = b.d.shifted(dx, y_mod)
+                dx = 0.0 if slot["slot"] == "inlet" else snap_up(x_cursor - bb.x0, grid) + sx
+                part = b.d.shifted(dx, y_inst)
                 if row_mains is not mains:
                     for ins in part.inserts:        # нумерация позиций — по рядам: сначала первый ряд
                         ins.meta["row"] = 2
@@ -238,10 +256,11 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
                 x_cursor = bb.x1 + dx + layout["module_gap"]
                 sheet.links += [(row_mains[slot["mains"][role]]["id"], rnd((x + dx, 0))[0], kind)
                                 for role, x, kind in b.main_links]
-                sheet.boxes.setdefault(slot["slot"], []).append(bb.shift(dx, y_mod))
+                sheet.boxes.setdefault(slot["slot"], []).append(bb.shift(dx, y_inst))
+                sheet.module_boxes[inst] = bb.shift(dx, y_inst)
                 for name, (p, _) in b.nodes.items():
                     if name.endswith("." + "makeup"):
-                        feeds.append(rnd((p[0] + dx, p[1] + y_mod)))
+                        feeds.append(rnd((p[0] + dx, p[1] + y_inst)))
         return x_cursor
 
     # шаги 1–3: слоты шаблона, модули цепочками вдоль трубопроводов
@@ -254,7 +273,7 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
             continue
         mdef = load_json(root / "templates" / "modules" / f"{slot['module']}.json")
         lowest = sheet.d.bounds(man).y0
-        band_y = math.floor((lowest - layout["band_gap"]) / grid) * grid
+        band_y = math.floor((lowest - layout["band_gap"]) / grid) * grid + _module_shift(sheet, "MU")[1]
         tap_x = snap_up(sheet.boxes["inlet"][0].x1 + 8 + corridor, grid)
         ctx = {"src_pipe": mains[slot["mains"]["source"]]["pipe"], "tap_x": tap_x, "band_y": band_y,
                "feed_nodes": feeds, "pump_count": pump_count(model.makeup_pump_redundancy), "kontur": "Подпитка",
@@ -262,6 +281,7 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
         mains_world = {role: mains[mid]["y"] for role, mid in slot["mains"].items()}
         b = ModuleBuilder(man, mdef, ctx, mains_world, layout, "MU", sheet.pipe_layer).build()
         sheet.d.extend(b.d)
+        sheet.module_boxes["MU"] = b.d.bounds(man)
         sheet.links += [(slot["mains"][role], x, kind) for role, x, kind in b.main_links]
         label_x = (riser_x0 if risers else tap_x) - 3        # левее стояков второго ряда
         sheet.d.texts.append(TextP("Подпитка независимых контуров", (label_x, band_y + 3), 2.5, "MR"))
@@ -276,6 +296,9 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
     apply_equipment(sheet.d, model)
     _dn_from_equipment(sheet)
     _apply_calc(sheet)
+    for t in sheet.d.texts:                 # подписи, сдвинутые вручную
+        lx, ly = model.scheme.shifts.get(t.meta.get("label", ""), (0.0, 0.0))
+        t.pos = rnd((t.pos[0] + lx, t.pos[1] + ly))
     # шаг 6: импульсные и сигнальные линии
     _route_lines(sheet)
     # шаг 10: таблица параметров и примечания
@@ -287,7 +310,7 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
         if t.meta.get("pos_of"):
             t.text = pos_by_key.get(t.meta["pos_of"], "")
     # шаг 9: выноски
-    sheet.leaders = place_leaders(sheet.d, man, _obstacles(sheet), sheet.warnings)
+    sheet.leaders = place_leaders(sheet.d, man, _obstacles(sheet), sheet.warnings, model.scheme.shifts)
     # лист: формат ГОСТ 2.301, рамка и основная надпись (ГОСТ Р 21.101, форма 3)
     _place_on_sheet(sheet)
     return sheet
@@ -329,14 +352,25 @@ def _place_on_sheet(sheet: Sheet) -> None:
     sheet.d = sheet.d.shifted(dx, dy)
     sheet.leaders = sheet.leaders.shifted(dx, dy)
     sheet.boxes = {k: [r.shift(dx, dy) for r in v] for k, v in sheet.boxes.items()}
+    sheet.module_boxes = {k: r.shift(dx, dy) for k, r in sheet.module_boxes.items()}
     sheet.format = fmt
     p = m.project
     obj = ", ".join(x for x in (p.object, p.address) if x)
-    sheet.frame = frame(fmt, {
+    n_marks = 0
+    if m.revisions:
+        busy = _obstacles(sheet)
+        for tx in sheet.leaders.texts:
+            busy.add_rect(tx.rect().grow(0.5))
+        n_marks = album.mark_changes(sheet, busy)
+    revs = [[str(r.no), str(n_marks) if r is m.revisions[-1] else "", "-", r.doc, r.date] for r in m.revisions]
+    sheet.stamp_info = {
         "code": p.code, "object": obj, "section": "Индивидуальный тепловой пункт", "title": "Принципиальная схема",
         "stage": p.stage, "sheet": "1", "sheets": "1",
-        "organization": p.organization, "signatures": p.signatures,
-    })
+        "organization": p.organization, "signatures": p.signatures, "revisions": revs,
+    }
+    sheet.frame = frame(fmt, sheet.stamp_info)
+    if m.scheme.album:
+        sheet.pages = album.pages(sheet)
 
 
 def _draw_mains(sheet: Sheet, mains: dict) -> None:
@@ -405,7 +439,7 @@ def _apply_calc(sheet: Sheet) -> None:
     подобранное оборудование не трогается. Параметры с источниками — в meta["calc"]."""
     from .pickmap import SKIP
 
-    assert sheet.hydro is not None
+    assert sheet.hydro is not None and sheet.analysis is not None
     for ins in sheet.d.inserts:
         if ins.block in SKIP:
             continue
@@ -418,6 +452,7 @@ def _apply_calc(sheet: Sheet) -> None:
             for r in ec.rows():
                 if r.name == "Условный проход DN" and r.src == "pre":
                     r.value, r.src, r.formula = ec.fill["DN"], "pick", "по DN арматуры на этом участке"
+        sheet.analysis.annotate(ins.meta.get("key"), ec)
         for k, v in ec.fill.items():
             if k in ins.attrs and not ins.attrs[k] and v:
                 ins.attrs[k] = v
@@ -500,9 +535,14 @@ def _route_lines(sheet: Sheet) -> None:
     # импульсные линии РДД: imp_p — к подающему, imp_m — к обратному
     supply = sheet.template["mains"][0]
     for ins in [i for i in sheet.d.inserts if i.block == "ITP_RDD"]:
-        # «+» — с подающей магистрали ввода, «−» — с трубопровода, на котором стоит регулятор
-        for pname, code, y_line in (("imp_p", supply["pipe"], float(supply["y"])),
-                                    ("imp_m", None, ins.pl.insert[1])):
+        # регулятор на обратном: «+» — с подающей магистрали, «−» — со своего трубопровода до регулятора;
+        # на подающем: «+» — со своего трубопровода после регулятора, «−» — с обратной магистрали
+        own = ("imp_m", None, ins.pl.insert[1])
+        far = ("imp_p", supply["pipe"], float(supply["y"]))
+        if ins.meta.get("pipe") == supply["pipe"]:
+            ret = next(x for x in reversed(sheet.template["mains"]) if x["pipe"] != supply["pipe"])
+            own, far = ("imp_m", supply["pipe"], float(supply["y"])), ("imp_p", ret["pipe"], float(ret["y"]))
+        for pname, code, y_line in (far, own):
             p, d = port_world(ins, pname)
             code = code or next(pp.code or "" for pp in sheet.d.polys
                                 if pp.kind == "pipe" and any(abs(q[1] - y_line) < 1e-6 for q in pp.points))
@@ -642,7 +682,7 @@ def _parameter_table(sheet: Sheet) -> None:
     # теплообменники: параметры, по которым их подбирает производитель
     hx_rows: list[list] = [["Поз.", "Назначение", "Q, кВт", "Греющая, °C", "G гр., т/ч",
                             "Нагреваемая, °C", "G нагр., т/ч", "Кол., шт.", "Запас F, %"]]
-    items = [(f"{cid}.hx", cc.hx) for cid, cc in hy.circ.items()]
+    items = [(f"{cid}.hx", cc.hx) for cid, cc in hy.circ.items() if cc.hx]
     items += [(f"{z.id}.{r}", hx) for z in hy.zones.values() for r, hx in sorted(z.hx.items(), reverse=True)]
     for key, hx in items:
         hx_rows.append([("", {"pos_of": key}), hx.title, f(hx.q, 0), f"{f(hx.tg1, 0)}/{f(hx.tg2, 0)}",
@@ -658,6 +698,11 @@ def _parameter_table(sheet: Sheet) -> None:
         notes.append(f"Условные проходы (DN) — предварительные, по скорости воды не более {fmt(m.calc.v_max)} м/с "
                      "(внутренний диаметр стальных труб по ГОСТ 3262 и ГОСТ 10704); уточняются гидравлическим "
                      "расчётом.")
+    dep = [c for c in m.circuits if not c.independent]
+    if dep:
+        notes.append("Присоединение контуров " + ", ".join(
+            f"{c.id} — {'через насос смешения' if c.connection == 'dependent' else 'прямое'}" for c in dep)
+            + " зависимое: система заполняется водой тепловой сети.")
     if any(z.booster == "external" for z in hy.zones.values()):
         notes.append("Повысительные насосы холодной воды 2-й зоны ГВС — в насосной водоснабжения (раздел ВК); "
                      "давление и расход на вводе в ИТП — по исходным данным.")

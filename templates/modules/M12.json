@@ -1,0 +1,198 @@
+{
+ "code": "M12",
+ "title": "Контур с прямым присоединением к тепловой сети",
+ "note": "Состав черновой: заказчик заменяет по типовым схемам мастерской (ТЗ 4.1).",
+ "steps": [
+  {
+   "run": {
+    "id": "ps",
+    "pipe": "$net_sup",
+    "flow": "forward",
+    "start": {
+     "main": "net_supply",
+     "x": 12
+    },
+    "legs": [
+     {
+      "dir": "D",
+      "to_y": -24
+     },
+     {
+      "dir": "R",
+      "items": [
+       {
+        "block": "ITP_KRAN_SHAR",
+        "role": "ps_valve"
+       },
+       {
+        "block": "ITP_FILTR",
+        "role": "ps_filter"
+       },
+       {
+        "tap": {
+         "block": "ITP_MANOMETR",
+         "role": "pi"
+        }
+       },
+       {
+        "block": "ITP_KLAPAN_REG_M",
+        "role": "reg_valve",
+        "sig": "controller"
+       },
+       {
+        "tap": {
+         "block": "ITP_MANOMETR",
+         "role": "pi"
+        }
+       },
+       {
+        "block": "ITP_KRAN_SHAR",
+        "role": "ps_valve"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "run": {
+    "id": "ss",
+    "pipe": "$sup",
+    "flow": "forward",
+    "start": {
+     "at": {
+      "run_end": "ps"
+     }
+    },
+    "legs": [
+     {
+      "dir": "R",
+      "items": [
+       {
+        "tap": {
+         "block": "ITP_TERMOMETR",
+         "role": "ti"
+        }
+       },
+       {
+        "tap": {
+         "block": "ITP_MANOMETR",
+         "role": "pi"
+        }
+       },
+       {
+        "tap": {
+         "block": "ITP_DATCHIK",
+         "role": "te_supply",
+         "attrs": {
+          "TAG": "TE",
+          "NAIM": "Датчик температуры погружной"
+         },
+         "sig": "controller"
+        }
+       },
+       {
+        "block": "ITP_KRAN_SHAR",
+        "role": "ss_valve"
+       },
+       {
+        "block": "ITP_MARKA_TRUB",
+        "attrs": {
+         "CODE": "$sup"
+        }
+       }
+      ]
+     }
+    ],
+    "end": {
+     "open": 14,
+     "label": "В систему:\n{name}",
+     "arrow": true
+    }
+   }
+  },
+  {
+   "run": {
+    "id": "pr",
+    "pipe": "$net_ret",
+    "flow": "reverse",
+    "start": {
+     "main": "net_return",
+     "x": 4
+    },
+    "legs": [
+     {
+      "dir": "D",
+      "to_y": -68
+     },
+     {
+      "dir": "R",
+      "tail": 6,
+      "items": [
+       {
+        "block": "ITP_KRAN_SHAR",
+        "role": "pr_valve"
+       },
+       {
+        "tap": {
+         "block": "ITP_TERMOMETR",
+         "role": "ti"
+        }
+       },
+       {
+        "tap": {
+         "block": "ITP_MANOMETR",
+         "role": "pi"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "run": {
+    "id": "sr",
+    "pipe": "$ret",
+    "flow": "reverse",
+    "start": {
+     "at": {
+      "run_end": "pr"
+     }
+    },
+    "legs": [
+     {
+      "dir": "R",
+      "items": [
+       {
+        "block": "ITP_FILTR",
+        "role": "sr_filter"
+       },
+       {
+        "tap": {
+         "block": "ITP_TERMOMETR",
+         "role": "ti"
+        }
+       },
+       {
+        "block": "ITP_KRAN_SHAR",
+        "role": "sr_valve"
+       },
+       {
+        "block": "ITP_MARKA_TRUB",
+        "attrs": {
+         "CODE": "$ret"
+        }
+       }
+      ]
+     }
+    ],
+    "end": {
+     "open": 14,
+     "label": "Из системы:\n{name}",
+     "arrow": true
+    }
+   }
+  }
+ ]
+}

@@ -120,7 +120,7 @@ def _cell_text(d: Drawing, s: str, cell: Rect, heights=(3.5, 2.5), max_lines: in
         _text(d, ln, (cx, cy + (len(lines) - 1) * pitch / 2 - i * pitch), h, "MC")
 
 
-def frame(fmt: SheetFormat, info: dict) -> Drawing:
+def frame(fmt: SheetFormat, info: dict, small: bool = False) -> Drawing:
     """Рамка, основная надпись (форма 3) и дополнительные графы. info — поля надписи."""
     d = Drawing()
     W, H = fmt.w, fmt.h
@@ -131,9 +131,33 @@ def frame(fmt: SheetFormat, info: dict) -> Drawing:
                  ((i.x1, i.y1), (i.x0, i.y1)), ((i.x0, i.y1), (i.x0, i.y0))):
         _line(d, a, b)
     _text(d, f"Формат {fmt.name}", (W - FRAME_O, 1.2), 2.5, "BR")
-    _stamp(d, fmt, info)
+    (_stamp_small if small else _stamp)(d, fmt, info)
     _side(d)
     return d
+
+
+def _stamp_small(d: Drawing, fmt: SheetFormat, info: dict) -> None:
+    """Форма 6 — последующие листы: графы изменений, обозначение и номер листа, 185×15."""
+    X, Y = fmt.w - FRAME_O, FRAME_O
+
+    def P(x, y):
+        return (X + x, Y + y)
+    for a, b in (((-185, 15), (0, 15)), ((-185, 5), (-120, 5)), ((-10, 7), (0, 7)), ((-185, 0), (-185, 15)),
+                 ((-175, 0), (-175, 15)), ((-165, 0), (-165, 15)), ((-155, 0), (-155, 15)), ((-145, 0), (-145, 15)),
+                 ((-130, 0), (-130, 15)), ((-120, 0), (-120, 15)), ((-10, 0), (-10, 15))):
+        _line(d, P(*a), P(*b))
+    _line(d, P(-185, 10), P(-120, 10), thin=True)
+    _change_heads(d, X, Y + 2.5)
+    _text(d, "Лист", P(-5, 11), 2.5, "MC")
+    _text(d, info.get("sheet", "1"), P(-5, 3.5), 3.5, "MC")
+    _cell_text(d, info.get("code", ""), Rect(X - 120, Y, X - 10, Y + 15), (5.0, 3.5), 1)
+
+
+def _change_heads(d: Drawing, X: float, y: float) -> None:
+    for x, s in ((-180, "Изм."), (-170, "Кол.уч."), (-160, "Лист"), (-150, "№ док."), (-137.5, "Подп."),
+                 (-125, "Дата")):
+        h = 2.5 if fontmetrics.current().width(s, 2.5) <= 9.4 else 1.8      # ряд ГОСТ 2.304
+        _text(d, s, (X + x, y), h, "MC")
 
 
 def _stamp(d: Drawing, fmt: SheetFormat, info: dict) -> None:
@@ -151,10 +175,11 @@ def _stamp(d: Drawing, fmt: SheetFormat, info: dict) -> None:
         _line(d, P(*a), P(*b))
     for y in (5, 10, 15, 20, 25, 40, 45, 50):             # строки по 5 мм — тонкие
         _line(d, P(-185, y), P(-120, y), thin=True)
-    for x, s in ((-180, "Изм."), (-170, "Кол.уч."), (-160, "Лист"), (-150, "№ док."), (-137.5, "Подп."),
-                 (-125, "Дата")):
-        h = 2.5 if fontmetrics.current().width(s, 2.5) <= 9.4 else 1.8      # ряд ГОСТ 2.304
-        _text(d, s, P(x, 32.5), h, "MC")
+    _change_heads(d, X, Y + 32.5)
+    for k, row in enumerate((info.get("revisions") or [])[-4:]):           # снизу вверх: Изм., Кол.уч., Лист, № док.
+        for x, w, s in zip((-180.0, -170.0, -160.0, -150.0, -125.0), (9, 9, 9, 9.4, 9.4), row, strict=True):
+            h = 2.5 if fontmetrics.current().width(s, 2.5) <= w else 1.8
+            _text(d, s, P(x, 37.5 + 5.0 * k), h, "MC")
     sig = info.get("signatures", {})
     for k, role in enumerate(ROLES):
         row_y = 27.5 - 5 * k

@@ -238,7 +238,8 @@ class ModuleBuilder:
                 return p
         raise self._err(f"{blk.name} нельзя поставить в линию по направлению {want}")
 
-    def label(self, text: str, at: Point, d: Point, gap: float = 2.0, code: str | None = None) -> None:
+    def label(self, text: str, at: Point, d: Point, gap: float = 2.0, code: str | None = None,
+              ident: str = "") -> None:
         """Надпись у конца трубопровода: строки шаблона («\\n»), длинные — с переносом по словам,
         последней строкой — условный проход трубопровода (DN), если он известен."""
         h = self.L["text_height"]
@@ -256,6 +257,7 @@ class ModuleBuilder:
                 y = base[1] - i * pitch
             self.d.texts.append(TextP(ln, rnd((base[0], y)), h, align, "ITP_TEXT",
                                       {"module": self.instance, "kind": "label", "pipe": code,
+                                       "label": f"label:{self.instance}.{ident or code}",
                                        "dn_line": bool(dn) and i == n - 1}))
 
     def arrow(self, at: Point, flow_dir: Point) -> None:
@@ -276,7 +278,7 @@ class ModuleBuilder:
             raise self._err(f"трубопровод {rid}: первый участок должен выходить из порта по направлению {start_dir}")
         pen = Pen(self, layer, code, p0)
         if "label" in start:
-            self.label(self.ctx.resolve(start["label"]), p0, neg(first_dir), code=code)
+            self.label(self.ctx.resolve(start["label"]), p0, neg(first_dir), code=code, ident=f"{rid}.start")
             flow = first_dir if along else neg(first_dir)
             self.arrow(add(p0, mul(first_dir, 4 if along else 1)), flow)
         for i, leg in enumerate(legs):
@@ -386,7 +388,7 @@ class ModuleBuilder:
             pen.to(on_axis(pen.at, d, self.snap(s)))
             pen.flush(open_end=True)
             if "label" in end:
-                self.label(self.ctx.resolve(end["label"]), pen.at, d, code=pen.code)
+                self.label(self.ctx.resolve(end["label"]), pen.at, d, code=pen.code, ident=f"{rid}.end")
             if end.get("arrow"):
                 flow = d if along else neg(d)
                 self.arrow(add(pen.at, mul(d, -4 if along else -9)), flow)

@@ -10,6 +10,7 @@ from ezdxf.colors import aci2rgb
 from .answers import FIELDS, calc_hint, edit_codes
 from .assemble import OWN_DN, Sheet
 from .calcparams import velocity
+from .geometry import Rect
 from .svgview import MARGIN
 
 SKIP = {"ITP_UZEL", "ITP_STRELKA", "ITP_MARKA_TRUB", "ITP_VYNOSKA"}
@@ -127,3 +128,37 @@ def pick_map(sheet: Sheet, margin: float = MARGIN) -> dict:
         run["items"] = list(uniq.values())
     return {"view": {"x0": -margin, "y1": h + margin, "w": w + 2 * margin, "h": h + 2 * margin},
             "format": fmt.name if fmt else "", "elements": elements, "pipes": list(pipes.values())}
+
+
+def movables(sheet) -> list[dict]:
+    """Что можно сдвинуть мышью: выноски, подписи у концов трубопроводов, модули. Координаты — мм листа.
+    base — значение сдвига сейчас: программа прибавляет к нему перемещение и хранит в проекте."""
+    shifts = sheet.model.scheme.shifts
+    out: list[dict] = []
+
+    def add(ident: str, kind: str, title: str, r, base) -> None:
+        out.append({"id": ident, "kind": kind, "title": title, "box": [round(v, 2) for v in (r.x0, r.y0, r.x1, r.y1)],
+                    "base": [round(v, 2) for v in base], "moved": ident in shifts})
+    texts = {t.meta["id"]: t.rect() for t in sheet.leaders.texts if t.meta.get("kind") == "leader"}
+    for p in sheet.leaders.polys:
+        if p.kind == "leader" and p.meta.get("id") in texts:
+            tip, knee, end = p.points[0], p.points[1], p.points[-1]
+            r = texts[p.meta["id"]].union(Rect.around([knee, end]))
+            add(p.meta["id"], "leader", f"Выноска поз. {p.meta['pos']}", r, (knee[0] - tip[0], knee[1] - tip[1]))
+    for ins in sheet.leaders.inserts:
+        x, y = ins.pl.insert
+        add(ins.meta["id"], "leader", f"Выноска поз. {ins.meta['pos']}", Rect(x + 5, y + 5, x + 15, y + 9.5), (5, 5))
+    labels: dict[str, list] = {}
+    for t in sheet.d.texts:
+        if t.meta.get("label"):
+            labels.setdefault(t.meta["label"], []).append(t)
+    for ident, ts in labels.items():
+        r = ts[0].rect()
+        for t in ts[1:]:
+            r = r.union(t.rect())
+        add(ident, "label", "Подпись «" + " ".join(t.text for t in ts if not t.meta.get("dn_line")) + "»", r,
+            shifts.get(ident, (0, 0)))
+    for inst, r in sheet.module_boxes.items():
+        if inst != "INLET":
+            add(f"module:{inst}", "module", f"Модуль {inst}", r, shifts.get(f"module:{inst}", (0, 0)))
+    return out

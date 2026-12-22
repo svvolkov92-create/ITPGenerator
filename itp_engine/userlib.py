@@ -12,7 +12,8 @@ from datetime import datetime
 from pathlib import Path
 
 CATALOG_KINDS = ("pump", "valve", "rdd", "hx", "tank", "safety", "meter", "auto", "generic")
-CATALOG_FIELDS = ("MARKA", "ZAVOD", "F", "G", "H", "N", "KVS", "DN", "DP_SET", "V", "PSET", "MASSA", "PRIM")
+CATALOG_FIELDS = ("MARKA", "ZAVOD", "F", "G", "H", "N", "KVS", "DN", "DP_SET", "V", "PSET", "MASSA", "PRIM", "QH", "Z",
+                  "GAB")
 TEMPLATE_FORMAT = "itp-constructor-template"
 
 

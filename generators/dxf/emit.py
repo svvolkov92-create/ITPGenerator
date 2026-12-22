@@ -11,7 +11,9 @@ from ezdxf.document import Drawing as DxfDocument
 from ezdxf.enums import MTextEntityAlignment, TextEntityAlignment
 
 from . import fontmetrics
+from .album import offsets
 from .assemble import Sheet
+from .drawing import Drawing
 
 ALIGN = {"ML": TextEntityAlignment.MIDDLE_LEFT, "MR": TextEntityAlignment.MIDDLE_RIGHT,
          "MC": TextEntityAlignment.MIDDLE_CENTER, "BC": TextEntityAlignment.BOTTOM_CENTER,
@@ -36,11 +38,10 @@ def _mtext_with_fallback(text: str, fm: fontmetrics.FontMetrics) -> str:
 
 
 def write_dxf(sheet: Sheet, lib_dxf: Path, out: Path) -> None:
-    build_doc(sheet, lib_dxf).saveas(out)
+    build_doc(sheet, lib_dxf, album=True).saveas(out)
 
 
-def build_doc(sheet: Sheet, lib_dxf: Path) -> DxfDocument:
-    """Документ DXF в памяти — для записи в файл и для живого предпросмотра без файла."""
+def _new_doc(sheet: Sheet, lib_dxf: Path) -> DxfDocument:
     doc = ezdxf.readfile(lib_dxf)
     msp = doc.modelspace()
     for e in list(msp):
@@ -55,10 +56,46 @@ def build_doc(sheet: Sheet, lib_dxf: Path) -> DxfDocument:
             lay.dxf.lineweight = proto.dxf.lineweight
     m = sheet.model
     doc.header["$PROJECTNAME"] = f"{m.project.code}"
+    return doc
 
-    fm = fontmetrics.current()
+
+def build_doc(sheet: Sheet, lib_dxf: Path, album: bool = False) -> DxfDocument:
+    """Документ DXF в памяти — для записи в файл и для живого предпросмотра без файла.
+    album — все листы комплекта (если он включён в проекте), иначе только схема."""
+    doc = _new_doc(sheet, lib_dxf)
+    msp = doc.modelspace()
     full = sheet.all
+    full.extend(sheet.marks)
     full.extend(sheet.frame)
+    if not (album and sheet.pages):
+        _write(msp, full)
+        return doc
+    xs = offsets(sheet.pages)
+    for n, (p, dx) in enumerate(zip(sheet.pages, xs, strict=True), 1):
+        _write(msp, full if p.scheme else p.d.shifted(dx, 0.0))
+        _layout(doc, f"{n} {p.title}"[:60], p.fmt.w, p.fmt.h, dx)
+    if "Layout1" in doc.layouts:
+        doc.layouts.delete("Layout1")
+    return doc
+
+
+def page_doc(sheet: Sheet, lib_dxf: Path, n: int) -> DxfDocument:
+    """Один лист комплекта (не схема) — для просмотра в программе."""
+    doc = _new_doc(sheet, lib_dxf)
+    _write(doc.modelspace(), sheet.pages[n].d)
+    return doc
+
+
+def _layout(doc: DxfDocument, name: str, w: float, h: float, dx: float) -> None:
+    """Вкладка листа 1:1 с видовым экраном на его рамку в пространстве модели."""
+    lay = doc.layouts.new(name)
+    lay.page_setup(size=(w, h), margins=(0, 0, 0, 0), units="mm")
+    vp = lay.add_viewport(center=(w / 2, h / 2), size=(w, h), view_center_point=(dx + w / 2, h / 2), view_height=h)
+    vp.dxf.layer = "ITP_PORT"             # граница видового экрана не печатается
+
+
+def _write(msp, full: Drawing) -> None:
+    fm = fontmetrics.current()
     for ins in full.inserts:
         layer = "ITP_VYNOSKA" if ins.block == "ITP_VYNOSKA" else "ITP_UGO"
         attribs = {"layer": layer, "rotation": ins.pl.rotation}
@@ -89,4 +126,3 @@ def build_doc(sheet: Sheet, lib_dxf: Path) -> DxfDocument:
         msp.add_text(text, height=t.height,
                      dxfattribs={"layer": t.layer, "style": "ITP_GOST", "rotation": t.meta.get("rotation", 0)}) \
            .set_placement(t.pos, align=ALIGN[t.align])
-    return doc

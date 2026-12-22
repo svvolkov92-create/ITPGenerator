@@ -12,16 +12,39 @@ from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
 
+from .analysis import dp_allow_text
 from .calcparams import ElementCalc, f
+from .charts import Canvas, meter_chart, piezo_chart, pump_chart
 
 SRC = {"calc": "расчёт", "pre": "оценка", "tu": "ТУ", "cfg": "настройка", "pick": "подбор", "ref": "справочник",
        "none": "нет данных", "in": "исходные данные"}
+
+CONNECTION = {"auto": "независимое", "independent": "независимое", "dependent": "насос смешения", "direct": "прямое"}
 
 
 # ---------------------------------------------------------------------- DOCX
 class Docx:
     def __init__(self) -> None:
         self.body: list[str] = []
+        self.images: list[bytes] = []
+
+    def image(self, png: bytes, width: float, height: float, alt: str, width_cm: float = 16.0) -> None:
+        """Рисунок PNG по центру; width и height — для пропорций."""
+        self.images.append(png)
+        n = len(self.images)
+        cx = round(width_cm * 360000)
+        cy = round(cx * height / width)
+        self.body.append(
+            '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:drawing>'
+            f'<wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="{cx}" cy="{cy}"/>'
+            f'<wp:docPr id="{n}" name="Рисунок {n}" descr="{escape(alt, {chr(34): "&quot;"})}"/>'
+            '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+            '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+            '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr>'
+            f'<pic:cNvPr id="{n}" name="img{n}.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill>'
+            f'<a:blip r:embed="rIdImg{n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm>'
+            f'<a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/>'
+            '</a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>')
 
     @staticmethod
     def _run(text: str, bold: bool = False, size: int | None = None, italic: bool = False) -> str:
@@ -54,7 +77,8 @@ class Docx:
 
     def save(self, path: Path) -> None:
         ns = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
-              'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"')
+              'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+              'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"')
         sect = ('<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" '
                 'w:left="1701" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr>')
         document = f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document {ns}><w:body>' \
@@ -78,6 +102,7 @@ class Docx:
                   '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
                   '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
                   '<Default Extension="xml" ContentType="application/xml"/>'
+                  '<Default Extension="png" ContentType="image/png"/>'
                   '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.'
                   'wordprocessingml.document.main+xml"/>'
                   '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.'
@@ -89,7 +114,10 @@ class Docx:
         doc_rels = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
                     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
                     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/'
-                    'styles" Target="styles.xml"/></Relationships>')
+                    'styles" Target="styles.xml"/>'
+                    + "".join(f'<Relationship Id="rIdImg{n}" Type="http://schemas.openxmlformats.org/officeDocument/'
+                              f'2006/relationships/image" Target="media/img{n}.png"/>'
+                              for n in range(1, len(self.images) + 1)) + '</Relationships>')
         path.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("[Content_Types].xml", ctypes)
@@ -97,6 +125,8 @@ class Docx:
             z.writestr("word/document.xml", document)
             z.writestr("word/styles.xml", styles)
             z.writestr("word/_rels/document.xml.rels", doc_rels)
+            for n, png in enumerate(self.images, 1):
+                z.writestr(f"word/media/img{n}.png", png)
 
 
 # ---------------------------------------------------------------------- записка
@@ -105,6 +135,68 @@ def _v(x: Any, d: int = 2, unit: str = "") -> str:
         return "—"
     s = f(x, d) if isinstance(x, (int, float)) else str(x)
     return f"{s} {unit}".strip()
+
+
+def _regimes(doc: Docx, sheet: Any) -> None:
+    """Проверки режимов: ГВС, пьезометр, насосы, кавитация, расходомер — с графиками, как в программе."""
+    a, hy, font = sheet.analysis, sheet.hydro, sheet.man.font_path
+
+    def chart(c: Canvas | None, caption: str) -> None:
+        if c is None or font is None:
+            return
+        doc.image(c.png(font), c.w, c.h, caption)
+        doc.p(caption, center=True, italic=True, size=18)
+    doc.h("4. Проверка режимов")
+    n = 0
+
+    def sub(title: str) -> None:
+        nonlocal n
+        n += 1
+        doc.h(f"4.{n}. {title}", 2)
+    for z in hy.zones.values():
+        sub(f"{z.name}: теплообменник в трёх режимах")
+        two = "hx_stage1" in z.hx
+        doc.table([["Режим", "τ1/τ2, °C", "tх, °C", "Q, кВт", "G сети, т/ч", "F I ст., м²" if two else "F, м²",
+                    "F II ст., м²", "Всего, м²"]]
+                  + [[r.name, f"{_v(r.tau1, 0)}/{_v(r.tau2, 0)}", _v(r.tc, 0), _v(r.q, 0), _v(r.g_net, 2),
+                      _v(None if two and r.f2 is None else r.f1, 2),
+                      _v(r.f2, 2), _v(r.f_sum, 2)] for r in z.regimes],
+                  [1900, 1200, 900, 1000, 1300, 1100, 1100, 1000])
+        doc.p(f"Площадь принята {next(iter(z.hx.values())).f_note}.")
+    if a.piezo:
+        sub("Пьезометрический график")
+        seen: dict[str, Any] = {}
+        for p in a.piezo:          # по каждому модулю — график одного режима с наибольшим расходом
+            if p.id not in seen or p.g > seen[p.id].g:
+                seen[p.id] = p
+        for p in seen.values():
+            chart(piezo_chart(p), f"{p.title}: давление по элементам, режим «{p.regime_name}»")
+        rows = [["Контур, зона", "Режим", "P1/P2, кПа", "Расход, т/ч", "Клапан, кПа", "РДД, кПа"]]
+        rows += [[p.title, p.regime_name, f"{_v(p.p1 * 1000, 0)}/{_v(p.p2 * 1000, 0)}", _v(p.g, 2), _v(p.valve_dp, 0),
+                  _v(p.rdd_dp, 0) if hy.m.tech_conditions.rdd else "нет"] for p in a.piezo]
+        doc.table(rows, [3000, 1700, 1400, 1200, 1100, 1100])
+        doc.p(f"Уставка регулятора перепада {_v(hy.rdd_set, 0, 'кПа')}. Излишек напора в каждом режиме гасят "
+              "регулирующий клапан и регулятор перепада.")
+    if a.pumps:
+        sub("Насосы: рабочие точки")
+        for pc in a.pumps:
+            chart(pump_chart(pc) if pc.curve else None, f"{pc.title}: характеристики насоса и сети")
+            doc.p(f"{pc.title}. {pc.text}")
+    if a.cavitation:
+        sub("Кавитация регулирующих клапанов и регулятора перепада")
+        doc.table([["Клапан", "Режим", "P1, МПа", "z", "Δp, кПа", "Δp доп, кПа", "Вывод"]]
+                  + [[c.title, c.regime, _v(c.p1, 2), _v(c.z, 2) + ("" if c.z_src == "pick" else "*"), _v(c.dp, 0),
+                      _v(c.dp_allow, 0), "нет кавитации" if c.ok else "ВОЗМОЖНА"] for c in a.cavitation],
+                  [2900, 1700, 900, 700, 900, 1100, 1300])
+        doc.p("Δp доп = z·(P1 − Pнас), абсолютные давления. " + dp_allow_text(a.cavitation[0]) + "."
+              + (" * z — допущение до подбора клапана." if any(c.z_src != "pick" for c in a.cavitation) else ""),
+              size=18, italic=True)
+    sub("Расходомер узла учёта")
+    chart(meter_chart(a.meter), "Диапазоны расходомеров и расходы по режимам")
+    doc.p(a.meter.text)
+    if any(m.src != "pick" for m in a.meter.meters):
+        doc.p(f"Диапазоны приборов без паспорта — допущение: Gmax при {_v(hy.s.meter_v_max, 1)} м/с, "
+              f"Gmax/Gmin = {_v(hy.s.meter_range, 0)}.", size=18, italic=True)
 
 
 def write_report(sheet: Any, path: Path, app_version: str) -> Path:
@@ -131,10 +223,11 @@ def write_report(sheet: Any, path: Path, app_version: str) -> Path:
     rows.append(["Статическое давление", _v(tc.pst, 2, "МПа"), "ТУ"])
     doc.table(rows, [5000, 2600, 1900])
     doc.p("Вторичные контуры", bold=True)
-    doc.table([["Контур", "Q, кВт", "t1/t2, °C", "Δp сист., кПа", "Отметка, м", "Объём, л", "Pдоп, МПа"]]
+    doc.table([["Контур", "Q, кВт", "t1/t2, °C", "Δp сист., кПа", "Отметка, м", "Объём, л", "Pдоп, МПа",
+                "Присоединение"]]
               + [[f"{c.id} · {c.name}", _v(c.q_kw, 0), f"{_v(c.t_supply, 0)}/{_v(c.t_return, 0)}",
-                  _v(c.dp_system_kpa, 0), _v(c.h_top_m, 1), _v(c.volume_l, 0), _v(c.p_allow_mpa, 2)]
-                 for c in m.circuits], [2900, 900, 1000, 1100, 1000, 1100, 1100])
+                  _v(c.dp_system_kpa, 0), _v(c.h_top_m, 1), _v(c.volume_l, 0), _v(c.p_allow_mpa, 2),
+                  CONNECTION[c.connection]] for c in m.circuits], [2300, 800, 900, 1000, 950, 900, 950, 1700])
     if m.gvs:
         g = m.gvs
         doc.p("Горячее водоснабжение", bold=True)
@@ -158,7 +251,8 @@ def write_report(sheet: Any, path: Path, app_version: str) -> Path:
                ["Запас поверхности теплообмена", _v(cs.hx_reserve_pct, 0, "%")],
                ["Скорость в патрубках ТО при подборе по каталогу, не более", _v(cs.hx_port_v, 1, "м/с")],
                ["Недогрев на теплообменнике δmin", _v(cs.dt_min, 0, "°C")],
-               ["Запас напора насоса", _v(cs.pump_margin_pct, 0, "%")]], [6600, 2900])
+               ["Запас напора насоса", _v(cs.pump_margin_pct, 0, "%")],
+               ["Коэффициент начала кавитации z до подбора клапана", _v(cs.cav_z, 2)]], [6600, 2900])
     doc.p("Площади теплообменников — оценка по принятому коэффициенту теплопередачи; к выпуску принимается "
           "расчёт производителя (опросный лист).", italic=True, size=18)
 
@@ -172,14 +266,17 @@ def write_report(sheet: Any, path: Path, app_version: str) -> Path:
         doc.table(rr, [800, 1900, 800, 1100, 900, 1100, 1400, 1500])
         doc.p(f"Расход сетевой воды на ИТП: {_v(hy.g_net, 2, 'т/ч')} (наибольший по режимам).")
 
-    doc.h("4. Расчёт и подбор по позициям")
+    if sheet.analysis is not None and hy is not None:
+        _regimes(doc, sheet)
+
+    doc.h("5. Расчёт и подбор по позициям")
     n = 0
     for r in sheet.spec:
         ec: ElementCalc | None = r.calc
         if ec is None or not ec.groups:
             continue
         n += 1
-        doc.h(f"4.{n}. Поз. {r.pos} — {r.name}", 2)
+        doc.h(f"5.{n}. Поз. {r.pos} — {r.name}", 2)
         if r.marka:
             doc.p(f"Принято: {r.marka}" + (f", {r.vendor}" if r.vendor else "") + f". Количество: {r.qty} {r.unit}.")
         rows = [["Параметр", "Значение", "Источник", "Формула и подстановка"]]
@@ -192,7 +289,7 @@ def write_report(sheet: Any, path: Path, app_version: str) -> Path:
 
     warns = hy.all_warnings() if hy is not None else []
     if warns:
-        doc.h("5. Замечания расчёта")
+        doc.h("6. Замечания расчёта")
         for w in warns:
             doc.p(f"— {w}")
     out = path if path.suffix.lower() == ".docx" else path.with_name(path.name + ".docx")

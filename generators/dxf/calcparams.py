@@ -6,7 +6,8 @@
 оборудование (model.equipment) важнее всего, что считается здесь.
 
 Режимы: Р1 — расчётная температура наружного воздуха (τ1 по графику ТСО со срезкой), Р2 — точка
-излома графика. Отопление считается в обоих режимах, теплообменник — по худшему; ГВС — в точке излома.
+излома графика. Отопление считается в обоих режимах, теплообменник — по худшему; ГВС — в точке излома,
+летом и при Р1, площадь — по худшему из трёх.
 
 Источник каждой строки параметров:
     in    — исходные данные (ввод), tu — технические условия, cfg — настройка расчёта,
@@ -42,6 +43,9 @@ EXPANSION = ((10, 0.0), (40, 0.0076), (50, 0.0118), (60, 0.0168), (70, 0.0224), 
 MAKEUP_SHARE = 0.0075           # подпитка закрытой системы, доля объёма в час (СП 124.13330, п. 6.16)
 DRAIN_DN = ((65, 25), (125, 40), (150, 50), (250, 80), (400, 100))   # спускник по DN трубы (оценка)
 DT_CIRC = 10.0                  # остывание воды в циркуляционном кольце ГВС, °C (СП 30.13330)
+MIX_MARGIN = 1.1                # запас подачи насоса смешения на перемычке: 1,1·Gдо·u (СП 510.1325800, п. 8.3.4)
+MIX_HEAD = 3.0                  # запас напора насоса смешения к потерям системы, м (там же: 2–3 м)
+P_ALLOW_RADIATOR = 0.6          # допустимое давление чугунных радиаторов, МПа — если в проекте не задано
 SRC_NAMES = {"in": "ввод", "tu": "ТУ", "cfg": "настройка", "calc": "расчёт", "pre": "предв.",
              "pick": "подбор", "none": "нет данных", "ref": "справочник"}
 
@@ -191,12 +195,14 @@ class Valve:
     src: str                   # calc | pick
     dp: float                  # потери при принятом Kvs, кПа
     auth: float
+    rest: float = 0.0          # потери остального регулируемого участка, кПа
+    rest_note: str = ""
 
 
 @dataclass
 class CircCalc:
     c: Circuit
-    hx: HxCalc
+    hx: HxCalc | None          # None — зависимое присоединение
     regimes: dict[str, Regime]
     g_net: float               # наибольший расход греющей на контур, т/ч
     g_sec: float               # расход в контуре, т/ч
@@ -210,6 +216,28 @@ class CircCalc:
     tank_v: float | None
     tank_note: str
     warnings: list[str] = field(default_factory=list)
+    u: float | None = None         # коэффициент смешения (зависимое присоединение с насосом)
+    g_mix: float | None = None     # подача насоса смешения, т/ч
+    p_ret: tuple[float, float] | None = None   # давление в обратном трубопроводе системы, МПа: мин., макс.
+
+
+@dataclass
+class GvsRegime:
+    """Зона ГВС в режиме: площадь теплообменника (ступеней) и расход из сети."""
+    id: str                    # break | summer | p1
+    name: str
+    tau1: float
+    tc: float                  # холодная вода
+    q: float                   # нагрузка зоны, кВт
+    g_net: float               # из сети, т/ч
+    tau2: float                # греющая на выходе
+    f1: float | None           # I ступень (или весь аппарат), м²
+    f2: float | None           # II ступень
+    note: str = ""
+
+    @property
+    def f_sum(self) -> float:
+        return (self.f1 or 0) + (self.f2 or 0)
 
 
 @dataclass
@@ -243,6 +271,7 @@ class ZoneCalc:
     pset: float | None = None
     pset_note: str = ""
     warnings: list[str] = field(default_factory=list)
+    regimes: list[GvsRegime] = field(default_factory=list)
 
 
 class Hydro:
@@ -264,22 +293,29 @@ class Hydro:
         self.circ: dict[str, CircCalc] = {c.id: self._circuit(c) for c in m.circuits}
         self.two_stage = m.scheme.template == "IND_GVS2M"
         self.zones: dict[str, ZoneCalc] = self._zones() if m.gvs else {}
+        for z in self.zones.values():
+            self._gvs_regimes(z)
         heat_p1 = sum(cc.regimes["P1"].g_net for cc in self.circ.values())
         heat_p2 = sum(cc.regimes["P2"].g_net for cc in self.circ.values() if "P2" in cc.regimes)
         gvs_p1 = sum(z.g_net_p1 for z in self.zones.values())
         gvs_br = sum(z.g_net_break for z in self.zones.values())
         self.g_net_p1, self.g_net_p2 = heat_p1 + gvs_p1, heat_p2 + gvs_br
         self.g_net = max(self.g_net_p1, self.g_net_p2)
-        vols = [c.volume_l for c in m.circuits if c.volume_l]
+        vols = [c.volume_l for c in m.circuits if c.volume_l and c.independent]
         self.v_total = sum(vols) if vols else None
         self.g_makeup = self.v_total / 1000 * MAKEUP_SHARE if self.v_total else None
-        heights = [c.h_top_m for c in m.circuits if c.h_top_m is not None]
+        heights = [c.h_top_m for c in m.circuits if c.h_top_m is not None and c.independent]
         self.h_makeup = None
         if heights and self.p2_min is not None:
             self.h_makeup = max(5.0, max(heights) + 5 - self.p2_min / MPA_PER_M)
         valves = [cc.valve for cc in self.circ.values()] + [z.valve for z in self.zones.values() if z.valve]
         self.dpv_max = max([v.dp for v in valves] + [self.s.dp_valve_kpa])
-        self.rdd_set = round_up(self.dpv_max + self.s.dp_hx_kpa + self.s.dp_itp_kpa, 5)
+        need = [v.dp + v.rest for v in valves] or [self.s.dp_valve_kpa + self.s.dp_hx_kpa + self.s.dp_itp_kpa]
+        self.dp_need = max([*need, self.s.dp_valve_kpa + self.s.dp_hx_kpa + self.s.dp_itp_kpa])
+        self.rdd_set = round_up(self.dp_need, 5)
+        for cc in self.circ.values():
+            if not cc.c.independent:
+                self._dependent_pressures(cc)
 
     def hx_of(self, key: str) -> HxCalc | None:
         """Теплообменник по ключу элемента схемы («C1.hx», «GVS.hx_stage2»)."""
@@ -323,7 +359,11 @@ class Hydro:
     def net_break(self) -> tuple[float, float | None]:
         return float(self.nc.get("break_point") or self.net_at(self.tn_break)[0]), self.net_at(self.tn_break)[1]
 
-    # --- контур отопления/вентиляции (независимое присоединение)
+    def rdd_drop(self, p1: float, p2: float) -> float:
+        """Перепад на регуляторе, кПа, при давлениях на вводе p1, p2, МПа (0 — регулятора нет или мал напор)."""
+        return max(0.0, (p1 - p2) * 1000 - self.rdd_set) if self.m.tech_conditions.rdd else 0.0
+
+    # --- контур отопления/вентиляции
     def _regime(self, c: Circuit, name: str, tn: float, tau1: float, tau2_sched: float | None) -> Regime:
         s = self.s
         qb = (T_IN - tn) / (T_IN - self.t_design)
@@ -331,12 +371,17 @@ class Hydro:
         t1 = T_IN + dtp * qb ** 0.8 + 0.5 * th * qb            # график контура, формула Соколова (m = 0,25)
         t2 = T_IN + dtp * qb ** 0.8 - 0.5 * th * qb
         q = c.q_kw * qb
-        tau2 = t2 + s.dt_min
+        tau2 = t2 + (s.dt_min if c.independent else 0)         # зависимая схема: в сеть уходит вода системы
+        if c.connection == "direct":                         # вода сети идёт прямо в приборы
+            g = K_FLOW * q / (t1 - t2)
+            return Regime(name, tn, tau1, tau2_sched, q, t1, t2, tau2, g, g, None, None)
         if tau1 <= t1:
             raise CalcError(f"Контур {c.id} «{c.name}»: в режиме {name} τ1 = {f(tau1, 0)} °C не выше температуры "
                             f"подачи контура {f(t1, 0)} °C — нагрев невозможен. Проверьте график ТСО и график контура.")
         g_net = K_FLOW * q / (tau1 - tau2)
         g_sec = K_FLOW * q / (t1 - t2)
+        if not c.independent:
+            return Regime(name, tn, tau1, tau2_sched, q, t1, t2, tau2, g_net, g_sec, None, None)
         L = lmtd(tau1 - t1, tau2 - t2)
         qu = q / 2 if c.hx_redundancy == "2x50" else q
         f_est = qu * 1000 / (s.hx_k * L) * (1 + s.hx_reserve_pct / 100) if L else None
@@ -356,9 +401,11 @@ class Hydro:
         for r in regimes.values():
             if r.tau2_sched is not None and r.tau2 > r.tau2_sched + 0.5:
                 warnings.append(f"Контур {c.id} «{c.name}», возврат в сеть в режиме {r.name}: "
-                                f"τ2 после ТО {f(r.tau2, 1)} °C выше графика ТСО "
+                                f"τ2 {'после ТО ' if c.independent else ''}{f(r.tau2, 1)} °C выше графика ТСО "
                                 f"{f(r.tau2_sched, 1)} °C. Согласуйте с ТСО или снизьте температуру обратной "
-                                f"воды контура (t2 + δmin ≤ τ2 графика).")
+                                f"воды контура ({'t2 + δmin' if c.independent else 't2'} ≤ τ2 графика).")
+        if not c.independent:
+            return self._dependent(c, regimes, warnings)
         decisive = max(regimes.values(), key=lambda r: r.f_est or 0)
         qu = c.hx_unit_q
         share = qu / c.q_kw
@@ -375,7 +422,7 @@ class Hydro:
             "f": f"F = Q / (k·Δtср)·(1 + z), наибольшая по режимам: {hx.f_note}",
         }
         g_net = max(r.g_net for r in regimes.values())
-        valve = self._valve(f"{c.id}.reg_valve", p1.g_net, p1.tau1)
+        valve = self._valve(f"{c.id}.reg_valve", p1.g_net, p1.tau1, s.dp_hx_kpa + s.dp_itp_kpa)
         head = None
         if c.dp_system_kpa is not None:
             head = (c.dp_system_kpa + s.dp_hx_kpa + s.dp_itp_kpa) / G_ACC * (1 + s.pump_margin_pct / 100)
@@ -409,14 +456,69 @@ class Hydro:
         return CircCalc(c, hx, regimes, g_net, p1.g_sec, valve, head, p_st, p_work, pset, pset_src, pset_note,
                         tank, tank_note, warnings)
 
-    def _valve(self, key: str, g: float, t: float) -> Valve:
+    def _dependent(self, c: Circuit, regimes: dict[str, Regime], warnings: list[str]) -> CircCalc:
+        """Зависимое присоединение: насос смешения на перемычке (dependent) или прямое (direct)."""
+        s, p1 = self.s, regimes["P1"]
+        g_net = max(r.g_net for r in regimes.values())
+        if c.dp_system_kpa is None:
+            warnings.append(f"Контур {c.id} «{c.name}»: нет сопротивления системы — для зависимого присоединения "
+                            "без него не считаются авторитет клапана, уставка регулятора и давления.")
+        rest = (c.dp_system_kpa or 0) + s.dp_itp_kpa
+        valve = self._valve(f"{c.id}.reg_valve", p1.g_net, p1.tau1, rest,
+                            f"система {f(c.dp_system_kpa, 0)} + ИТП {f(s.dp_itp_kpa, 0)}")
+        p_st = (c.h_top_m + 5) * MPA_PER_M if c.h_top_m is not None else None
+        cc = CircCalc(c, None, regimes, g_net, p1.g_sec, valve, None, p_st, None, None, "none",
+                      "система заполнена водой тепловой сети", None, "", warnings)
+        if c.connection == "direct":
+            if p1.tau1 > c.t_supply + 0.5:
+                warnings.append(f"Контур {c.id} «{c.name}»: прямое присоединение невозможно — вода сети "
+                                f"{f(p1.tau1, 0)} °C горячее допустимой для системы {f(c.t_supply, 0)} °C. "
+                                "Нужен насос смешения или независимая схема.")
+            elif p1.tau1 < c.t_supply - 0.5:
+                warnings.append(f"Контур {c.id} «{c.name}»: вода сети {f(p1.tau1, 0)} °C холоднее расчётной подачи "
+                                f"системы {f(c.t_supply, 0)} °C — система недогреет.")
+            return cc
+        cc.u = (p1.tau1 - p1.t1) / (p1.t1 - p1.t2)
+        cc.g_mix = MIX_MARGIN * cc.u * p1.g_net
+        if c.dp_system_kpa is not None:
+            cc.head = c.dp_system_kpa / G_ACC + MIX_HEAD
+        return cc
+
+    def _dependent_pressures(self, cc: CircCalc) -> None:
+        """Давления в системе, заполненной сетевой водой: обратная — выше статики системы (иначе верхние приборы
+        опорожнятся), подающая — не выше допустимого для приборов."""
+        c = cc.c
+        if self.p2_min is None or self.p2_max is None or self.p1_min is None or self.p1_max is None:
+            cc.warnings.append(f"Контур {c.id} «{c.name}»: нет давлений P1, P2 по ТУ — проверить зависимое "
+                               "присоединение по давлению нельзя.")
+            return
+        on_ret = self.m.tech_conditions.rdd_place == "return"
+        lo = self.p2_min + (self.rdd_drop(self.p1_min, self.p2_max) / 1000 if on_ret else 0)
+        hi = self.p2_max + (self.rdd_drop(self.p1_max, self.p2_min) / 1000 if on_ret else 0)
+        hi = min(hi, self.p1_max)
+        cc.p_ret = (lo, hi)
+        cc.p_work = hi + (c.dp_system_kpa or 0) / 1000
+        allow, own = c.p_allow_mpa or P_ALLOW_RADIATOR, bool(c.p_allow_mpa)
+        if cc.p_static is not None and self.p2_min < cc.p_static:
+            cc.warnings.append(f"Контур {c.id} «{c.name}»: давление в обратном {f(self.p2_min, 2)} МПа ниже статики "
+                               f"системы {f(cc.p_static, 2)} МПа (отметка {f(c.h_top_m)} м + 5 м) — верхние приборы "
+                               "опорожнятся. Нужен регулятор подпора или независимая схема.")
+        if cc.p_work > allow + 1e-9:
+            tip = " Поставьте регулятор перепада на подающем трубопроводе или примите независимую схему." if on_ret \
+                and self.m.tech_conditions.rdd else " Примите независимую схему."
+            cc.warnings.append(f"Контур {c.id} «{c.name}»: давление в системе до {f(cc.p_work, 2)} МПа выше "
+                               f"допустимого {f(allow, 2)} МПа"
+                               + ("." if own else " (допущение для чугунных радиаторов; задайте своё).") + tip)
+
+    def _valve(self, key: str, g: float, t: float, rest: float, note: str = "") -> Valve:
         s = self.s
         q = m3h(g, t)
-        kv, kvs_calc, _ = kvs_for_authority(q, s.dp_valve_kpa, s.dp_hx_kpa + s.dp_itp_kpa, s.auth_min)
+        kv, kvs_calc, _ = kvs_for_authority(q, s.dp_valve_kpa, rest, s.auth_min)
         kvs_eq = num(self.m.equipment.get(key, {}).get("KVS"))
         kvs = kvs_eq or kvs_calc
         dp = 100 * (q / kvs) ** 2
-        return Valve(g, t, q, kv, kvs, "pick" if kvs_eq else "calc", dp, dp / (dp + s.dp_hx_kpa + s.dp_itp_kpa))
+        return Valve(g, t, q, kv, kvs, "pick" if kvs_eq else "calc", dp, dp / (dp + rest), rest,
+                     note or f"ТО {f(s.dp_hx_kpa, 0)} + ИТП {f(s.dp_itp_kpa, 0)}")
 
     # --- ГВС: одна или две зоны
     def _zone_inputs(self) -> list[tuple[str, str, float, float | None, float | None, dict, str, str, GvsZone | None]]:
@@ -465,7 +567,7 @@ class Hydro:
                 z.losses_m = (s.dp_hx_kpa + s.dp_itp_kpa) / G_ACC
         for z in zones.values():
             if z.g_net_break > 0:
-                z.valve = self._valve(f"{z.id}.reg_valve", z.g_net_break, tb1)
+                z.valve = self._valve(f"{z.id}.reg_valve", z.g_net_break, tb1, s.dp_hx_kpa + s.dp_itp_kpa)
             self._zone_cold(z, g)
             for hx in z.hx.values():
                 if hx.lmtd is None:
@@ -537,6 +639,100 @@ class Hydro:
         if t_out - tc < 1.0:
             self.warnings.append(f"I ступень ГВС: обратной воды отопления недостаточно — по балансу на выходе "
                                  f"{f(t_out, 1)} °C при холодной {f(tc, 0)} °C.")
+
+    def summer(self) -> tuple[float, bool]:
+        """τ1 летом и задана ли она в ТУ (иначе — точка излома графика)."""
+        t = self.m.tech_conditions.tau1_summer
+        return (t, True) if t else (self.net_break()[0], False)
+
+    def _gvs_regimes(self, z: ZoneCalc) -> None:
+        """Теплообменник зоны ГВС в трёх режимах: излом, лето, Р1. Площадь — по худшему.
+
+        Лето: отопление выключено, греет только сетевая вода после II ступени — ступени работают как один
+        противоточный аппарат, сравнивается сумма площадей. Расход воды тот же, холодная вода теплее."""
+        g, s = self.m.gvs, self.s
+        assert g is not None
+        zf = 1 + s.hx_reserve_pct / 100
+        tc, tcs, th = g.t_cold_winter, g.t_cold_summer, g.t_hot
+        tb1 = self.net_break()[0]
+
+        def area(q: float, a1: float, a2: float, b1: float, b2: float) -> float | None:
+            if q <= 0:
+                return 0.0
+            L = lmtd(a1 - b2, a2 - b1)
+            return q * 1000 / (s.hx_k * L) * zf if L else None
+
+        unit = 0.5 if z.hx_redundancy == "2x50" else 1.0
+        one, st1, st2 = z.hx.get("hx"), z.hx.get("hx_stage1"), z.hx.get("hx_stage2")
+        t_ret = one.tg2 if one else (st1.tg2 if st1 else s.t_gvs_return)
+        z.regimes.append(GvsRegime("break", "Точка излома", tb1, tc, z.q_hx, z.g_net_break, t_ret,
+                                   one.f_est if one else st1.f_est if st1 else None, st2.f_est if st2 else None))
+        # лето
+        ts1, given = self.summer()
+        q_s = z.q_hx * (th - tcs) / (th - tc)
+        tg2 = max(s.t_gvs_return, tcs + s.dt_min)
+        f_s = area(q_s * unit, ts1, tg2, tcs, th) if ts1 > max(tg2, th) else None
+        z.regimes.append(GvsRegime("summer", "Лето", ts1, tcs, q_s, K_FLOW * q_s / (ts1 - tg2) if ts1 > tg2 else 0.0,
+                                   tg2, f_s, None, "" if given else "τ1 летом в ТУ не задана — принята точка излома"))
+        if f_s is None:
+            z.warnings.append(f"{z.name}: летом τ1 = {f(ts1, 0)} °C — воду до {f(th, 0)} °C не нагреть.")
+        # Р1 (срезка)
+        tau1 = self.net_design()[0]
+        if one:
+            z.regimes.append(GvsRegime("p1", "Р1 (срезка)", tau1, tc, z.q_hx, z.g_net_p1, one.tg2,
+                                       area(z.q_hx * unit, tau1, one.tg2, tc, th), None))
+        elif st1 and st2:
+            regs = [cc.regimes["P1"] for cc in self.circ.values()]
+            g_o = sum(r.g_net for r in regs)
+            t_o = sum(r.g_net * r.tau2 for r in regs) / g_o if g_o else tc
+            share = z.q_hx / (sum(x.q_hx for x in self.zones.values()) or 1)
+            t_p = max(tc, min(th - s.dt_min, t_o - s.dt_min))
+            # тепла обратной воды отопления хватает не всегда: выход греющей — не ниже холодной + δmin
+            q1_max = min(z.q_hx * (t_p - tc) / (th - tc), g_o * share * max(0.0, t_o - tc - s.dt_min) / K_FLOW)
+
+            def stage(q1: float) -> tuple[float | None, float | None, float, float]:
+                """Площади ступеней, расход II ступени и выход греющей при нагрузке I ступени q1."""
+                t_mid = tc + (th - tc) * q1 / z.q_hx
+                tg2_2 = t_mid + s.dt_min
+                g2 = K_FLOW * (z.q_hx - q1) / (tau1 - tg2_2)
+                g1 = g_o * share + g2
+                t_mix = (g_o * share * t_o + g2 * tg2_2) / g1 if g1 else t_o
+                t_out = t_mix - K_FLOW * q1 / g1 if g1 else t_mix
+                return (area(q1, t_mix, t_out, tc, t_mid), area(z.q_hx - q1, tau1, tg2_2, t_mid, th), g2, t_out)
+            # I ступень уже выбрана по излому: сколько она возьмёт при Р1, остальное — II ступень
+            f1_have, lo, hi = st1.f_est or 0.0, 0.0, max(q1_max, 0.0)
+            if (stage(hi)[0] or 0) > f1_have:
+                for _ in range(50):
+                    mid = (lo + hi) / 2
+                    lo, hi = (mid, hi) if (stage(mid)[0] or 0) < f1_have else (lo, mid)
+            f1, f2, g2, t_out = stage(hi)
+            z.regimes.append(GvsRegime("p1", "Р1 (срезка)", tau1, tc, z.q_hx, g2, t_out, f1, f2,
+                                       "I ступень — площадь по излому, остаток нагрузки на II ступени"))
+        # площадь по худшему режиму
+        if one:
+            worst = max(z.regimes, key=lambda r: r.f1 or 0)
+            if worst.f1:
+                one.f_est = worst.f1
+            one.f_note = f"по худшему режиму — «{worst.name}» ({self._f_list(z)})"
+        elif st1 and st2:
+            rb, rs, rp = z.regimes
+            f1, f2 = rb.f1 or 0, max(rb.f2 or 0, rp.f2 or 0)
+            why = "по худшему из режимов излома и Р1"
+            if rs.f1 and f1 + f2 < rs.f1:
+                k = rs.f1 / (f1 + f2) if f1 + f2 else 0
+                f1, f2, why = f1 * k, f2 * k, "по лету: сумма площадей ступеней"
+            if f1:
+                st1.f_est = f1
+            if f2:
+                st2.f_est = f2
+            st1.f_note = st2.f_note = f"{why} ({self._f_list(z)})"
+        for hx in (one, st1, st2):
+            if hx and "f" in hx.formulas:
+                hx.formulas["f"] += f"; принято {hx.f_note}"
+
+    @staticmethod
+    def _f_list(z: ZoneCalc) -> str:
+        return ", ".join(f"{r.name} — {f(r.f_sum, 1)}" for r in z.regimes) + " м²"
 
     def _hx_area(self, hx: HxCalc, keep_g: bool = False) -> HxCalc:
         s = self.s
@@ -648,6 +844,11 @@ class Hydro:
         """Рабочее и наибольшее давление в трубопроводе, МПа; источник; пояснение."""
         if module in self.circ and code in self.circ[module].c.pipes:
             cc = self.circ[module]
+            if not cc.c.independent:
+                if cc.p_ret is None or cc.p_work is None:
+                    return None, None, "none", "нет давлений P1, P2 в ТУ"
+                dp = (cc.c.dp_system_kpa or 0) / 1000 if code == cc.c.pipes[0] else 0.0
+                return cc.p_ret[0] + dp, cc.p_ret[1] + dp, "calc", "система заполнена сетевой водой: P2 + РДД + Δpсист"
             if cc.p_work is None:
                 return None, None, "none", "нет отметки верхней точки системы"
             return cc.p_work, cc.p_work, "pre", f"Pст + H = ({f(cc.c.h_top_m)} + 5) м + {f(cc.head, 1)} м"
@@ -801,8 +1002,8 @@ def _valve_rows(v: Valve, s, warn: list[str]) -> list[Row]:
         Row("Потери при принятом Kvs", f"{f(v.dp, 1)} кПа", "calc",
             f"Δp = 100·(Q/Kvs)² = 100·({f(v.q, 2)}/{f(v.kvs, 1)})²"),
         Row("Авторитет a", f(v.auth, 2), "calc",
-            f"a = Δpкл / (Δpкл + ΔpТО + ΔpИТП) = {f(v.dp, 1)} / ({f(v.dp, 1)} + {f(s.dp_hx_kpa, 0)} + "
-            f"{f(s.dp_itp_kpa, 0)})", bad)]
+            f"a = Δpкл / (Δpкл + Δpпрочие) = {f(v.dp, 1)} / ({f(v.dp, 1)} + {f(v.rest, 0)}); прочие: {v.rest_note}",
+            bad)]
 
 
 def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
@@ -905,7 +1106,7 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
             cc = h.circ[module]
             g, head = m3h(cc.g_sec, cc.c.t_return), cc.head
             rows.append(Row("Подача Q", f"{f(g, 2)} м³/ч", "calc",
-                            cc.hx.formulas["g_cold"]
+                            (cc.hx.formulas["g_cold"] if cc.hx else "")
                             + f" = {f(cc.g_sec, 2)} т/ч; Q = G/ρ при {f(cc.c.t_return, 0)} °C"))
             if head is not None:
                 rows.append(Row("Напор H", f"{f(head, 1)} м", "pre",
@@ -913,6 +1114,23 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
                                 f"{f(s.dp_itp_kpa, 0)}) кПа / 9,81 · {f(1 + s.pump_margin_pct / 100, 2)}"))
             else:
                 rows.append(Row("Напор H", "—", "none", "нет сопротивления системы"))
+            rows.append(Row("Резервирование", cc.c.pump_redundancy.replace("1+1", "1 раб. + 1 рез.")))
+        elif module in h.circ and role == "mix_pump":
+            cc = h.circ[module]
+            r1 = cc.regimes["P1"]
+            g, head = m3h(cc.g_mix or 0, cc.c.t_return), cc.head
+            rows.append(Row("Назначение", "смешение: подмес обратной воды системы в подающую"))
+            rows.append(Row("Коэффициент смешения u", f(cc.u, 2), "calc",
+                            f"u = (τ1 − t1)/(t1 − t2) = ({f(r1.tau1, 0)} − {f(r1.t1, 0)})/"
+                            f"({f(r1.t1, 0)} − {f(r1.t2, 0)})"))
+            rows.append(Row("Подача Q", f"{f(g, 2)} м³/ч", "calc",
+                            f"G = 1,1·u·Gсети (СП 510.1325800, п. 8.3.4) = "
+                            f"1,1·{f(cc.u, 2)}·{f(r1.g_net, 2)} = {f(cc.g_mix, 2)} т/ч при "
+                            f"{f(cc.c.t_return, 0)} °C"))
+            rows.append(Row("Напор H", f"{f(head, 1)} м", "pre",
+                            f"H = Δpсист {f(cc.c.dp_system_kpa, 0)} кПа / 9,81 + {f(MIX_HEAD, 0)} м — насос на "
+                            "перемычке преодолевает потери системы (СП 510.1325800, п. 8.3.4)")
+                        if head is not None else Row("Напор H", "—", "none", "нет сопротивления системы"))
             rows.append(Row("Резервирование", cc.c.pump_redundancy.replace("1+1", "1 раб. + 1 рез.")))
         elif zone and role == "bst_pump":
             g, head = zone.bst_g, zone.bst_h
@@ -960,12 +1178,14 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
         v = h.circ[module].valve if module in h.circ else zone.valve if zone else None
         if v:
             e.groups.append(("Режим", [
-                Row("Расход греющей воды", f"{f(v.g, 2)} т/ч", "calc", "расход через теплообменник"),
+                Row("Расход греющей воды", f"{f(v.g, 2)} т/ч", "calc",
+                    "расход из сети на контур" if module in h.circ and not h.circ[module].hx
+                    else "расход через теплообменник"),
                 Row("Потери на клапане, не менее", f"{f(s.dp_valve_kpa, 0)} кПа", "cfg")]))
             e.groups.append(("Подбор", [*_valve_rows(v, s, e.warnings),
                                         dn_row(dn_for_kvs(v.kvs), "типичный DN для принятого Kvs"), *pick_rows()]))
             e.fill["KVS"] = f(v.kvs, 1)
-            e.need.update({"Q": v.q, "KVS": v.kvs, "DP_REST": s.dp_hx_kpa + s.dp_itp_kpa, "AUTH_MIN": s.auth_min})
+            e.need.update({"Q": v.q, "KVS": v.kvs, "DP_REST": v.rest, "AUTH_MIN": s.auth_min})
             e.summary = f"G {f(v.g, 2)} т/ч · Kvs {f(v.kvs, 1)} · a {f(v.auth, 2)}"
         else:
             e.groups.append(("Подбор", [Row("Kvs", "—", "none"), *pick_rows()]))
@@ -980,8 +1200,8 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
                     f"наибольший по режимам: Р1 {f(h.g_net_p1, 2)}, излом {f(h.g_net_p2, 2)} т/ч")]
         kvs = None
         rows.append(Row("Уставка перепада", f"{f(h.rdd_set, 0)} кПа", "pre",
-                        f"наибольшие потери на регулирующих клапанах (контуры и ГВС) {f(h.dpv_max, 0)} + ΔpТО "
-                        f"{f(s.dp_hx_kpa, 0)} + ΔpИТП {f(s.dp_itp_kpa, 0)} кПа, округлено до 5"))
+                        f"наибольшая по контурам и ГВС сумма потерь на клапане и остальном участке "
+                        f"{f(h.dp_need, 0)} кПа, округлено до 5"))
         if h.p1_min is not None and h.p2_max is not None:
             avail = (h.p1_min - h.p2_max) * 1000
             rows.append(Row("Располагаемый напор наименьший", f"{f(avail, 0)} кПа", "tu",

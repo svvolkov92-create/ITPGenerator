@@ -14,23 +14,25 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from generators.dxf import roomplan, tasks
 from generators.dxf.answers import match_catalog, read_answers, reconcile
 from generators.dxf.assemble import build_sheet
 from generators.dxf.calcparams import CalcError
+from generators.dxf.charts import view as analysis_view
 from generators.dxf.checks import run_checks, save_protocol
 from generators.dxf.dsl import LayoutError
-from generators.dxf.emit import build_doc
+from generators.dxf.emit import build_doc, page_doc
 from generators.dxf.hxselect import as_dict as hx_as_dict
 from generators.dxf.hxselect import write_protocol
 from generators.dxf.manifest import Manifest
 from generators.dxf.model import ProjectModel
-from generators.dxf.pickmap import pick_map, spec_rows
+from generators.dxf.pickmap import movables, pick_map, spec_rows
 from generators.dxf.questionnaire import pending, write_questionnaires
 from generators.dxf.report import write_report
 from generators.dxf.spec import write_xlsx
 from generators.dxf.svgview import LAYER_GROUPS, render_svg
 
-from . import VERSION, userlib
+from . import VERSION, update, userlib
 
 FILE_FORMAT = "itp-constructor-project"
 
@@ -80,6 +82,7 @@ class Engine:
         self.root = root or resource_root()
         self.lib_dxf = self.root / "library" / "ITP_UGO_library.dxf"
         self.manifest = Manifest(self.root / "library" / "ITP_UGO_manifest.json")
+        self._sheet_last: Any = None  # последняя собранная схема — для просмотра листов комплекта
         self._doc: Any = None         # последний собранный лист — для перерисовки со скрытыми слоями
 
     # ------------------------------------------------------------------ команды
@@ -97,7 +100,8 @@ class Engine:
             raise UserError(str(exc), "model") from exc
         doc = build_doc(sheet, self.lib_dxf)
         svg = render_svg(doc, self.manifest.font_path, {h for h in hidden or () if h in LAYER_GROUPS})
-        self._doc = doc
+        self._doc, self._sheet_last = doc, sheet
+        plan = roomplan.make_plan(sheet)
         pr = run_checks(sheet)
         counted = [i for i in sheet.d.inserts if self.manifest.block(i.block).counted]
         calc_warnings = sheet.hydro.all_warnings() if sheet.hydro else []
@@ -111,12 +115,16 @@ class Engine:
             "spec": spec_rows(sheet),
             "questionnaires": n_quest,
             "calc_warnings": calc_warnings,
+            "analysis": analysis_view(sheet.analysis, sheet.hydro) if sheet.analysis and sheet.hydro else None,
             "summary": _summary(sheet, counted, calc_warnings, n_quest, pr),
             "warnings": sheet.warnings,
             "counts": {"elements": len(counted), "positions": len(sheet.spec)},
             "format": sheet.format.name if sheet.format else "",
             "rows": sheet.rows,
             "pick": pick_map(sheet),
+            "movable": movables(sheet),
+            "room": roomplan.as_dict(plan) if plan else None,
+            "pages": [{"title": p.title, "format": p.fmt.name, "scheme": p.scheme} for p in sheet.pages],
             "ms": round((time.perf_counter() - t0) * 1000),
         }
 
@@ -125,6 +133,62 @@ class Engine:
         if self._doc is None:
             raise UserError("Схема ещё не собрана.", "model")
         return {"svg": render_svg(self._doc, self.manifest.font_path, {h for h in hidden if h in LAYER_GROUPS})}
+
+    def page(self, n: int) -> dict:
+        """Лист комплекта последней собранной схемы — для просмотра."""
+        sheet = self._sheet_last
+        if sheet is None or not 0 <= n < len(sheet.pages):
+            raise UserError("Листы комплекта ещё не собраны.", "model")
+        doc = self._doc if sheet.pages[n].scheme else page_doc(sheet, self.lib_dxf, n)
+        return {"svg": render_svg(doc, self.manifest.font_path), "title": sheet.pages[n].title}
+
+    # ------------------------------------------------------------------ задания смежникам и изменения
+    def tasks_issue(self, model: dict, kinds: list[str], folder: str, issued: dict | None = None) -> dict:
+        """Задания смежникам DOCX. issued — выданные раньше: {раздел: {no, rows}}; номер и список изменений — от них."""
+        m = _model(model)
+        sheet = self._sheet(m)
+        built = tasks.build(sheet, kinds)
+        if not built:
+            raise UserError("Не выбран ни один раздел.", "empty")
+        base = Path(folder)
+        base.mkdir(parents=True, exist_ok=True)
+        code = "".join(ch if ch.isalnum() or ch in ".-_" else "_" for ch in (m.project.code or "ИТП"))
+        files, out = [], {}
+        for k, t in built.items():
+            old = (issued or {}).get(k) or {}
+            no, rows = int(old.get("no") or 0) + 1, t.rows()
+            ch = tasks.diff(old["rows"], rows) if old.get("rows") else []
+            name = f"{code} задание {tasks.KINDS[k].replace(', ', '-')} {no}.docx"
+            files.append(str(tasks.write(sheet, t, base / name, no, ch, VERSION)))
+            out[k] = {"no": no, "rows": rows, "changes": ch}
+        return {"files": files, "folder": str(base), "issued": out}
+
+    def tasks_diff(self, model: dict, issued: dict) -> dict:
+        """Что изменилось в заданиях с последней выдачи."""
+        sheet = self._sheet(_model(model))
+        built = tasks.build(sheet, [k for k in issued if issued[k].get("rows")])
+        return {k: tasks.diff(issued[k]["rows"], t.rows()) for k, t in built.items()}
+
+    def changes(self, old: dict, new: dict) -> dict:
+        """Элементы, изменившиеся между двумя версиями проекта, — для облаков и журнала изменений."""
+        return tasks.changed_elements(self._sheet(_model(old)), self._sheet(_model(new)))
+
+    # ------------------------------------------------------------------ обновление программы
+    def update_check(self) -> dict:
+        return self._update(update.check)
+
+    def update_get(self, version: str) -> dict:
+        return self._update(lambda: update.download(version))
+
+    def update_run(self, version: str) -> dict:
+        return self._update(lambda: update.run(version))
+
+    @staticmethod
+    def _update(fn: Callable[[], dict]) -> dict:
+        try:
+            return fn()
+        except ValueError as exc:
+            raise UserError(str(exc), "net") from exc
 
     def export(self, model: dict, path: str) -> dict:
         """Схема DXF + спецификация XLSX + протокол проверок рядом, с одним именем."""
@@ -139,7 +203,7 @@ class Engine:
         if dxf.suffix.lower() != ".dxf":
             dxf = dxf.with_name(dxf.name + ".dxf")
         dxf.parent.mkdir(parents=True, exist_ok=True)
-        build_doc(sheet, self.lib_dxf).saveas(dxf)
+        build_doc(sheet, self.lib_dxf, album=True).saveas(dxf)
         stem = dxf.with_suffix("")
         xlsx = Path(f"{stem} спецификация.xlsx")
         write_xlsx(sheet.spec, xlsx, m, self.manifest.version)
@@ -205,7 +269,7 @@ class Engine:
         code = "".join(ch if ch.isalnum() or ch in ".-_" else "_" for ch in (m.project.code or "ИТП"))
         files: list[str] = []
         dxf = base / f"{code} схема.dxf"
-        build_doc(sheet, self.lib_dxf).saveas(dxf)
+        build_doc(sheet, self.lib_dxf, album=True).saveas(dxf)
         files.append(str(dxf))
         xlsx = base / f"{code} спецификация.xlsx"
         write_xlsx(sheet.spec, xlsx, m, self.manifest.version)
@@ -308,7 +372,9 @@ class Engine:
             raise UserError(f"Не удалось прочитать файл проекта: {exc}", "file") from exc
         if not isinstance(data, dict) or data.get("format") != FILE_FORMAT:
             raise UserError("Это не файл проекта ИТП-Конструктора.", "file")
-        return {"project": data["project"], "path": str(path)}
+        ver = str(data.get("app_version") or "")
+        return {"project": data["project"], "path": str(path), "app_version": ver,
+                "calc_changes": update.calc_changes(ver) if ver != VERSION else []}
 
     # ------------------------------------------------------------------ протокол
     def handle(self, req: dict) -> dict:
@@ -319,7 +385,11 @@ class Engine:
                                                     "export": self.export, "save": self.save, "open": self.open,
                                                     "questionnaires": self.questionnaires,
                                                     "import_questionnaires": self.import_questionnaires,
-                                                    "render": self.render, "report": self.report,
+                                                    "render": self.render, "page": self.page,
+                                                    "tasks_issue": self.tasks_issue, "tasks_diff": self.tasks_diff,
+                                                    "changes": self.changes, "update_check": self.update_check,
+                                                    "update_get": self.update_get, "update_run": self.update_run,
+                                                    "report": self.report,
                                                     "release": self.release,
                                                     "hx_select": self.hx_select, "hx_protocol": self.hx_protocol,
                                                     "parse_tu": self.parse_tu,
