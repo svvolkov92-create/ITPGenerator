@@ -55,7 +55,9 @@ const EXAMPLE = () => ({
   log: [],      // журнал правок версии
   versions: []  // утверждённые версии: данные на момент утверждения — для сравнения
 });
-const ROWS = {auto: 'Авто по формату', 1: 'В один ряд', 2: 'В два ряда (ГВС снизу)'};
+const ROWS = {auto: 'Авто по формату', compact: 'Компактная', 1: 'В один ряд', 2: 'В два ряда (ГВС снизу)'};
+const rowsKey = r => r === 3 ? 'compact' : String(r || 1);          // раскладка собранного листа → ключ ROWS
+const rowsName = r => ({compact: 'компактная раскладка', 1: 'в один ряд', 2: 'в два ряда'})[rowsKey(r)];
 const FORMATS = ['авто', 'А3', 'А2', 'А1', 'А0', 'А3×3', 'А3×4', 'А2×3', 'А2×4', 'А1×3'];
 /* у каждого шага свой режим окна по умолчанию; выбор инженера запоминается для шага */
 const MODE_DEF = {home: 'data', ready: 'data', object: 'split', circuits: 'split', gvs: 'split', check: 'data', scheme: 'split', calc: 'split', regimes: 'data', pick: 'split', room: 'data', pipes: 'data', docs: 'data'};
@@ -220,7 +222,7 @@ function drawPane() {
   $('#pFoot').innerHTML = g.state === 'ok' && S.statusMap
     ? `<span class="pill p-ok">подобрано ${sc('ok')}</span><span class="pill p-pre">предварительно ${sc('pre')}</span><span class="pill p-none">нет данных ${sc('none')}</span><a data-go="pick">Подбор</a>`
     : g.state === 'ok'
-    ? `<span>Шаблон <b style="color:var(--ink)">${esc(g.template)}</b></span><span>Формат ${esc(g.format || '—')}${g.rows === 2 ? ', в два ряда' : ''}</span><span>Элементов ${g.counts?.elements ?? '—'} · позиций ${g.counts?.positions ?? '—'}</span>
+    ? `<span>Шаблон <b style="color:var(--ink)">${esc(g.template)}</b></span><span>Формат ${esc(g.format || '—')}${g.rows > 1 ? `, ${rowsName(g.rows)}` : ''}</span><span>Элементов ${g.counts?.elements ?? '—'} · позиций ${g.counts?.positions ?? '—'}</span>
        <span>Проверки 7.4: <a data-go="check">${bad ? `ошибок ${bad}` : 'пройдены'}</a></span>${g.questionnaires ? `<span>Нужны опросные листы: <a data-go="pick">${g.questionnaires} поз.</a></span>` : ''}`
     : '';
 }
@@ -483,7 +485,7 @@ P.object = () => {
   </div></section>
   <section class="card"><h2>Лист схемы <small>основная надпись, ГОСТ Р 21.101 форма 3</small></h2><div class="cb">
   ${fld('Формат', `<select data-s="sheet.format">${opts(FORMATS, sh.format)}</select>`, 'in', 'авто — наименьший по ГОСТ 2.301, куда помещается схема')}
-  ${fld('Раскладка', `<select data-s="sheet.rows">${Object.entries(ROWS).map(([v, l]) => `<option value="${v}"${(sh.rows || 'auto') === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`, 'in', 'два ряда — ГВС под отоплением; авто — строятся оба варианта, берётся обычный для ИТП лист (А2, А2×3, А1), при равенстве — меньший')}
+  ${fld('Раскладка', `<select data-s="sheet.rows">${['auto', 'compact', '1', '2'].map(v => [v, ROWS[v]]).map(([v, l]) => `<option value="${v}"${(sh.rows || 'auto') === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`, 'in', 'компактная — ввод в одну линию с первым контуром, остальные ряды под ним; авто — компактная, если схема ложится на обычный для ИТП лист (А2, А1), иначе лучшая из трёх')}
   ${fld('Организация', txt('sheet.org', sh.org))}
   ${fld('Разработал', txt('sheet.dev', sh.dev))}
   ${fld('Проверил', txt('sheet.chk', sh.chk))}
@@ -1285,14 +1287,14 @@ const CMP_ROWS = [['Расход сетевой воды', 'т/ч', 'g_net', 2],
   ['Позиций спецификации', '', 'positions', 0], ['Элементов на схеме', '', 'elements', 0], ['Формат листа', '', 'format'], ['Замечаний расчёта', '', 'warnings', 0],
   ['Ошибок проверок схемы', '', 'checks_failed', 0], ['Опросных листов', '', 'questionnaires', 0]];
 function cmpOptions() {
-  const o = [['rows', 'Раскладка листа: один или два ряда'], ['gvs', 'Схема ГВС: одноступенчатая или двухступенчатая']];
+  const o = [['rows', 'Раскладка листа: компактная, один или два ряда'], ['gvs', 'Схема ГВС: одноступенчатая или двухступенчатая']];
   for (const c of D().circuits) o.push([`hx:${c.id}`, `Резервирование теплообменников ${c.id}`], [`pump:${c.id}`, `Насосы ${c.id}`]);
   return o;
 }
 function cmpVariants(what) {
   if (what === 'rows') {
-    const cur = String(S.gen.rows || 1);
-    return [['1', 'В один ряд'], ['2', 'В два ряда (ГВС снизу)']].map(([v, l]) => ({label: l, current: v === cur,
+    const cur = rowsKey(S.gen.rows);
+    return ['compact', '1', '2'].map(v => [v, ROWS[v]]).map(([v, l]) => ({label: l, current: v === cur,
       apply: d => { d.sheet.rows = v; }, accept: () => { D().sheet.rows = v; }}));
   }
   if (what === 'gvs') {
@@ -2142,7 +2144,7 @@ P.home = () => {
     ${kpi('ГВС, макс.', `${fmt(gvsQ(), 0)}${un('кВт')}`, d.gvs.zones === 2 ? 'две зоны' : 'одна зона', 'gvs')}
     ${kpi('Сетевая вода', Number.isFinite(sm.g_net) ? `${fmt(sm.g_net, 2)}${un('т/ч')}` : '—', 'расход в режиме Р1', 'calc')}
     ${kpi('Подбор', sp.length ? `${okN}${un('из ' + sp.length)}` : '—', g.questionnaires ? `опросных листов ${g.questionnaires}` : 'позиций спецификации', 'pick')}
-    ${kpi('Лист', esc(g.format || '—'), g.rows === 2 ? 'в два ряда' : 'в один ряд', 'scheme')}
+    ${kpi('Лист', esc(g.format || '—'), rowsName(g.rows), 'scheme')}
     ${kpi('Готовность', `${rdOk}${un('из ' + rd.length)}`, todo.length ? `осталось ${todo.length}` : 'можно выпускать', 'ready')}</div>
   <div class="grid2">
     <section class="card"><h2>Что осталось до выпуска <small><a class="lnk" data-go="ready">все пункты</a></small></h2>${todo.length ? todo.slice(0, 6).map(rdRow).join('')

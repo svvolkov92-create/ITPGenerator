@@ -34,14 +34,17 @@
 
     {"run": {"id": "r2", "pipe": "$net_ret", "flow": "forward",
       "start": {"port": "HX2.p_out"},
-      "legs": [{"dir": "L", "to_x": 6, "items": [{"tap": {"block": "ITP_TERMOMETR", "role": "ti"}}]}],
+      "legs": [
+        {"dir": "L", "to_x": 6, "riser": {"to_x": "$row_x"}, "items": [{"tap": {"block": "ITP_TERMOMETR", "role": "ti"}}]},
+        {"dir": "D", "to_y": "port:HX1.p_in", "if": "$riser"}
+      ],
       "end": {"junction": true}}},
 
     {"run": {"id": "r1", "pipe": "$net_ret", "flow": "forward",
       "start": {"port": "HX1.p_out"},
       "legs": [
-        {"dir": "L", "len": 6},
-        {"dir": "D", "len": 14},
+        {"dir": "L", "len": 6, "riser": false},
+        {"dir": "D", "len": 14, "riser": false},
         {"dir": "L", "to_x": 0, "items": [
           {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
           {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},

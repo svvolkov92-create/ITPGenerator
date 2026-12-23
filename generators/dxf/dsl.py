@@ -8,12 +8,17 @@
 Элементы участка: линейный блок (block), отвод с узлом на тройнике (tap), именованный узел
 для последующих присоединений (node), параллельная группа (parallel — резервные насосы).
 Шаг размещения и зазоры — параметры шаблона (layout): grid, gap_item, gap_tap.
+
+Компактная раскладка: магистрали идут не над модулями, а стояками слева от них (risers). Тогда модуль
+присоединяется к ним по горизонтали: спуск от магистрали и подъём к ней не строятся, а участок с ключом
+"riser" берёт из него свои значения (например, меньшую высоту спуска после теплообменника).
 """
 from __future__ import annotations
 
 import math
 import re
 from dataclasses import dataclass
+from itertools import pairwise
 
 from .drawing import Drawing, InsertP, PolyP, TextP, simplify
 from .geometry import DIRS, Placement, Point, Rect, add, angle_of, dot, mul, rnd, same, snap_up, sub
@@ -113,11 +118,13 @@ class Pen:
 
 class ModuleBuilder:
     def __init__(self, man: Manifest, mdef: dict, ctx: dict, mains: dict[str, float], layout: dict,
-                 instance: str, pipe_layer):
+                 instance: str, pipe_layer, risers: dict[str, float] | None = None, row_x: float = 0.0):
         self.man = man
         self.mdef = mdef
         self.ctx = Ctx(ctx)
         self.mains = mains                      # роль магистрали → y в координатах модуля
+        self.risers = risers                    # роль магистрали → x стояка (компактная раскладка)
+        self.row_x = row_x                      # правее всех стояков: отсюда начинаются элементы модуля
         self.L = layout
         self.instance = instance
         self.pipe_layer = pipe_layer            # код трубопровода → слой (создаёт недостающие)
@@ -125,7 +132,7 @@ class ModuleBuilder:
         self.groups: dict[str, tuple[BlockDef, list[Placement], dict]] = {}
         self.nodes: dict[str, tuple[Point, Point]] = {}
         self.run_ends: dict[str, tuple[Point, Point]] = {}
-        self.main_links: list[tuple[str, float, str]] = []
+        self.main_links: list[tuple[str, float, str]] = []      # (роль, x, вид); у стояков — (роль, y, вид)
         self.junctions: list[Point] = []
         self.grid = float(layout["grid"])
         self.gap = float(layout["gap_item"])
@@ -272,6 +279,9 @@ class ModuleBuilder:
         along = self.ctx.resolve(r.get("flow", "forward")) == "forward"
         start = r["start"]
         legs = [lg for lg in r["legs"] if self.ctx.truthy(lg)]
+        end = r.get("end", {})
+        if self.risers is not None:
+            start, legs, end = self._to_risers(start, legs, end)
         p0, clearance, start_dir = self._start(start, rid)
         first_dir = DIRS[legs[0]["dir"]]
         if start_dir is not None and not same(start_dir, first_dir):
@@ -297,8 +307,33 @@ class ModuleBuilder:
                 self._mid_node(leg, pen, d, target_s, rid)
                 pen.to(on_axis(leg_start, d, target_s))
             else:
-                self._finish(r.get("end", {}), pen, d, st, target_s, leg, rid, along)
+                self._finish(end, pen, d, st, target_s, leg, rid, along)
         self.run_ends[rid] = (pen.at, DIRS[legs[-1]["dir"]])
+
+    def _to_risers(self, start: dict, legs: list[dict], end: dict) -> tuple[dict, list[dict], dict]:
+        """Трубопровод модуля для присоединения к стоякам: без спуска от магистрали и подъёма к ней."""
+        assert self.risers is not None
+        legs = [{**lg, **lg.get("riser", {})} for lg in legs if lg.get("riser", True)]   # false — участка нет
+        if "main" in start:
+            role, down = start["main"], legs[0]
+            if down["dir"] not in "UD" or "to_y" not in down:
+                raise self._err("от магистрали трубопровод начинается вертикальным участком с to_y")
+            start = {"at": [self._riser(role), down["to_y"]], "riser": role}
+            legs = [{"dir": "R", "to_x": self.row_x}, *legs[1:]]
+        role = end.get("to_main") or end.get("riser")
+        if role:
+            if legs[-1]["dir"] in "UD":
+                legs = legs[:-1]
+            last = {k: v for k, v in legs[-1].items() if k != "len"}
+            legs = [*legs[:-1], {**last, "to_x": self._riser(role)}]
+            end = {"to_riser": role}
+        return start, legs, end
+
+    def _riser(self, role: str) -> float:
+        assert self.risers is not None
+        if role not in self.risers:
+            raise self._err(f"шаблон не назначил магистраль для роли {role}")
+        return self.risers[role]
 
     def _start(self, start: dict, rid: str) -> tuple[Point, float, Point | None]:
         if "main" in start:
@@ -318,6 +353,8 @@ class ModuleBuilder:
             return p, 0.0, None
         if "at" in start:
             p = self.point_expr(start["at"])
+            if "riser" in start:
+                self.main_links.append((start["riser"], p[1], "tap"))
             if "join_main" in start:
                 self.main_links.append((start["join_main"], p[0], "join"))
             return p, 0.0, None
@@ -369,6 +406,19 @@ class ModuleBuilder:
             pen.to((pen.at[0], y))
             pen.flush()
             self.main_links.append((end["to_main"], pen.at[0], "tap"))
+            return
+        if "to_riser" in end:
+            assert target_s is not None
+            if st.has_items and st.edge > self.row_x * d[0] and d[0] < 0:
+                raise self._err(f"трубопровод {rid}: элементы не помещаются до стояков")
+            pen.to(on_axis(pen.at, d, target_s))
+            pen.flush()
+            self.main_links.append((end["to_riser"], pen.at[1], "tap"))
+            return
+        if "feed_rows" in end:
+            assert target_s is not None
+            pen.to(on_axis(pen.at, d, target_s))
+            self._feed_rows(end, pen, rid)
             return
         if "feed_nodes" in end:
             self._feed_nodes(end, pen, d, st, rid)
@@ -532,6 +582,33 @@ class ModuleBuilder:
             bp.flush()
             self.junctions.append(rnd(node))
         pen.flush()
+
+    def _feed_rows(self, end: dict, pen: Pen, rid: str) -> None:
+        """Стояк с ответвлением к узлу каждого ряда: ответвление идёт под рядом и поднимается к узлу."""
+        rows = sorted(self.ctx.resolve(end["feed_rows"]), key=lambda r: -r[1])     # (узел, отметка ответвления)
+        if not rows:
+            raise self._err(f"трубопровод {rid}: нет узлов для присоединения")
+        x, y0 = pen.at
+        up = DIRS["U"]
+        ys = sorted({y0, *(y for _, y in rows)})
+        for a, b in pairwise(ys):
+            self.d.polys.append(PolyP([(x, a), (x, b)], pen.layer, "pipe", pen.code, {"module": self.instance}))
+        for y in ys:
+            ends = sum(1 for _, yb in rows if yb == y) + (y == y0) + (y > ys[0]) + (y < ys[-1])
+            if ends > 2:
+                self.junctions.append((x, y))
+        pen.flush()
+        for idx, (node, y) in enumerate(rows):
+            bp = Pen(self, pen.layer, pen.code, (x, y))
+            bp.to((node[0], y))
+            bst = LegState(edge=y)
+            for it in end.get("branch_items", []):
+                self._inline(it, bp, up, True, bst, {"branch": idx + 1})
+            if node[1] < bst.edge + self.gap:
+                raise self._err(f"трубопровод {rid}: ответвление {idx + 1} не помещается по высоте")
+            bp.to(node)
+            bp.flush()
+            self.junctions.append(rnd(node))
 
     # ------------------------------------------------------------------ группы оборудования
     def place_group(self, g: dict) -> None:

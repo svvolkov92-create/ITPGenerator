@@ -31,13 +31,17 @@ def test_manual_shifts_survive_rebuild():
     assert len(mv) == len(r["movable"])                           # идентификаторы не повторяются
     lead = next(k for k in mv if k.startswith("leader:C1.hx"))
     m = model()
-    m["scheme"]["shifts"] = {lead: [20, 30], "module:C2": [30, -10], "label:C1.ss.end": [5, -6], "module:C1": [-50, 40]}
+    m["scheme"]["shifts"] = {lead: [12, 16], "module:C2": [30, -10], "label:C1.ss.end": [5, -6], "module:C1": [-50, 40]}
     r2 = ENGINE.generate(m)
     mv2 = {x["id"]: x for x in r2["movable"]}
     assert r2["checks_ok"]
-    assert mv2[lead]["base"] == [20, 30] and mv2[lead]["moved"]
-    assert mv2["module:C2"]["box"][0] == pytest.approx(mv["module:C2"]["box"][0] + 30)
-    assert mv2["module:C1"]["box"] == mv["module:C1"]["box"]      # влево и вверх модуль не уходит
+    assert mv2[lead]["base"] == [12, 16] and mv2[lead]["moved"]
+    valve = {k: next(e["rect"][0] for e in x["pick"]["elements"] if e["key"] == "C2.reg_valve")
+             for k, x in (("a", r), ("b", r2))}
+    assert valve["b"] == pytest.approx(valve["a"] + 30)           # оборудование уехало, врезка в стояк осталась
+    up = 0 if r2["format"] == r["format"] else r2["pick"]["view"]["h"] - r["pick"]["view"]["h"]    # лист мог стать выше
+    x0, y0, x1, y1 = mv["module:C1"]["box"]
+    assert mv2["module:C1"]["box"] == pytest.approx([x0, y0 + up, x1, y1 + up])     # влево и вверх модуль не уходит
     dx = mv2["label:C1.ss.end"]["box"][0] - mv["label:C1.ss.end"]["box"][0]
     assert dx == pytest.approx(5, abs=0.1)
 

@@ -4,7 +4,7 @@ import pytest
 from conftest import ROOT, load_model
 
 from generators.dxf import hydraulics
-from generators.dxf.assemble import build_sheet
+from generators.dxf.assemble import COMPACT, build_sheet
 from generators.dxf.pickmap import pick_map
 from generators.dxf.sheetformat import FORMATS, STAMP_H, STAMP_W, by_name
 
@@ -107,4 +107,4 @@ def test_two_rows(ex):
 
 def test_auto_rows_prefers_usual_formats():
     s = build_sheet(load_model(ROOT / "examples" / "example_2zones_booster_itp.json"), ROOT)
-    assert s.rows == 2 and s.format.name in ("А1", "А2×3", "А2")
+    assert s.rows == COMPACT and s.format.name == "А1"

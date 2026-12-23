@@ -139,7 +139,7 @@ class Gvs(_Open):
 class Scheme(_Open):
     template: str                       # результат модуля выбора схемы (ТЗ 4)
     sheet_format: str = "auto"          # формат листа по ГОСТ 2.301 («А1», «А2×3» …) или auto
-    rows: Literal["auto", "1", "2"] = "auto"   # модули в один ряд, в два ряда (ГВС снизу) или авто по формату
+    rows: Literal["auto", "1", "2", "compact"] = "auto"   # раскладка листа (assemble.LAYOUTS)
     album: bool = False                 # комплект листов в одном DXF: общие данные, схема, спецификация, план
     # ручная правка положения, мм: «leader:ключ#n» — полка относительно острия, «label:…» и «module:…» — сдвиг
     shifts: dict[str, tuple[float, float]] = Field(default_factory=dict)

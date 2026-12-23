@@ -26,7 +26,7 @@
       "start": {"port": "HX.p_out"},
       "legs": [
         {"dir": "L", "len": "$hx_side"},
-        {"dir": "D", "to_y": "below:HX:12"},
+        {"dir": "D", "to_y": "below:HX:12", "riser": {"len": 10}},
         {"dir": "L", "to_x": 4, "items": [
           {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
           {"block": "ITP_KRAN_SHAR", "role": "pr_valve"}

@@ -19,6 +19,8 @@ FORMATS: list[tuple[str, float, float]] = [
     ("А1×3", 1783, 841), ("А2×5", 2102, 594), ("А1×4", 2378, 841), ("А0×2", 1682, 1189), ("А0×3", 2523, 1189),
 ]
 FORMATS.sort(key=lambda f: f[1] * f[2])
+# форматы, на которых мастерская обычно выпускает ИТП: при «авто» берутся первыми, остальные — если не вошло
+PREFERRED_FORMATS = {"А3", "А2", "А1", "А2×3"}
 FRAME_L, FRAME_O = 20.0, 5.0          # отступ рамки слева и с остальных сторон
 STAMP_W, STAMP_H = 185.0, 55.0
 MARGIN = 3.0                          # от рамки до схемы
@@ -74,7 +76,7 @@ def choose(content: Rect, rects: list[Rect], segs: list[tuple], wanted: str | No
             msg = f"схема не помещается на формат {f.name} — выбран больший"
     else:
         msg = ""
-    for name, w, h in FORMATS:
+    for name, w, h in sorted(FORMATS, key=lambda f_: f_[0] not in PREFERRED_FORMATS):
         f = SheetFormat(name, w, h)
         shift = fits(f, content, rects, segs)
         if shift:
