@@ -478,3 +478,5 @@ svg.chart{width:100%;max-width:760px;height:auto;display:block;font-family:inher
 .link:disabled{opacity:.45;cursor:not-allowed}
 @media (max-width:1100px){.hg,.vg{grid-template-columns:minmax(0,1fr)}}
 .work.split.right #pMods{max-width:120px}
+/* 0.17: карточка параметров — только у выбранного элемента */
+aside.card2[hidden],.pane:not(.carded) .cres{display:none}.taph{flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12.5px;color:var(--mut)}.pane.carded .taph,.right .taph{visibility:hidden}.right .ph2{gap:6px}

@@ -237,9 +237,11 @@ function renderCard() {
   const el = $('#card'), sel = view._sel;
   if (el.contains(document.activeElement) && document.activeElement.matches('input') && el._sel === sel?.key) return;   // правка подбора в карточке
   el._sel = sel?.key;
+  const was = !el.hidden;
+  el.hidden = !sel; $('.pane').classList.toggle('carded', !!sel);
   if (!sel) {
-    el.innerHTML = `<div class="empty"><b>Параметры элемента</b><br>Щёлкните элемент на схеме — здесь появятся его расчётные и подобранные параметры с источниками. Расчётные подсвечены; наведите на значение — формула.<br><br>
-      <span class="legend">${['calc', 'pre', 'tu', 'cfg', 'pick', 'none'].map(chip).join('')}</span></div>`;
+    el.innerHTML = '';
+    if (was) { if (S.zoom < 1) setZoom(1); else updMini(); }
     return;
   }
   const spec = sel.type === 'el' && sel.e.pos ? S.gen.spec.find(r => String(r.pos) === sel.e.pos) : null;
@@ -247,6 +249,17 @@ function renderCard() {
   el.querySelector('[data-pk-x]').onclick = () => { view._sel = null; renderCard(); overlays(); };
   bindQuickEdit(el, spec);
   el.querySelectorAll('[data-act]').forEach(b => { b.onclick = () => cardAct(b.dataset.act, sel, spec); });
+  if (!was) { revealSel(sel); updMini(); }
+}
+/** Карточка сужает окно схемы, но не лист: масштаб от щелчка не прыгает. */
+view._baseW = () => view.clientWidth + $('#card').offsetWidth;
+const fitZoom = () => view.clientWidth / view._baseW();
+/** Выбранное не должно оказаться под открывшейся карточкой. */
+function revealSel(sel) {
+  const svg = view.querySelector('svg'), v = S.gen.pick?.view;
+  if (!svg || !v) return;
+  const right = ((sel.type === 'el' ? sel.rect[2] : sel.x) - v.x0) / v.w * svg.getBoundingClientRect().width + 24;
+  if (right > view.scrollLeft + view.clientWidth) view.scrollLeft = right - view.clientWidth;
 }
 /** Переходы из карточки: строка спецификации, контур, подбор, опросные листы, замечание. */
 function cardActions(sel, spec) {
@@ -1672,7 +1685,7 @@ $('#bSend').onclick = () => {
   S.cur = snap();
   S.dirty = true; render();
 };
-document.querySelectorAll('[data-zoom]').forEach(b => { b.onclick = () => setZoom(SchemeView.step(S.zoom, +b.dataset.zoom)); });
+document.querySelectorAll('[data-zoom]').forEach(b => { b.onclick = () => { const k = +b.dataset.zoom; setZoom(!k || k < 0 && S.zoom <= 1 ? fitZoom() : SchemeView.step(S.zoom, k)); }; });
 SchemeView.panZoom(view, () => S.zoom, setZoom);
 if (TAURI?.window?.getCurrentWindow) {
   const w = TAURI.window.getCurrentWindow();

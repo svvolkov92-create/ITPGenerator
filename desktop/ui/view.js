@@ -20,7 +20,7 @@ const SchemeView = (() => {
         host.insertAdjacentHTML('afterbegin', g.svg); host.dataset.svgAt = String(g.at);
       }
       const svg = host.querySelector('svg');
-      if (svg) { svg.removeAttribute('height'); svg.style.width = Math.max(200, host.clientWidth * zoom - 2) + 'px'; svg.style.height = 'auto'; }
+      if (svg) { svg.removeAttribute('height'); svg.style.width = Math.max(200, (host._baseW ? host._baseW() : host.clientWidth) * zoom - 2) + 'px'; svg.style.height = 'auto'; }
       if (host._sel) host._sel = resolve(g, host._sel);       // после пересборки — тот же элемент с новыми данными
       if (!host._onPick) showCard(host);
       host._after?.();
