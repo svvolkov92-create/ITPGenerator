@@ -173,6 +173,7 @@ def run_checks(sheet: Sheet, dxf_path: Path | None = None) -> Protocol:
             scheme_pos.add(pos)
     errs += [f"позиция {p} спецификации отсутствует на схеме" for p in sorted(spec_pos - scheme_pos, key=int)]
     leader_pos = {i.attrs.get("POS") for i in sheet.leaders.inserts} | {t.text for t in sheet.leaders.texts}
+    leader_pos |= {t.text for t in full.texts if t.meta.get("kind") == "position"}
     inside_pos = {i.attrs.get("POS") for i in full.inserts if man.block(i.block).pos_inside}
     errs += [f"позиция {p} без выноски" for p in sorted(scheme_pos - leader_pos - inside_pos - {""},
                                                        key=lambda s: int(s or 0))]

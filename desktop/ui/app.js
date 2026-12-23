@@ -56,6 +56,11 @@ const EXAMPLE = () => ({
   versions: []  // утверждённые версии: данные на момент утверждения — для сравнения
 });
 const ROWS = {auto: 'Авто по формату', compact: 'Компактная', 1: 'В один ряд', 2: 'В два ряда (ГВС снизу)'};
+// оформление линий схемы: ключ модели → заголовок и варианты
+const LINE_STYLES = {
+  signals: ['Линии автоматики', {numbers: 'С разрывом, по номерам (ГОСТ 21.408)', lines: 'Сплошные до щита'}],
+  crossings: ['Пересечения труб', {gap: 'Разрыв', arc: 'Дуга', cross: 'Крест, без изменений'}]};
+const lineStyle = (k, sh = D().sheet) => LINE_STYLES[k][1][sh[k]] ? sh[k] : Object.keys(LINE_STYLES[k][1])[0];
 const rowsKey = r => r === 3 ? 'compact' : String(r || 1);          // раскладка собранного листа → ключ ROWS
 const rowsName = r => ({compact: 'компактная раскладка', 1: 'в один ряд', 2: 'в два ряда'})[rowsKey(r)];
 const FORMATS = ['авто', 'А3', 'А2', 'А1', 'А0', 'А3×3', 'А3×4', 'А2×3', 'А2×4', 'А1×3'];
@@ -120,7 +125,8 @@ function toModel() {
     gvs: {q_max_kw: d.gvs.qmax, q_avg_kw: d.gvs.qavg, t_hot: d.gvs.th, t_cold_winter: d.gvs.tcw, t_cold_summer: d.gvs.tcs, circ_pump_redundancy: MAP.pump[d.gvs.circPump],
       q_circ_kw: d.gvs.circ, q_includes_circ: !!d.gvs.inclCirc, h_cold_m: d.gvs.hcw, h_cold_max_m: d.gvs.hcwMax || null, h_required_m: d.gvs.hreq,
       zone2: d.gvs.zones === 2 ? zone2Model(d.gvs.z2) : null},
-    scheme: {template: templateId(), sheet_format: d.sheet.format === 'авто' ? 'auto' : d.sheet.format, rows: d.sheet.rows || 'auto', album: d.sheet.album !== false, shifts: d.shifts || {}},
+    scheme: {template: templateId(), sheet_format: d.sheet.format === 'авто' ? 'auto' : d.sheet.format, rows: d.sheet.rows || 'auto',
+      signals: lineStyle('signals', d.sheet), crossings: lineStyle('crossings', d.sheet), album: d.sheet.album !== false, shifts: d.shifts || {}},
     meters: d.meters || [], room: d.room || null, pipe_len: d.pipeLen || {},
     revisions: (d.revisions || []).map(({no, doc, date, keys, text}) => ({no, doc: doc || '', date: date || '', keys: keys || [], text: text || ''})),
     calc: {v_max: cf.v, dp_valve_kpa: cf.dpValve, dp_hx_kpa: cf.dpHx, dp_itp_kpa: cf.dpItp, auth_min: cf.auth, hx_k: cf.k, hx_reserve_pct: cf.z, hx_port_v: cf.portV,
@@ -486,6 +492,7 @@ P.object = () => {
   <section class="card"><h2>Лист схемы <small>основная надпись, ГОСТ Р 21.101 форма 3</small></h2><div class="cb">
   ${fld('Формат', `<select data-s="sheet.format">${opts(FORMATS, sh.format)}</select>`, 'in', 'авто — наименьший по ГОСТ 2.301, куда помещается схема')}
   ${fld('Раскладка', `<select data-s="sheet.rows">${['auto', 'compact', '1', '2'].map(v => [v, ROWS[v]]).map(([v, l]) => `<option value="${v}"${(sh.rows || 'auto') === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`, 'in', 'компактная — ввод в одну линию с первым контуром, остальные ряды под ним; авто — компактная, если схема ложится на обычный для ИТП лист (А2, А1), иначе лучшая из трёх')}
+  ${Object.entries(LINE_STYLES).map(([k, [t, vs]]) => fld(t, `<select data-s="sheet.${k}">${Object.entries(vs).map(([v, l]) => `<option value="${v}"${lineStyle(k) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`, 'in')).join('')}
   ${fld('Организация', txt('sheet.org', sh.org))}
   ${fld('Разработал', txt('sheet.dev', sh.dev))}
   ${fld('Проверил', txt('sheet.chk', sh.chk))}
@@ -1602,7 +1609,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-refs="cfg"]') && S.step !== 'calc') { hideTip(); go('calc'); }
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { $('#dX').click(); closeMenu(); closeCmd(); closeModal(); hideTip(); $('#layMenu').classList.remove('open'); if (S.spot) { S.spot = false; S.modOn = null; drawMods(); overlays(); } }
+  if (e.key === 'Escape') { $('#dX').click(); closeMenu(); closeCmd(); closeModal(); hideTip(); $('#layMenu').classList.remove('open'); $('#styMenu').classList.remove('open'); if (S.spot) { S.spot = false; S.modOn = null; drawMods(); overlays(); } }
   if (e.ctrlKey && !e.altKey) {
     const k = e.key.toLowerCase(), inText = e.target.matches?.('input:not([type=checkbox]),textarea');
     if (k === 'k' || k === 'л') { e.preventDefault(); openCmd(); return; }
@@ -1748,6 +1755,17 @@ async function setLayers(list) {
 $('#bLay').onclick = e => { e.stopPropagation(); $('#layMenu').classList.toggle('open'); };
 $('#layList').onchange = e => { const k = e.target.dataset.lay; if (k) toggleLayer(k); };
 document.addEventListener('click', e => { if (!e.target.closest('#layMenu')) $('#layMenu').classList.remove('open'); });
+
+/* ---------- оформление линий: меняет чертёж, а не только просмотр ---------- */
+function drawLineStyles() {
+  const off = approved() ? ' disabled' : '';
+  $('#styList').innerHTML = Object.entries(LINE_STYLES).map(([k, [t, vs]]) => `<div class="sub lyn">${t}</div>`
+    + Object.entries(vs).map(([v, l]) => `<label class="lyr"><input type="radio" name="sty-${k}" value="${v}"${lineStyle(k) === v ? ' checked' : ''}${off}> ${l}</label>`).join('')).join('')
+    + `<div class="sub lyn">${off ? 'Версия утверждена, правка закрыта.' : 'Попадает в DXF и на печать.'}</div>`;
+}
+$('#bSty').onclick = e => { e.stopPropagation(); drawLineStyles(); $('#styMenu').classList.toggle('open'); };
+$('#styList').onchange = e => { D().sheet[e.target.name.slice(4)] = e.target.value; touch(true); };
+document.addEventListener('click', e => { if (!e.target.closest('#styMenu')) $('#styMenu').classList.remove('open'); });
 
 /* ---------- схема справа или снизу, граница перетаскивается; запоминается для шага ---------- */
 function orient(st = S.step) { return UI.split?.[st]?.o || (innerWidth >= 1680 ? 'right' : 'bottom'); }

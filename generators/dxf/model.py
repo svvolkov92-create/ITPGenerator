@@ -140,6 +140,8 @@ class Scheme(_Open):
     template: str                       # результат модуля выбора схемы (ТЗ 4)
     sheet_format: str = "auto"          # формат листа по ГОСТ 2.301 («А1», «А2×3» …) или auto
     rows: Literal["auto", "1", "2", "compact"] = "auto"   # раскладка листа (assemble.LAYOUTS)
+    signals: Literal["numbers", "lines"] = "numbers"      # линии связи: с разрывом под номерами или сплошные
+    crossings: Literal["gap", "arc", "cross"] = "gap"     # пересечение труб: разрыв, дуга или без изменений
     album: bool = False                 # комплект листов в одном DXF: общие данные, схема, спецификация, план
     # ручная правка положения, мм: «leader:ключ#n» — полка относительно острия, «label:…» и «module:…» — сдвиг
     shifts: dict[str, tuple[float, float]] = Field(default_factory=dict)

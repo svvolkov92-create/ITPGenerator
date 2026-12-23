@@ -10,7 +10,7 @@ from typing import Any
 
 import numpy as np
 
-from . import album, fontmetrics, piping, roomplan
+from . import album, fontmetrics, piping, roomplan, signals
 from .analysis import Analysis, analyse
 from .calcparams import Hydro, element_calc, f
 from .drawing import Drawing, InsertP, PolyP, TextP
@@ -206,8 +206,8 @@ _ROWS_CHOICE: dict[str, int] = {}
 def _layout_signature(model: ProjectModel) -> str:
     """Состав схемы, от которого зависит ширина рядов: модули, резервирование, зоны ГВС, формат."""
     g = model.gvs
-    return json.dumps([model.scheme.template, model.scheme.sheet_format, model.tech_conditions.rdd,
-                       model.tech_conditions.rdd_place,
+    return json.dumps([model.scheme.template, model.scheme.sheet_format, model.scheme.signals,
+                       model.tech_conditions.rdd, model.tech_conditions.rdd_place,
                        [(c.type, c.connection, c.hx_redundancy, c.pump_redundancy, c.pipes, len(c.name) // 12)
                         for c in model.circuits],
                        bool(g), g and g.zone2 is not None, g and g.zone2 and g.zone2.booster,
@@ -248,6 +248,7 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
         _compact(sheet, root, mains)
     else:
         _rows(sheet, root, mains, y_mod)
+    numbered = model.scheme.signals == "numbers"
     # автоматика и учёт: устройства над магистралями
     _place_automation(sheet, mains)
     apply_equipment(sheet.d, model)
@@ -260,8 +261,12 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
         t.pos = rnd((t.pos[0] + lx, t.pos[1] + ly))
     # шаг 6: импульсные и сигнальные линии
     _route_lines(sheet)
+    if numbered:
+        signals.number_lines(sheet)
     # шаг 10: таблица параметров и примечания
     _parameter_table(sheet)
+    if numbered:
+        signals.place_strip(sheet)
     # шаг 8: позиции по спецификации
     sheet.spec = build_spec(sheet.d, man)
     if sheet.pipes:
@@ -654,13 +659,18 @@ def _place_automation(sheet: Sheet, mains: dict) -> None:
     man, auto = sheet.man, sheet.template.get("automation", {})
     y_top = max(m["y"] for m in mains.values())
     grid = sheet.layout["grid"]
+    numbered = sheet.model.scheme.signals == "numbers"
+    box = sheet.boxes["inlet"][0]
 
     def put(block: str, port: str, at: Point, role: str, inst: str, attrs: dict, sig: str | None = None):
+        key = f"{inst}.{role}"
         bd = man.block(block)
-        pl = bd.insert_for(port, rnd(at), 0)
+        pl = Placement(rnd((box.x0 + 2, y_top - 14))) if numbered else bd.insert_for(port, rnd(at), 0)
         a = {t["tag"]: str(t.get("default", "")) for t in bd.attributes}
         a.update(attrs)
-        meta = {"module": inst, "role": role, "key": f"{inst}.{role}", "device": True}
+        if numbered:                    # место в прямоугольнике внизу листа даст signals.place_strip
+            inst = "AUTO"
+        meta = {"module": inst, "role": role, "key": key, "device": True, "in_strip": numbered}
         if sig:
             meta["sig_to"] = sig
         ins = InsertP(block, pl, a, meta)
@@ -679,19 +689,21 @@ def _place_automation(sheet: Sheet, mains: dict) -> None:
         y_ctl = y_top + auto["controller"]["dy"]
         if sheet.rows == COMPACT:       # щит — под вводом и подпиткой, между рядами: линии связи короче
             low = min(r.y0 for k, r in sheet.module_boxes.items() if k in ("INLET", "MU"))
-            y_ctl = math.floor((low - 24) / grid) * grid
+            y_ctl = math.floor((low - (0 if numbered else 24)) / grid) * grid
             left = snap_up(sheet.d.bounds(man).x0, 1)
             right = min(x for x, _ in (p.points[0] for p in sheet.d.polys if p.meta.get("riser"))) - (
                 sheet.layout["riser_step"] if "MU" in sheet.module_boxes else 0.0)
             x = snap_up(right - 60, grid)
-            sheet.side = Rect(left, y_ctl - 1000, right - 4, y_ctl - 18)
+            sheet.side = Rect(left, y_ctl - 1000, right - 4, y_ctl - (8 if numbered else 18))
         put("ITP_KONTROLLER", "sig", (x, y_ctl), "controller", "AUTO",
             {"KONTUR": "Автоматика"})
         if auto.get("outdoor_sensor"):
             s = put("ITP_DATCHIK", "in", (x - 34, y_ctl - 6), "te_outdoor", "AUTO",
                     {"TAG": "TE", "NAIM": "Датчик температуры наружного воздуха", "KONTUR": "Автоматика"},
                     sig="controller")
-            sheet.d.texts.append(TextP("наружный воздух", (s.pl.insert[0], s.pl.insert[1] - 2.5), 2.5, "TC"))
+            if not numbered:
+                sheet.d.texts.append(TextP("наружный воздух", (s.pl.insert[0], s.pl.insert[1] - 2.5), 2.5,
+                                           "TC"))
 
 
 def _routing_grid(sheet: Sheet) -> Grid:
@@ -766,6 +778,8 @@ def _route_lines(sheet: Sheet) -> None:
             g.mark_line(_simplify(pts), "signal")
             g.mark_point(path[-1])
 
+    if sheet.model.scheme.signals == "numbers":
+        return
     # сигнальные линии: к тепловычислителю и к контроллеру
     for target_block, target in (("ITP_TEPLOVYCH", "heatmeter"), ("ITP_KONTROLLER", "controller")):
         dst = next((i for i in sheet.d.inserts if i.block == target_block), None)
@@ -918,6 +932,12 @@ def _parameter_table(sheet: Sheet) -> None:
         notes.append(f"Условные проходы (DN) — предварительные, по скорости воды не более {fmt(m.calc.v_max)} м/с "
                      "(внутренний диаметр стальных труб по ГОСТ 3262 и ГОСТ 10704); уточняются гидравлическим "
                      "расчётом.")
+    if m.scheme.signals == "numbers":
+        notes.append("Линии связи показаны с разрывом: одинаковые цифры — у прибора и над прямоугольниками щитов. "
+                     "Вдоль линий — предельные рабочие значения (ГОСТ 21.408-2013, п. 5.3.6.4, 5.3.6.5).")
+    if m.scheme.crossings != "cross":
+        notes.append("Пересечение трубопроводов без соединения показано "
+                     + ("разрывом" if m.scheme.crossings == "gap" else "дугой") + ", соединение — точкой.")
     dep = [c for c in m.circuits if not c.independent]
     if dep:
         notes.append("Присоединение контуров " + ", ".join(

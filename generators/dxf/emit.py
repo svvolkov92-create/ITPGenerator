@@ -10,7 +10,7 @@ import ezdxf
 from ezdxf.document import Drawing as DxfDocument
 from ezdxf.enums import MTextEntityAlignment, TextEntityAlignment
 
-from . import fontmetrics
+from . import crossings, fontmetrics
 from .album import offsets
 from .assemble import Sheet
 from .drawing import Drawing
@@ -64,7 +64,7 @@ def build_doc(sheet: Sheet, lib_dxf: Path, album: bool = False) -> DxfDocument:
     album — все листы комплекта (если он включён в проекте), иначе только схема."""
     doc = _new_doc(sheet, lib_dxf)
     msp = doc.modelspace()
-    full = sheet.all
+    full = crossings.redraw(sheet.all, sheet.model.scheme.crossings)
     full.extend(sheet.marks)
     full.extend(sheet.frame)
     if not (album and sheet.pages):

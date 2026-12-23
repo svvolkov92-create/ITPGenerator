@@ -58,6 +58,8 @@ class TextP:
         x, y = self.pos
         hx = {"L": (0, w), "R": (-w, 0), "C": (-w / 2, w / 2)}[self.align[1]]
         vy = {"M": (-h / 2, h / 2), "B": (0, h), "T": (-h, 0)}[self.align[0]]
+        if self.meta.get("rotation") == 90:
+            return Rect(x - vy[1], y + hx[0], x - vy[0], y + hx[1])
         return Rect(x + hx[0], y + vy[0], x + hx[1], y + vy[1])
 
 

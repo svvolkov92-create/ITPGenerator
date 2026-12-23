@@ -166,6 +166,7 @@ tr.sec td{background:var(--sf2);font-weight:600}
 .ph2{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--ln);flex-wrap:wrap}
 .ph2 h2{font-size:14px}
 .hint{font-size:12.5px;color:var(--mut)}
+.ph2 .hint{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
 .st{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut);white-space:nowrap}
 .st i{width:8px;height:8px;border-radius:50%;background:var(--ok)}
 .st.busy i{background:var(--acc);animation:pulse 1s infinite}.st.err i{background:var(--err)}.st.stale i{background:var(--wrn)}

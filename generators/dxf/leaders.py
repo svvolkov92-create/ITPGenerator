@@ -169,7 +169,7 @@ def place_leaders(d: Drawing, man: Manifest, obstacles: Obstacles, warnings: lis
     # Одинаковые элементы резервных веток (второй насос, второй теплообменник, ответвления подпитки)
     # номер позиции не повторяют: он указан у первой ветки (повтор допускается, но не обязателен).
     counted = [i for i in d.inserts if man.block(i.block).counted and i.attrs.get("POS")
-               and not man.block(i.block).pos_inside]
+               and not man.block(i.block).pos_inside and not i.meta.get("in_strip")]     # там позиция — рядом
     targets = [i for i in counted
                if max(i.meta.get("parallel", 1), i.meta.get("unit", 1), i.meta.get("branch", 1)) == 1]
     named = {i.attrs["POS"] for i in targets}
