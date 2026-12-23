@@ -1,0 +1,62 @@
+"""Настройки мастерской: хранение, проверка значений, состав комплекта выпуска."""
+import json
+
+import pytest
+from conftest import ROOT
+
+from itp_engine.core import Engine, UserError
+
+EX = ROOT / "examples" / "example_2circ_gvs2_nodata.json"
+
+
+@pytest.fixture(scope="module")
+def eng():
+    return Engine(ROOT)
+
+
+@pytest.fixture(autouse=True)
+def userdir(tmp_path, monkeypatch):
+    monkeypatch.setenv("ITP_USER_DIR", str(tmp_path / "user"))
+    return tmp_path / "user"
+
+
+def test_settings_round_trip(eng):
+    first = eng.settings_get()
+    assert first["values"] == {"cfg": {}, "sheet": {}, "release": {}, "pick": {}} and not first["error"]
+    assert first["about"]["hx"] == 34 and first["about"]["pumps"] == 161 and first["about"]["valves"] == 19
+    values = {"cfg": {"v": 1.0}, "sheet": {"org": "ООО ПМ «Тандем»", "album": False}, "release": {"dir": "D:\\Выпуск"},
+              "pick": {"pump": "CNP"}}
+    eng.settings_put(values)
+    assert eng.settings_get()["values"] == values
+
+
+@pytest.mark.parametrize("bad", [{"cfg": {"v": "быстро"}}, {"cfg": {"v": True}}, {"sheet": {"org": 5}},
+                                 {"cfg": [1]}, []])
+def test_bad_values_are_refused(eng, userdir, bad):
+    with pytest.raises(UserError):
+        eng.settings_put(bad)
+    assert not (userdir / "settings.json").exists()
+
+
+def test_unknown_group_is_dropped(eng):
+    assert "secret" not in eng.settings_put({"secret": {"a": 1}, "cfg": {"v": 1.1}})["values"]
+
+
+def test_broken_file_does_not_block(eng, userdir):
+    userdir.mkdir(exist_ok=True)
+    (userdir / "settings.json").write_text("{", encoding="utf-8")
+    r = eng.settings_get()
+    assert "settings.json" in r["error"] and r["values"]["cfg"] == {}
+
+
+def test_release_parts(eng, tmp_path):
+    model = json.loads(EX.read_text(encoding="utf-8"))
+
+    def names(skip):
+        r = eng.release(model, {"a": 1}, str(tmp_path), "к" + str(len(skip)), skip)
+        return " ".join(f.rsplit("/", 1)[-1] for f in r["files"])
+    full, short = names([]), names(["report", "protocols", "questionnaires", "project"])
+    for part in ("записка", "подбора ТО", "подбора насосов", "подбора клапанов", "опросные", ".itp"):
+        assert part in full and part not in short
+    for part in ("схема.dxf", "спецификация.xlsx", "проверки"):
+        assert part in short

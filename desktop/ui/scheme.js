@@ -5,6 +5,13 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const TAURI = window.__TAURI__;
+// тема та же, что в главном окне: настройка общая, меняется сразу в обоих
+function applyTheme() {
+  let ui = {}; try { ui = JSON.parse(localStorage.getItem('itp-ui') || '{}'); } catch { /* настройка недоступна — как в Windows */ }
+  for (const k of ['theme', 'accent']) if (ui[k]) document.documentElement.dataset[k] = ui[k]; else delete document.documentElement.dataset[k];
+}
+applyTheme();
+window.addEventListener('storage', e => { if (e.key === 'itp-ui') applyTheme(); });
 const view = $('#sView');
 let g = {state: 'start', svg: '', msg: 'Ожидание данных от главного окна…|', at: 0};
 let zoom = 1;

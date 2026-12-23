@@ -50,7 +50,7 @@ const EXAMPLE = () => ({
   room: null,       // помещение ИТП: размеры, двери, ввод, препятствия, правка расстановки
   revisions: [],    // изменения после выпуска: облака на схеме и графы основной надписи
   tasks: {},        // выданные задания смежникам: раздел → {no, at, rows}
-  sheet: {format: 'авто', rows: 'auto', album: true, org: 'ООО ПМ «Тандем»', dev: '', chk: '', nk: '', gip: ''},
+  sheet: {format: 'авто', rows: 'auto', album: true, signals: 'numbers', crossings: 'gap', org: 'ООО ПМ «Тандем»', dev: '', chk: '', nk: '', gip: ''},
   review: [],   // замечания ГИП: к полю или элементу схемы, статусы open / fixed / accepted
   log: [],      // журнал правок версии
   versions: []  // утверждённые версии: данные на момент утверждения — для сравнения
@@ -950,6 +950,7 @@ const ACTIONS = () => [
   ['Мастер нового проекта', '', FILE.wizard], ['ТУ из PDF…', '', () => tuFromPdf()], ['Сохранить как шаблон…', '', saveTemplate],
   ['Каталог оборудования мастерской…', '', openCatalog], ['Расчётная записка…', '', doReport], ['Протокол подбора теплообменников…', '', doHxProtocol], ['Протокол подбора насосов…', '', doPmpProtocol], ['Выпустить комплект…', '', doRelease],
   ['Задания смежникам', '', () => go('docs')], ['Правка положения на схеме', '', toggleMove], ['Проверить обновление программы', '', () => updCheck(true)],
+  ['Настройки', 'Ctrl+,', () => openSettings()], ['Темы и оформление', '', () => openSettings('Темы и оформление')], ['О программе', '', () => openSettings('О программе')],
   ['Готовность к выпуску', '', () => go('ready')], [orient() === 'right' ? 'Схема снизу' : 'Схема справа', '', toggleOrient],
   ...LAYERS.map(([k, l]) => [`${S.hidden.includes(k) ? 'Показать' : 'Скрыть'} на схеме: ${l}`, '', () => toggleLayer(k)])];
 function paletteItems() {
@@ -962,7 +963,8 @@ function paletteItems() {
     const tags = new Set();
     for (const e of S.gen.pick.elements) if (e.tag && !tags.has(e.tag)) { tags.add(e.tag); it.push({kind: 'Прибор', title: `${e.tag} · ${e.title}`, sub: e.kontur, run: () => selectPos(e.pos)}); }
   }
-  for (const f of fieldIndex()) it.push({kind: 'Поле', title: f.label, sub: STEP_NAME[f.step], run: () => focusField(f)});
+  for (const x of SET_ALL) if (!x.about) it.push({kind: 'Настройка', title: x.n, sub: x.s, run: () => openSettings(x.s, x.n)});
+  for (const f of fieldIndex()) if (!f.path?.startsWith('cfg.') && !f.path?.startsWith('sheet.')) it.push({kind: 'Поле', title: f.label, sub: STEP_NAME[f.step], run: () => focusField(f)});
   return it;
 }
 const cmd = {items: [], shown: [], i: 0};
@@ -1001,7 +1003,7 @@ $('#bCmd').onclick = openCmd;
 function modal(html, wide = false) {
   const m = $('#modal'), b = m.querySelector('.mbox');
   b.className = 'mbox' + (wide ? ' wide' : ''); b.innerHTML = html; m.hidden = false;
-  b.onchange = b.onkeydown = b.oninput = null;     // обработчики прежнего окна
+  b.onchange = b.onkeydown = b.oninput = b.onclick = null;     // обработчики прежнего окна
   b.querySelectorAll('[data-mx]').forEach(x => { x.onclick = closeModal; });
   return b;
 }
@@ -1347,6 +1349,7 @@ function cmpSection() {
 const UI = (() => { try { return {zoom: 1, compact: false, card: 350, ...JSON.parse(localStorage.getItem('itp-ui') || '{}')}; } catch { return {zoom: 1, compact: false, card: 350}; } })();
 function applyUi() {
   document.body.classList.toggle('compact', !!UI.compact);
+  for (const k of ['theme', 'accent']) if (UI[k]) document.documentElement.dataset[k] = UI[k]; else delete document.documentElement.dataset[k];
   for (const s of ['header', 'nav', 'main.data', 'footer']) { const el = $(s); if (el) el.style.zoom = UI.zoom === 1 ? '' : String(UI.zoom); }
   $('#card').style.width = UI.card + 'px';
 }
@@ -1598,7 +1601,7 @@ $('#dX').onclick = () => { $('#drawer').classList.remove('open'); };
 const menu = $('#fileMenu');
 const closeMenu = () => { menu.classList.remove('open'); $('#bFile').setAttribute('aria-expanded', 'false'); };
 const FILE = {new: newProject, open: openProject, save: () => saveProject(false), saveas: () => saveProject(true), export: () => go('docs'), window: openSchemeWindow, answers: importAnswers, log: openLog,
-  tasks: () => go('docs'), update: () => updCheck(true), wizard: () => confirmDiscard().then(ok => ok && wizard()), tpl: saveTemplate, tu: () => tuFromPdf(), catalog: openCatalog, report: doReport, release: doRelease, hxprot: doHxProtocol, pmpprot: doPmpProtocol};
+  tasks: () => go('docs'), update: () => updCheck(true), wizard: () => confirmDiscard().then(ok => ok && wizard()), tpl: saveTemplate, tu: () => tuFromPdf(), catalog: openCatalog, report: doReport, release: doRelease, settings: () => openSettings(), hxprot: doHxProtocol, pmpprot: doPmpProtocol};
 document.addEventListener('click', e => {
   const f = e.target.closest('[data-file]'); if (f) { closeMenu(); FILE[f.dataset.file](); return; }
   if (e.target.closest('#bFile')) { const o = !menu.classList.contains('open'); menu.classList.toggle('open', o); $('#bFile').setAttribute('aria-expanded', String(o)); return; }
@@ -1612,6 +1615,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { $('#dX').click(); closeMenu(); closeCmd(); closeModal(); hideTip(); $('#layMenu').classList.remove('open'); $('#styMenu').classList.remove('open'); if (S.spot) { S.spot = false; S.modOn = null; drawMods(); overlays(); } }
   if (e.ctrlKey && !e.altKey) {
     const k = e.key.toLowerCase(), inText = e.target.matches?.('input:not([type=checkbox]),textarea');
+    if (e.code === 'Comma') { e.preventDefault(); openSettings(); return; }
     if (k === 'k' || k === 'л') { e.preventDefault(); openCmd(); return; }
     if ((k === 'z' || k === 'я') && !inText) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if ((k === 'y' || k === 'н') && !inText) { e.preventDefault(); redo(); return; }
@@ -1857,7 +1861,7 @@ function blankProject() {
     sumTau1: null, table: [], qHeat: null, qGvs: null});
   d.circuits = [{id: 'C1', type: 'Отопление', name: 'Отопление', pipes: 'Т11/Т21', q: null, t1: 80, t2: 60, conn: 'авто', dp: null, h: null, v: null, pa: null, hx: '1×100 %', pump: '1 раб. + 1 рез.'}];
   Object.assign(d.gvs, {qmax: null, qavg: null, circ: null, hreq: null, hcw: null, hcwMax: null});
-  return d;
+  return applyShop(d);
 }
 function versionData() { const {log, review, versions, tasks, calcSnap, revisions, ...rest} = structuredClone(D()); return rest; }
 function fromTemplate(p) {
@@ -2083,7 +2087,7 @@ P.ready = () => {
   ${relBanner()}${repBanner()}
   <section class="card">${it.map(rdRow).join('')}</section>
   <section class="card"><h2>Комплект выпуска <small>одна папка: шифр, версия, дата</small></h2><div class="cb kit">${[D().sheet.album !== false ? 'Комплект листов DXF: общие данные, схема, спецификация' + (D().room ? ', план ИТП' : '') : 'Схема DXF', 'Спецификация XLSX с листом «Расчётные параметры»', 'Протокол проверок ТЗ 7.4',
-    'Опросные листы XLSX — если есть позиции без данных подбора', 'Расчётная записка DOCX', 'Протоколы подбора теплообменников и насосов DOCX', 'Файл проекта .itp этой версии'].map(t => `<div>${t}</div>`).join('')}</div></section>`;
+    ...[['questionnaires', 'Опросные листы XLSX — если есть позиции без данных подбора'], ['report', 'Расчётная записка DOCX'], ['protocols', 'Протоколы подбора теплообменников, насосов и клапанов DOCX'], ['project', 'Файл проекта .itp этой версии']].filter(([k]) => WS.release[k] !== false).map(x => x[1])].map(t => `<div>${t}</div>`).join('')}</div></section>`;
 };
 async function doReport() {
   if (S.gen.state !== 'ok') { toast('Записка строится по собранной схеме — сначала устраните ошибку схемы', 5000); return; }
@@ -2096,13 +2100,13 @@ async function doReport() {
 async function doRelease() {
   if (readiness().some(x => x[0] === 'e')) { toast('Выпуск недоступен: есть пункты «Блокирует»'); go('ready'); return; }
   let folder;
-  if (TAURI) folder = await TAURI.dialog.open({directory: true, multiple: false, title: 'Папка, в которой создать комплект', defaultPath: S.path ? S.path.replace(/[\\/][^\\/]*$/, '') : undefined});
+  if (TAURI) folder = await TAURI.dialog.open({directory: true, multiple: false, title: 'Папка, в которой создать комплект', defaultPath: WS.release.dir ? WS.release.dir : S.path ? S.path.replace(/[\\/][^\\/]*$/, '') : undefined});
   else folder = prompt('Папка для комплекта выпуска', 'out');
   if (!folder) return;
   const d = D(), name = `${d.project.code || 'ИТП'} версия ${d.ver} ${new Date().toLocaleDateString('ru-RU')}`;
   toast('Собираю комплект…', 60000);
   try {
-    S.relRes = await call('release', {model: toModel(), project: d, folder, name});
+    S.relRes = await call('release', {model: toModel(), project: d, folder, name, skip: ['report', 'protocols', 'questionnaires', 'project'].filter(k => WS.release[k] === false)});
     d.log.push({t: Date.now(), r: S.role === 'gip' ? 'ГИП' : 'Инженер', w: 'Выпуск комплекта', a: '', b: S.relRes.folder.split(/[\\/]/).pop()});
     S.dirty = true; toast(`Комплект выпущен: ${S.relRes.files.length} файлов`); render();
   } catch (e) { toast('Комплект не выпущен: ' + e.message, 8000); }
@@ -2268,7 +2272,7 @@ function pmpCard() {
       <td><span class="pill ${st[1]}">${st[0]}</span>${x.marka ? `<div class="sub">${esc(x.marka)}</div>` : ''}</td><td class="r"><button class="btn sm" data-pmpp="${i}"${list.length ? off : ' disabled'}>Выбрать</button></td></tr>`;
   };
   return `<section class="card"><div class="bar"><b style="font-weight:600">Насосы · каталоги CNP и Ридан</b><span style="flex:1"></span>
-      ${PMP_VEND.map(v => `<button class="btn sm" data-pmpall="${v}"${off} title="Насосы ${v} наименьшей мощности для всех позиций без принятой марки">Подобрать все · ${v}</button>`).join('')}
+      ${[...PMP_VEND].sort((a, b) => (b === WS.pick.pump) - (a === WS.pick.pump)).map(v => `<button class="btn sm${v === WS.pick.pump ? ' pri' : ''}" data-pmpall="${v}"${off} title="Насосы ${v} наименьшей мощности для всех позиций без принятой марки">Подобрать все · ${v}</button>`).join('')}
       <button class="btn sm" data-pmpprot${fresh ? '' : ' disabled'} title="DOCX: требования, подходящие модели, графики, принятое решение">Протокол подбора…</button></div>
     ${h.err ? `<p class="bad" style="padding:10px 16px;margin:0">${esc(h.err)}</p>` : `<div class="tw"><table style="min-width:820px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
     <div class="note" style="padding:0 14px 12px">CNP TD — рабочая точка по характеристике из каталога; Ридан — по номинальной точке, рабочую смотрите по графику изготовителя. «С регулированием» — напора заметно больше, нужен частотный преобразователь или балансировка. Для ГВС заказывайте корпус из нержавеющей стали или бронзы. Подбор предварительный до ответа изготовителя.${h.sources.length ? ` Источники: ${h.sources.map(s => esc(`${s.name} — ${s.source}`)).join('; ')}.` : ''}</div>`}
@@ -2772,6 +2776,166 @@ function bindPage10(pg) {
   if (q('[data-tkrev]')) q('[data-tkrev]').onclick = () => TAURI.opener.revealItemInDir(S.taskRes.files[0]).catch(e => toast(String(e)));
 }
 
+/* ---------- настройки: этот проект, мастерская (новые проекты), программа ---------- */
+const WS = {cfg: {}, sheet: {}, release: {}, pick: {}};      // мастерская: только отличия от заводских значений
+let ABOUT = null;
+const ON_OFF = {report: true, protocols: true, questionnaires: true, project: true, dir: '', pump: ''};
+const cfgItem = (k, lim) => { const [, n, u, h] = CFG_FIELDS.find(x => x[0] === k); return {g: 'cfg', k, n, u, h, t: 'n', lim}; };
+const PN_LIST = {16: '16 бар', 25: '25 бар', 40: '40 бар'};
+const ACCENTS = {'': ['Оранжевый', '#e8731a'], blue: ['Синий', '#2f6fb5'], green: ['Зелёный', '#2f7d4f'], graphite: ['Графит', '#55524c']};
+const ZOOMS = [0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6];
+const THEMES = {'': 'Как в Windows', light: 'Светлая', dark: 'Тёмная'};
+const lineItem = k => ({g: 'sheet', k, n: LINE_STYLES[k][0], t: LINE_STYLES[k][1], h: k === 'signals' ? 'ГОСТ 21.408-2013, п. 5.3.6' : ''});
+const SETTINGS = [
+  ['Оформление схемы', [['', [
+    {g: 'sheet', k: 'rows', n: 'Раскладка', t: {auto: ROWS.auto, compact: ROWS.compact, 1: ROWS[1], 2: ROWS[2]}, order: ['auto', 'compact', '1', '2']},
+    {g: 'sheet', k: 'format', n: 'Формат листа', t: Object.fromEntries(FORMATS.map(f => [f, f])), h: 'Авто: сначала А3, А2, А1, А2×3'},
+    lineItem('signals'), lineItem('crossings'),
+    {g: 'sheet', k: 'album', n: 'Комплект листов в одном DXF', t: 'b', h: 'Общие данные, схема, спецификация, план'}]]]],
+  ['Основная надпись', [['', [['org', 'Организация'], ['dev', 'Разработал'], ['chk', 'Проверил'], ['nk', 'Нормоконтроль'], ['gip', 'ГИП']].map(([k, n]) => ({g: 'sheet', k, n, t: 's'}))]]],
+  ['Расчёт', [
+    ['Теплообменники', [cfgItem('k'), cfgItem('z', [0, 100]), cfgItem('dpHx', [0, 500]), cfgItem('dmin'), cfgItem('portV'), cfgItem('tGvsRet')]],
+    ['Клапаны и насосы', [cfgItem('dpValve'), cfgItem('auth', [0, 0.99]), cfgItem('cavZ', [0.01, 1]), cfgItem('pmarg', [0, 100]), cfgItem('fillH', [0.1, 5])]],
+    ['Трубы и изоляция', [cfgItem('v'), cfgItem('dpItp', [0, 500]), cfgItem('ke', [0.001, 5]), cfgItem('pipeRes', [0, 100]), cfgItem('isoL', [0.001, 0.2]), cfgItem('isoK', [0.01, 1])]],
+    ['Учёт и сверка', [cfgItem('metV'), cfgItem('metD', [1.01, 100000]), cfgItem('tol', [0, 100])]]]],
+  ['Подбор', [['', [
+    {g: 'pick', k: 'pump', n: 'Предпочтительный изготовитель насосов', t: {'': 'Без предпочтения', CNP: 'CNP', 'Ридан': 'Ридан'}, all: true, h: 'Его кнопка «Подобрать все» стоит первой'},
+    {g: 'pick', k: 'pn', n: 'Номинальное давление арматуры', t: PN_LIST, h: 'Для арматуры без принятой марки'},
+    {act: 'catalog', n: 'Каталог оборудования мастерской', b: 'Открыть каталог…'}]]]],
+  ['Выпуск', [['', [
+    {g: 'release', k: 'dir', n: 'Папка для комплектов', t: 'dir', all: true, h: 'Пусто: рядом с файлом проекта'},
+    {g: 'release', k: 'report', n: 'Расчётная записка', t: 'b', all: true}, {g: 'release', k: 'protocols', n: 'Протоколы подбора', t: 'b', all: true},
+    {g: 'release', k: 'questionnaires', n: 'Опросные листы', t: 'b', all: true}, {g: 'release', k: 'project', n: 'Файл проекта .itp', t: 'b', all: true}]]]],
+  ['Темы и оформление', [['', [
+    {ui: 'theme', n: 'Тема', w: 'тёмная светлая ночь'}, {ui: 'accent', n: 'Цвет акцента', w: 'цвет оранжевый синий зелёный'},
+    {ui: 'zoom', n: 'Масштаб', t: Object.fromEntries(ZOOMS.map(z => [z, `${Math.round(z * 100)} %`])), order: ZOOMS.map(String), h: 'Ctrl + и Ctrl −'},
+    {ui: 'compact', n: 'Компактные строки', t: 'b', h: 'Больше данных на экране'}]]]],
+  ['О программе', [['', [{about: 1, n: 'О программе', w: 'версия обновление каталог библиотека папка'}]]]]];
+const SET_ALL = SETTINGS.flatMap(([s, gs]) => gs.flatMap(([, L]) => L.map(x => ({...x, s, id: `${x.g || ''}.${x.k || x.ui || x.act || 'about'}`}))));
+const setById = id => SET_ALL.find(x => x.id === id);
+const SET_SYN = {насос: ['pick.pump', 'cfg.pmarg', 'cfg.fillH'], автоматик: ['sheet.signals'], гост: ['sheet.signals'], изоляц: ['cfg.isoL', 'cfg.isoK', 'cfg.pipeRes'], подпис: ['sheet.dev', 'sheet.chk', 'sheet.nk', 'sheet.gip'],
+  лист: ['sheet.format', 'sheet.rows', 'sheet.album'], обновл: ['.about'], теплообмен: ['cfg.k', 'cfg.z', 'cfg.dpHx', 'cfg.dmin', 'cfg.portV'], комплект: ['release.dir', 'release.report', 'release.protocols', 'release.questionnaires', 'release.project']};
+/** Заводское значение: то, с чем программа приходит после установки. */
+const factory = x => x.g === 'cfg' ? CFG()[x.k] : x.g === 'sheet' ? EXAMPLE().sheet[x.k] : x.k === 'pn' ? '16' : ON_OFF[x.k];
+const shop = x => WS[x.g][x.k] ?? factory(x);
+const inProject = x => x.k === 'pn' ? D().equipmentDefaults.ITP_KRAN_SHAR?.PN ?? '16' : x.g === 'sheet' && LINE_STYLES[x.k] ? lineStyle(x.k) : D()[x.g][x.k];
+const setVal = x => x.ui ? UI[x.ui] ?? '' : x.all ? shop(x) : inProject(x);
+const setDiff = x => !!x.g && !x.all && String(inProject(x)) !== String(shop(x));
+const setShow = (x, v) => x.t === 'b' ? (v ? 'да' : 'нет') : typeof x.t === 'object' ? x.t[v] ?? String(v) : v === '' ? 'пусто' : typeof v === 'number' ? `${plain(v)} ${x.u || ''}`.trim() : String(v);
+function setProjectOn(d, x, v) {
+  if (x.k === 'pn') for (const o of Object.values(d.equipmentDefaults)) o.PN = v;
+  else d[x.g][x.k] = v;
+}
+/** Новый проект начинается со значений мастерской. */
+function applyShop(d) { for (const x of SET_ALL) if (x.g && !x.all) setProjectOn(d, x, shop(x)); return d; }
+async function setShop(x, v) {
+  const was = WS[x.g][x.k];
+  if (v === factory(x)) delete WS[x.g][x.k]; else WS[x.g][x.k] = v;
+  try { await call('settings_put', {values: WS}); return true; }
+  catch (e) { if (was === undefined) delete WS[x.g][x.k]; else WS[x.g][x.k] = was; toast('Настройка не сохранена: ' + e.message, 7000); return false; }
+}
+async function loadShop() {
+  const r = await call('settings_get');
+  for (const x of SET_ALL) { const v = x.g && r.values[x.g]?.[x.k]; if (v !== undefined && typeof v === typeof factory(x) && (typeof x.t !== 'object' || v in x.t)) WS[x.g][x.k] = v; }
+  ABOUT = r.about;
+  if (r.error) toast(`${r.error}. Взяты заводские значения.`, 9000);
+}
+const setw = {sec: SETTINGS[0][0], q: ''};
+const setFind = q => {
+  const t = normq(q), keys = Object.entries(SET_SYN).filter(([w]) => t.includes(w) || (t.length > 2 && w.startsWith(t))).flatMap(([, ids]) => ids);
+  return SET_ALL.filter(x => keys.includes(x.id) || normq([x.n, x.h, x.w, x.s, ...(typeof x.t === 'object' ? Object.values(x.t) : [])].join(' ')).includes(t));
+};
+function setCtl(x, off) {
+  if (x.act) return `<button class="btn sm" data-setact="${x.act}">${x.b}</button>`;
+  const v = setVal(x), a = `id="set-${x.id}" data-set="${x.id}"${off}`;
+  if (x.t === 'b') return `<input type="checkbox" ${a}${v ? ' checked' : ''}>`;
+  if (x.t === 'n') return `<input class="inp n" inputmode="decimal" ${a} value="${plain(v)}"><span class="u">${x.u || ''}</span>`;
+  if (typeof x.t === 'object') return `<select class="inp" ${a}>${(x.order || Object.keys(x.t)).map(k => `<option value="${esc(k)}"${k === String(v) ? ' selected' : ''}>${esc(x.t[k])}</option>`).join('')}</select>`;
+  return `<input class="inp" ${a} value="${esc(v)}">${x.t === 'dir' && TAURI ? '<button class="btn sm" data-setact="dir">Выбрать…</button>' : ''}`;
+}
+function setRow(x) {
+  if (x.about) return setAbout();
+  if (x.ui === 'theme') return `<h4>Тема</h4><div class="thc">${Object.entries(THEMES).map(([k, n]) => `<button data-setui="theme:${k}" class="${(UI.theme || '') === k ? 'on' : ''}" aria-pressed="${(UI.theme || '') === k}"><span class="thp">${themePic(k)}</span>${n}</button>`).join('')}</div>`;
+  if (x.ui === 'accent') return `<h4>Цвет акцента</h4><div class="acs">${Object.entries(ACCENTS).map(([k, [n, c]]) => `<button data-setui="accent:${k}" class="${(UI.accent || '') === k ? 'on' : ''}" aria-pressed="${(UI.accent || '') === k}"><i style="background:${c}"></i>${n}</button>`).join('')}</div><div class="sub">Кнопки и выбор. Расчётные значения остаются оранжевыми, цвета труб на схеме не меняются.</div>`;
+  const own = x.ui || x.all || x.act, lock = !own && approved();
+  const src = x.act ? '' : x.ui ? 'Только этот компьютер' : x.all ? 'Для всех проектов' : setDiff(x)
+    ? `<b>Изменено в проекте</b>В мастерской: ${esc(setShow(x, shop(x)))}<br>${lock ? '' : `<button class="link" data-setback="${x.id}">Вернуть</button>`}<button class="link" data-setup="${x.id}">Принять для мастерской</button>` : 'Как в мастерской';
+  return `<div class="setr"><label for="set-${x.id}">${esc(x.n)}${x.h ? `<small>${esc(x.h)}</small>` : ''}</label><div class="setv">${setCtl(x, lock ? ' disabled' : '')}</div><div class="sets">${src}</div></div>`;
+}
+const themePic = k => {
+  const half = (bg, sf, ln, x) => `<g transform="translate(${x} 0)"><rect width="160" height="74" fill="${bg}"/><rect y="0" width="160" height="12" fill="${sf}"/><rect x="6" y="18" width="36" height="50" rx="3" fill="${sf}"/><rect x="48" y="18" width="106" height="50" rx="3" fill="${sf}"/><path d="M56 30h60M56 40h80M56 50h44" stroke="${ln}" stroke-width="3"/><rect x="10" y="23" width="28" height="7" rx="2" fill="var(--acc)"/></g>`;
+  const L = ['#f3f3f1', '#fff', '#cfccc5'], K = ['#121211', '#262422', '#5a5650'];
+  return `<svg viewBox="0 0 160 74" width="100%" height="100%" preserveAspectRatio="xMinYMin slice" aria-hidden="true">${half(...(k === 'dark' ? K : L), 0)}${k ? '' : `<svg x="80" width="80" height="74" viewBox="80 0 80 74">${half(...K, 0)}</svg>`}</svg>`;
+};
+function setAbout() {
+  const a = ABOUT || {}, row = (n, v) => `<div class="setr" style="grid-template-columns:230px minmax(0,1fr)"><span class="muted">${n}</span><span>${v}</span></div>`;
+  return `<div class="abt"><div class="logo" aria-hidden="true">ИТП</div><div><b>ИТП-Конструктор ${esc(S.appVersion || '')}</b><span class="sub">Принципиальная схема ИТП, расчёт и подбор оборудования. ООО ПМ «Тандем»</span></div></div>
+    ${row('Условные обозначения', `библиотека ITP_UGO ${esc(S.libVersion || '—')}`)}${a.hx ? row('Встроенные каталоги', `теплообменники Ридан НН — ${a.hx}, насосы CNP и Ридан — ${a.pumps}, клапаны Ридан — ${a.valves} моделей`) : ''}
+    ${row('Данные мастерской', `<code>${esc(a.folder || '—')}</code><small class="sub" style="display:block">Настройки, каталог и шаблоны. Папку можно скопировать на другой компьютер.</small>`)}
+    ${row('Обновления', `<label class="chkl" style="margin:0"><input type="checkbox" id="setUpd"${UI.noUpd ? '' : ' checked'}> Проверять при запуске</label>`)}
+    ${row('Страница выпусков', '<code>github.com/svvolkov92-create/ITPGenerator/releases</code>')}
+    <div class="note">Расчёты предварительные: до ответа изготовителей и расчётного ядра. Каталоги даны по открытым материалам изготовителей.</div>
+    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" data-setact="upd">Проверить обновление</button><button class="btn" data-setact="copy">Скопировать сведения</button></div>`;
+}
+function setBody() {
+  if (setw.q.trim()) {
+    const f = setFind(setw.q);
+    return f.length ? `<h3>Найдено: ${f.length}</h3>` + SETTINGS.map(([s]) => { const L = f.filter(x => x.s === s); return L.length ? `<h4>${s}</h4>${L.map(setRow).join('')}` : ''; }).join('')
+      : '<h3>Ничего не нашлось</h3><p class="muted">Попробуйте другое слово: «насос», «лист», «клапан», «подпись».</p>';
+  }
+  const [s, gs] = SETTINGS.find(x => x[0] === setw.sec);
+  return (s === 'О программе' ? '' : `<h3>${s}</h3>`) + gs.map(([t, L]) => (t ? `<h4>${t}</h4>` : '') + L.map(x => setRow(setById(`${x.g || ''}.${x.k || x.ui || x.act || 'about'}`))).join('')).join('');
+}
+function openSettings(sec = '', q = '') {
+  if (sec) setw.sec = sec;
+  setw.q = q;
+  const b = modal(`<div class="seth"><h2>Настройки</h2><input id="setQ" type="search" placeholder="Найти: насос, формат, изоляция" aria-label="Поиск настройки" value="${esc(q)}"><button class="x" data-mx aria-label="Закрыть">×</button></div>
+    <div class="setg"><div class="setn" role="group" aria-label="Разделы настроек"></div><div class="setc"></div></div>`);
+  b.classList.add('setw');
+  const box = b.querySelector('.setc');
+  const draw = (top = box.scrollTop) => {
+    if (!b.contains(box)) return;
+    const id = b.contains(document.activeElement) ? document.activeElement.id : '';
+    b.querySelector('.setn').innerHTML = SETTINGS.map(([s]) => { const n = SET_ALL.filter(x => x.s === s && setDiff(x)).length; return `<button data-setsec="${s}" class="${!setw.q.trim() && s === setw.sec ? 'on' : ''}">${s}${n ? `<i title="Отличий от мастерской">${n}</i>` : ''}</button>`; }).join('');
+    box.innerHTML = setBody(); box.scrollTop = top;
+    if (id && id !== 'setQ') document.getElementById(id)?.focus({preventScroll: true});
+  };
+  // правка поля завершается нажатием другой кнопки: перерисовка до отпускания мыши съела бы это нажатие
+  let down = false;
+  b.onpointerdown = () => { down = true; addEventListener('pointerup', () => { down = false; }, {once: true}); };
+  const redraw = () => { if (down) addEventListener('pointerup', () => setTimeout(draw), {once: true}); else draw(); };
+  const put = async (x, v) => {
+    if (x.ui) setUi({[x.ui]: x.ui === 'zoom' ? +v : v});
+    else if (x.all) await setShop(x, v);
+    else if (String(inProject(x)) !== String(v)) { setProjectOn(D(), x, v); touch(true, `Настройка: ${x.n}`); }
+    redraw();
+  };
+  b.oninput = e => { if (e.target.id === 'setQ') { setw.q = e.target.value; draw(0); } };
+  b.onchange = e => {
+    if (e.target.id === 'setUpd') { setUi({noUpd: !e.target.checked}); return; }
+    const x = setById(e.target.dataset.set); if (!x) return;
+    if (x.t === 'b') { put(x, e.target.checked); return; }
+    if (x.t !== 'n') { put(x, x.t === 's' || x.t === 'dir' ? e.target.value.trim() : e.target.value); return; }
+    const v = parseQty(e.target.value, x.u), [lo, hi] = x.lim || [1e-9, 1e9];
+    if (v === null || v < lo || v > hi) { toast(v === null ? `Не понял значение «${e.target.value}».` : `${x.n}: допустимо ${x.lim ? `от ${plain(lo)} до ${plain(hi)}` : 'только больше нуля'}.`, 5000); e.target.value = plain(setVal(x)); return; }
+    put(x, v);
+  };
+  b.onclick = async e => {
+    const t = e.target.closest('button'); if (!t) return;
+    const d = t.dataset;
+    if (d.setsec) { setw.sec = d.setsec; setw.q = b.querySelector('#setQ').value = ''; draw(0); }
+    else if (d.setback) { const x = setById(d.setback); put(x, shop(x)); }
+    else if (d.setup) { const x = setById(d.setup); if (await setShop(x, inProject(x))) toast(`Принято для мастерской: ${x.n}`); draw(); }
+    else if (d.setui) { const [k, v] = d.setui.split(':'); put({ui: k}, v); }
+    else if (d.setact === 'catalog') openCatalog();
+    else if (d.setact === 'upd') updCheck(true);
+    else if (d.setact === 'dir') { const f = await TAURI.dialog.open({directory: true, multiple: false, title: 'Папка для комплектов выпуска', defaultPath: shop(setById('release.dir')) || undefined}); if (f) put(setById('release.dir'), f); }
+    else if (d.setact === 'copy') { try { await navigator.clipboard.writeText(`ИТП-Конструктор ${S.appVersion}, ITP_UGO ${S.libVersion}, ${navigator.userAgent}`); toast('Сведения скопированы'); } catch { toast('Не удалось скопировать'); } }
+  };
+  draw(0);
+  if (!sec) b.querySelector('#setQ').focus();
+}
+
 async function boot() {
   S.hidden = (UI.hidden || []).filter(k => LAYERS.some(x => x[0] === k));
   drawLayers();
@@ -2780,6 +2944,7 @@ async function boot() {
   for (let i = 0; i < 40; i++) {   // первый запуск модуля схемы из установленной программы — несколько секунд
     try { const p = await call('ping'); S.libVersion = p.library; S.appVersion = p.version; break; } catch (e) { if (i === 39) { Object.assign(S.gen, {state: 'error', msg: 'Модуль схемы не запустился|' + e.message}); drawPane(); return; } await new Promise(r => setTimeout(r, 500)); }
   }
+  try { await loadShop(); } catch (e) { toast('Настройки мастерской не загружены: ' + e.message, 6000); }
   runGen();
   if (TAURI && !UI.noUpd) setTimeout(() => updCheck(false), 5000);
 }

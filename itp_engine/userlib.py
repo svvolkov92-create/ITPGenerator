@@ -75,6 +75,50 @@ def save_catalog(items: list[dict]) -> list[dict]:
     return clean
 
 
+# ---------------------------------------------------------------------- настройки мастерской
+SETTINGS_FORMAT = "itp-constructor-settings"
+SETTINGS_GROUPS = {"cfg": (int, float), "sheet": (str, bool), "release": (str, bool), "pick": (str,)}
+
+
+def settings_path() -> Path:
+    return user_dir() / "settings.json"
+
+
+def clean_settings(values: object) -> dict[str, dict]:
+    """Только известные группы и простые значения: файл могут править руками или передать с другой машины."""
+    if not isinstance(values, dict):
+        raise ValueError("Настройки — набор групп со значениями.")
+    out: dict[str, dict] = {}
+    for group, types in SETTINGS_GROUPS.items():
+        items = values.get(group) or {}
+        if not isinstance(items, dict):
+            raise ValueError(f"Настройки «{group}» не читаются.")
+        out[group] = {}
+        for k, v in items.items():
+            if isinstance(v, bool) and bool not in types or not isinstance(v, types):
+                raise ValueError(f"Настройка «{group}.{k}»: недопустимое значение {v!r}.")
+            out[group][str(k)[:40]] = v[:300] if isinstance(v, str) else v
+    return out
+
+
+def load_settings() -> dict[str, dict]:
+    p = settings_path()
+    if not p.exists():
+        return clean_settings({})
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Настройки мастерской не читаются ({p}): {exc}") from exc
+    return clean_settings(data.get("values") if isinstance(data, dict) else None)
+
+
+def save_settings(values: dict) -> dict[str, dict]:
+    clean = clean_settings(values)
+    _write(settings_path(), {"format": SETTINGS_FORMAT, "saved": datetime.now().isoformat(timespec="seconds"),
+                             "values": clean})
+    return clean
+
+
 # ---------------------------------------------------------------------- шаблоны
 def _tdir() -> Path:
     d = user_dir() / "templates"

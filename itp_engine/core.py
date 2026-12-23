@@ -274,9 +274,11 @@ class Engine:
         out, n = valveselect.write_protocol(self._sheet(_model(model)), self.root, Path(path), VERSION)
         return {"path": str(out), "folder": str(out.parent), "count": n}
 
-    def release(self, model: dict, project: dict, folder: str, name: str) -> dict:
+    def release(self, model: dict, project: dict, folder: str, name: str, skip: list[str] | None = None) -> dict:
         """Комплект выпуска в одну папку: схема DXF, спецификация, протокол проверок, опросные листы,
-        расчётная записка и файл проекта той же версии."""
+        расчётная записка и файл проекта той же версии. skip — что не нужно: report, protocols,
+        questionnaires, project."""
+        off = set(skip or ())
         m = _model(model)
         sheet = self._sheet(m)
         safe = "".join(ch if ch.isalnum() or ch in " .-_()" else "_" for ch in name).strip() or "ИТП"
@@ -294,17 +296,21 @@ class Engine:
         save_protocol(pr, base / f"{code} проверки")
         files.append(str(base / f"{code} проверки.checks.txt"))
         ol = base / f"{code} опросные листы.xlsx"
-        if write_questionnaires(sheet.spec, ol, m, VERSION):
+        if "questionnaires" not in off and write_questionnaires(sheet.spec, ol, m, VERSION):
             files.append(str(ol))
-        files.append(str(write_report(sheet, base / f"{code} расчётная записка.docx", VERSION)))
-        if any(i.block == "ITP_TO_PLAST" for i in sheet.d.inserts):
+        if "report" not in off:
+            files.append(str(write_report(sheet, base / f"{code} расчётная записка.docx", VERSION)))
+        blocks = {i.block for i in sheet.d.inserts} if "protocols" not in off else set()
+        if "ITP_TO_PLAST" in blocks:
             files.append(str(write_protocol(sheet, self.root, base / f"{code} протокол подбора ТО.docx", VERSION)[0]))
-        if any(i.block == "ITP_NASOS" for i in sheet.d.inserts):
+        if "ITP_NASOS" in blocks:
             files.append(str(pumpselect.write_protocol(sheet, self.root, base / f"{code} протокол подбора насосов.docx",
                                                        VERSION)[0]))
-        files.append(str(valveselect.write_protocol(sheet, self.root, base / f"{code} протокол подбора клапанов.docx",
-                                                    VERSION)[0]))
-        files.append(self.save(str(base / f"{code}.itp"), project)["path"])
+        if blocks:
+            path = base / f"{code} протокол подбора клапанов.docx"
+            files.append(str(valveselect.write_protocol(sheet, self.root, path, VERSION)[0]))
+        if "project" not in off:
+            files.append(self.save(str(base / f"{code}.itp"), project)["path"])
         return {"folder": str(base), "files": files, "checks_ok": pr.ok}
 
     def parse_tu(self, path: str = "", data: str = "") -> dict:
@@ -341,6 +347,25 @@ class Engine:
         except ValueError as exc:
             raise UserError(str(exc), "file") from exc
         return match_catalog(sheet, keys, items)
+
+    def settings_get(self) -> dict:
+        """Настройки мастерской и сведения для раздела «О программе»."""
+        def lib(name: str) -> dict:
+            return json.loads((self.root / "library" / f"{name}.json").read_text(encoding="utf-8"))
+        pumps, valves = lib("pumps"), lib("valves")
+        about = {"folder": str(userlib.user_dir()), "hx": len(lib("ridan_nn")["models"]),
+                 "pumps": sum(len(s["models"]) for s in pumps["series"]),
+                 "valves": sum(len(valves[k]) for k in ("valve", "rdd", "safety"))}
+        try:
+            return {"values": userlib.load_settings(), "about": about, "error": ""}
+        except ValueError as exc:      # испорченный файл не мешает работать: программа скажет и возьмёт заводские
+            return {"values": userlib.clean_settings({}), "about": about, "error": str(exc)}
+
+    def settings_put(self, values: dict) -> dict:
+        try:
+            return {"values": userlib.save_settings(values)}
+        except (ValueError, OSError) as exc:
+            raise UserError(str(exc), "file") from exc
 
     def templates(self) -> dict:
         return {"items": userlib.list_templates(), "folder": str(userlib.user_dir() / "templates")}
@@ -419,7 +444,9 @@ class Engine:
                                                     "valve_protocol": self.valve_protocol,
                                                     "parse_tu": self.parse_tu,
                                                     "catalog_get": self.catalog_get, "catalog_put": self.catalog_put,
-                                                    "catalog_match": self.catalog_match, "templates": self.templates,
+                                                    "catalog_match": self.catalog_match,
+                                                    "settings_get": self.settings_get,
+                                                    "settings_put": self.settings_put, "templates": self.templates,
                                                     "template_save": self.template_save,
                                                     "template_load": self.template_load,
                                                     "template_delete": self.template_delete}
