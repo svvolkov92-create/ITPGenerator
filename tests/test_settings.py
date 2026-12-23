@@ -60,3 +60,17 @@ def test_release_parts(eng, tmp_path):
         assert part in full and part not in short
     for part in ("схема.dxf", "спецификация.xlsx", "проверки"):
         assert part in short
+
+
+def test_release_only_chosen_and_tasks(eng, tmp_path):
+    model = json.loads(EX.read_text(encoding="utf-8"))
+    skip = ["scheme", "spec", "report", "protocols", "questionnaires"]
+    project = {"code": "1", "tasks": {"ak": {"no": 2, "rows": {}}}}
+    r = eng.release(model, project, str(tmp_path), "комплект", skip, ["eom", "ak"])
+    names = sorted(f.rsplit("/", 1)[-1] for f in r["files"])
+    assert len(names) == 3 and any("АК 3" in n for n in names) and any("ЭОМ 1" in n for n in names)
+    assert not any(n.endswith((".dxf", ".xlsx", ".txt")) for n in names)
+    assert r["issued"]["eom"]["no"] == 1 and r["issued"]["ak"]["no"] == 3
+    saved = json.loads(next(p for p in (tmp_path / "комплект").iterdir() if p.suffix == ".itp").read_text("utf-8"))
+    assert {k: v["no"] for k, v in saved["project"]["tasks"].items()} == {"eom": 1, "ak": 3}
+    assert project["tasks"] == {"ak": {"no": 2, "rows": {}}}          # данные программы не меняются

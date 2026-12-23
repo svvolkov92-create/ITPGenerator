@@ -274,10 +274,12 @@ class Engine:
         out, n = valveselect.write_protocol(self._sheet(_model(model)), self.root, Path(path), VERSION)
         return {"path": str(out), "folder": str(out.parent), "count": n}
 
-    def release(self, model: dict, project: dict, folder: str, name: str, skip: list[str] | None = None) -> dict:
+    def release(self, model: dict, project: dict, folder: str, name: str, skip: list[str] | None = None,
+                kinds: list[str] | None = None) -> dict:
         """Комплект выпуска в одну папку: схема DXF, спецификация, протокол проверок, опросные листы,
-        расчётная записка и файл проекта той же версии. skip — что не нужно: report, protocols,
-        questionnaires, project."""
+        расчётная записка и файл проекта той же версии. skip — что не нужно: scheme (с протоколом
+        проверок), spec, report, protocols, questionnaires, project. kinds — задания смежникам: выдаются
+        вместе с комплектом, номер выдачи записывается и в файл проекта."""
         off = set(skip or ())
         m = _model(model)
         sheet = self._sheet(m)
@@ -287,14 +289,17 @@ class Engine:
         code = "".join(ch if ch.isalnum() or ch in ".-_" else "_" for ch in (m.project.code or "ИТП"))
         files: list[str] = []
         dxf = base / f"{code} схема.dxf"
-        build_doc(sheet, self.lib_dxf, album=True).saveas(dxf)
-        files.append(str(dxf))
-        xlsx = base / f"{code} спецификация.xlsx"
-        write_xlsx(sheet.spec, xlsx, m, self.manifest.version)
-        files.append(str(xlsx))
-        pr = run_checks(sheet, dxf)
-        save_protocol(pr, base / f"{code} проверки")
-        files.append(str(base / f"{code} проверки.checks.txt"))
+        if "scheme" not in off:
+            build_doc(sheet, self.lib_dxf, album=True).saveas(dxf)
+            files.append(str(dxf))
+        if "spec" not in off:
+            xlsx = base / f"{code} спецификация.xlsx"
+            write_xlsx(sheet.spec, xlsx, m, self.manifest.version)
+            files.append(str(xlsx))
+        pr = run_checks(sheet, dxf if "scheme" not in off else None)
+        if "scheme" not in off:
+            save_protocol(pr, base / f"{code} проверки")
+            files.append(str(base / f"{code} проверки.checks.txt"))
         ol = base / f"{code} опросные листы.xlsx"
         if "questionnaires" not in off and write_questionnaires(sheet.spec, ol, m, VERSION):
             files.append(str(ol))
@@ -309,9 +314,16 @@ class Engine:
         if blocks:
             path = base / f"{code} протокол подбора клапанов.docx"
             files.append(str(valveselect.write_protocol(sheet, self.root, path, VERSION)[0]))
+        issued: dict = {}
+        if kinds:
+            r = self.tasks_issue(model, kinds, str(base), project.get("tasks"))
+            files += r["files"]
+            now = int(time.time() * 1000)
+            issued = {k: {"no": v["no"], "at": now, "rows": v["rows"]} for k, v in r["issued"].items()}
+            project = {**project, "tasks": {**(project.get("tasks") or {}), **issued}}
         if "project" not in off:
             files.append(self.save(str(base / f"{code}.itp"), project)["path"])
-        return {"folder": str(base), "files": files, "checks_ok": pr.ok}
+        return {"folder": str(base), "files": files, "checks_ok": pr.ok, "issued": issued}
 
     def parse_tu(self, path: str = "", data: str = "") -> dict:
         """Значения из ТУ в PDF (текстовый слой): со страницей и фрагментом для проверки.
