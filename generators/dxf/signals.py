@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING
 
+from . import fontmetrics
 from .drawing import InsertP, PolyP, TextP
 from .geometry import Placement, Point, Rect, rnd
 
@@ -20,7 +21,6 @@ LAYER = "ITP_SIGNAL"             # всё оформление линий свя
 STUB, STUB_NO = 1.8, 3.6         # от прибора до обрыва линии и до середины цифры, мм
 TITLE_W, SYMBOL_W, LOCAL_W = 32.0, 40.0, 18.0     # графа заголовка, места под обозначение щита и местный прибор
 PITCH, ROW_H = 7.0, 14.0         # шаг линий и высота прямоугольника
-HEAD_H = 20.0                    # от цифр до верхнего прямоугольника: здесь предельные значения вдоль линий
 VALUES = {"TE": "Температура среды", "PT": "Рабочее давление", "FE": "Расходы по режимам"}
 TARGETS = (("heatmeter", "ITP_TEPLOVYCH", "Узел учёта"), ("controller", "ITP_KONTROLLER", "Щит автоматики"))
 
@@ -77,7 +77,9 @@ def place_strip(sheet: Sheet) -> None:
     x0, y_no = math.ceil(b.x0), math.floor(b.y0) - 6.0
     x_line = x0 + TITLE_W + SYMBOL_W + LOCAL_W
     x1 = x_line + PITCH * max(len(lines), 1)
-    top = y_no - (HEAD_H if any(limit_value(i) for i in lines) else 6.0)
+    # от цифр до верхнего прямоугольника — место под предельные значения вдоль линий
+    longest = max((fontmetrics.current().width(v, 2.5) for v in map(limit_value, lines) if v), default=0.0)
+    top = y_no - max(6.0, math.ceil(longest) + 5.0)
     rows: list[tuple[str, str, list[InsertP]]] = [("local", "Приборы местные", local)] if local else []
     rows += [(t, title, [i for i in strip if i.block == block]) for t, block, title in TARGETS]
     y = top
