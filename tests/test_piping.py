@@ -5,8 +5,9 @@ import pytest
 from conftest import ROOT, load_model
 
 from generators.dxf import piping, valveselect
+from generators.dxf.analysis import piezo
 from generators.dxf.assemble import build_sheet
-from generators.dxf.calcparams import steam_relief
+from generators.dxf.calcparams import m3h, steam_relief
 from generators.dxf.checks import run_checks
 from generators.dxf.model import Room
 from generators.dxf.pickmap import pick_map
@@ -45,7 +46,7 @@ def test_plan_gives_all_lengths(ex):
     assert all(p.length and p.length > 0 for p in s.pipes.pipes)
     assert not s.pipes.missing
     assert set(s.pipes.losses) == set(s.hydro.circ) | set(s.hydro.zones)
-    assert all(set(x) == {"net", "sec"} and min(x.values()) > 0 for x in s.pipes.losses.values())
+    assert all({"net", "sec"} <= set(x) and min(x.values()) > 0 for x in s.pipes.losses.values())
     room = s.plan.room
     for p in s.pipes.pipes:                     # трассы — внутри помещения и только вдоль стен
         for (x0, y0), (x1, y1) in zip(p.route, p.route[1:], strict=False):
@@ -62,7 +63,33 @@ def test_losses_replace_setting():
     k = 1 + s.model.calc.pump_margin_pct / 100
     assert c1.head == pytest.approx((c1.c.dp_system_kpa + s.model.calc.dp_hx_kpa + sec) / 9.81 * k)
     assert c0.head != c1.head
-    assert c1.valve.rest == pytest.approx(s.model.calc.dp_hx_kpa + s.pipes.losses["C1"]["net"])
+    st1 = s.hydro.stage1_dp("P1")
+    assert st1 == pytest.approx(s.model.calc.dp_hx_kpa)          # вся вода сети идёт через I ступень ГВС
+    assert c1.valve.rest == pytest.approx(s.model.calc.dp_hx_kpa + s.pipes.losses["C1"]["net"] + st1)
+
+
+@pytest.mark.parametrize("room", [None, ROOM])
+@pytest.mark.parametrize("ex", EXAMPLES)
+def test_rdd_setting_is_enough_in_every_regime(ex, room):
+    """При уставке РДД полностью открытый клапан каждого модуля пропускает расчётный расход — и летом."""
+    def edit(m):
+        tc = m.tech_conditions
+        tc.p1, tc.p2, tc.p1_summer, tc.p2_summer = 0.7, 0.35, 0.6, 0.4
+    h = sheet(ex, room, edit).hydro
+    seen = set()
+    for p in piezo(h):
+        v = (h.circ.get(p.id) or h.zones[p.id]).valve
+        assert p.valve_dp >= 100 * (m3h(p.g, p.t1) / v.kvs) ** 2 - 1e-6, (p.id, p.regime)
+        seen.add(p.regime)
+    assert seen == {"P1", "P2", "S"}
+
+
+def test_narrow_fitting_loses_more():
+    """Расходомер DN 50 на трубе DN 100: ζ к скорости в трубе больше в (d1/d2)⁴ раз."""
+    p = next(p for p in sheet().pipes.pipes if "INLET.fe1" in {i.meta.get("key") for i in p.run.inserts})
+    assert p.dn == 100
+    k = (piping.PIPE_ID[100] / piping.PIPE_ID[50]) ** 4
+    assert p.zeta > k * piping.ZETA["ITP_RASHODOMER"] > 10
 
 
 def test_manual_length_wins_and_key_is_stable():

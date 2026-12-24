@@ -80,7 +80,7 @@ class Pipe:
 @dataclass
 class Piping:
     pipes: list[Pipe]
-    losses: dict[str, dict[str, float]]          # модуль → {net, sec}, кПа
+    losses: dict[str, dict[str, float]]          # модуль → {net, sec, sum — по сети летом}, кПа
     paths: dict[str, dict[str, list[str]]]       # модуль → ключи участков пути
     missing: dict[str, list[str]]                # модуль → участки без длины
     routed: bool = False
@@ -126,7 +126,7 @@ def _is_zinc(sheet: Any, run: Run) -> bool:
 def _local(p: Pipe, planned: bool) -> tuple[float, float, str]:
     """Сумма ζ участка, потери на арматуре с известным Kvs, кПа, и расшифровка."""
     total, dp = 0.0, 0.0
-    parts: dict[str, int] = {}
+    local, n = 0.0, 0
     for ins in p.run.inserts:
         if ins.block in OWN_LOSS:
             continue
@@ -136,15 +136,22 @@ def _local(p: Pipe, planned: bool) -> tuple[float, float, str]:
             continue
         z = ZETA.get(ins.block)
         if z and _in_line(ins):
+            z *= _narrow(p.dn, num(ins.attrs.get("DN")))
             total += z
-            parts[ins.block] = parts.get(ins.block, 0) + 1
+            local += z
+            n += 1
     bends = p.bends if planned else round((p.length or 0) / BEND_EACH)
     tee = ZETA_TEE if p.run.start.startswith("тройник") else 0.0
     total += bends * ZETA_BEND + tee
-    n = sum(parts.values())
-    note = (f"арматура {n} шт. — ζ {f(sum(ZETA[b] * k for b, k in parts.items()), 2)}; отводы {bends} × "
+    note = (f"арматура {n} шт. — ζ {f(local, 2)} к скорости в трубе; отводы {bends} × "
             f"{f(ZETA_BEND, 1)}" + (f"; тройник {f(ZETA_TEE, 1)}" if tee else ""))
     return total, dp, note
+
+
+def _narrow(pipe: int | None, dn: float | None) -> float:
+    """Пересчёт ζ арматуры к скорости в трубе: в расходомере DN 50 на трубе DN 100 вода идёт быстрее, чем в трубе."""
+    a, b = PIPE_ID.get(pipe or 0), PIPE_ID.get(int(dn)) if dn else None
+    return (a / b) ** 4 if a and b else 1.0
 
 
 def _in_line(ins: InsertP) -> bool:
@@ -258,6 +265,20 @@ def _paths(net: Network, hy: Any, out: Piping) -> None:
         if first != last:
             legs.append((node.get(f"{zid}.{first}#1.s_out"), node.get(f"{zid}.{last}#1.s_in")))
         add(zid, "sec", legs)
+    _summer(hy, out)
+
+
+def _summer(hy: Any, out: Piping) -> None:
+    """Потери по сети летом: по участкам идёт только вода зон ГВС, которым участок принадлежит."""
+    ways = {z: set(out.paths.get(z, {}).get("net", [])) for z in hy.zones if "net" in out.losses.get(z, {})}
+    for zid, way in ways.items():
+        total = 0.0
+        for p in out.pipes:
+            if p.key in way and p.g and p.dp:
+                g = sum(hy.zone_flow(hy.zones[z], "S") for z, w in ways.items() if p.key in w)
+                total += p.dp * (g / p.g) ** 2          # квадратичная область: шероховатые трубы и арматура
+        if total:
+            out.losses[zid]["sum"] = total
 
 
 # ---------------------------------------------------------------------- изоляция

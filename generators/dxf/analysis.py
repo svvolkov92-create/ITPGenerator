@@ -229,14 +229,15 @@ class Piezo:
 
 def _module_piezo(h: Hydro, mid: str, title: str, reg: str, reg_name: str, p1: float, p2: float, g: float,
                   g_design: float, t1: float, t2: float, parts: list[tuple[str, float]]) -> Piezo:
-    """Давление по элементам. parts — потери модуля после клапана при расчётном расходе, кПа; в режиме — по G².
+    """Давление по элементам. parts — потери аппаратов после клапана в этом режиме, кПа.
     Перепад модуля держит РДД (или весь напор ввода без него), излишек гасит клапан."""
     tc = h.m.tech_conditions
     k = (g / g_design) ** 2 if g_design else 0.0
     avail = (p1 - p2) * 1000
     rdd = h.rdd_drop(p1, p2)
-    inlet = h.itp(mid) * INLET_SHARE * k
-    rest = [(n, dp * k) for n, dp in parts]
+    summer = reg == "S" and "sum" in h.losses.get(mid, {})
+    inlet = (h.itp(mid, "sum") if summer else h.itp(mid) * k) * INLET_SHARE
+    rest = parts
     valve = avail - rdd - 2 * inlet - sum(dp for _, dp in rest)
     pts, p = [PiezoPoint("Ввод", p1, 0.0)], p1
 
@@ -276,15 +277,20 @@ def piezo(h: Hydro) -> list[Piezo]:
         for rid, rname in (("P1", "Р1 (срезка)"), ("P2", "Точка излома")):
             r = cc.regimes.get(rid)
             if r:
+                k = (r.g_net / r1.g_net) ** 2 if r1.g_net else 0.0
+                now = [(n, dp * k) for n, dp in parts]
+                if h.two_stage and h.zones:
+                    now.append(("ГВС, I ступень", h.stage1_dp(rid)))
                 out.append(_module_piezo(h, cid, f"{cid} · {cc.c.name}", rid, rname, h.p1, h.p2, r.g_net, r1.g_net,
-                                         r.tau1, r.tau2, parts))
+                                         r.tau1, r.tau2, now))
     names = {"break": "P2", "summer": "S", "p1": "P1"}
     for z in h.zones.values():
-        parts = [("Теплообменник ГВС", s.dp_hx_kpa)] if "hx" in z.hx else \
-            [("ГВС, II ступень", s.dp_hx_kpa / 2), ("ГВС, I ступень", s.dp_hx_kpa / 2)]
         for gr in z.regimes:
             p1, p2 = (ps1, ps2) if gr.id == "summer" else (h.p1, h.p2)
-            out.append(_module_piezo(h, z.id, z.name, names[gr.id], gr.name, p1, p2, gr.g_net, z.g_net_break,
+            rid = names[gr.id]
+            parts = [("Теплообменник ГВС", h.zone_hx_dp(z, rid))] if "hx" in z.hx else \
+                [("ГВС, II ступень", h.zone_hx_dp(z, rid)), ("ГВС, I ступень", h.stage1_dp(rid))]
+            out.append(_module_piezo(h, z.id, z.name, rid, gr.name, p1, p2, gr.g_net, z.g_net_break,
                                      gr.tau1, gr.tau2, parts))
     return out
 

@@ -161,7 +161,7 @@ async function runGen() {
     Object.assign(S.gen, {state: 'ok', summary: r.summary, svg: r.svg, msg: '', ms: r.ms, at: Date.now(), checks: r.checks, checksOk: r.checks_ok,
       spec: r.spec, template: r.template, rows: r.rows, warnings: r.warnings, counts: r.counts, pick: r.pick, format: r.format, questionnaires: r.questionnaires, calcWarnings: r.calc_warnings || [],
       analysis: r.analysis, movable: r.movable || [], room: r.room, pages: r.pages || []});
-    const loss = JSON.stringify(r.pipes?.losses || {}); lossNew = loss !== JSON.stringify(S.gen.pipes?.losses || {}); S.gen.pipes = r.pipes;
+    const loss = JSON.stringify([r.pipes?.losses || {}, r.analysis?.stage1 || 0]); lossNew = loss !== S.gen.lossKey; S.gen.lossKey = loss; S.gen.pipes = r.pipes;
     afterGen();
   } catch (e) {
     Object.assign(S.gen, {state: 'error', msg: (e.kind === 'layout' ? 'Схема не укладывается в шаблон|' : e.kind === 'model' ? 'Не хватает данных для схемы|' : 'Ошибка модуля схемы|') + e.message});
@@ -376,9 +376,9 @@ function calc(rk) {
     const itp = itpLoss(c.id, 'net'), itpS = itpLoss(c.id, 'sec');
     if (rk === 'P3') { out.push({c, off: true}); continue; }
     const p1 = regime(c, d.project.tout, netAt(d.project.tout)), r = rk === 'P1' ? p1 : regime(c, REG[rk].tn(), netAt(REG[rk].tn()));
-    const con = connOf(c), rest = con === 'independent' ? cf.dpHx + itp : (c.dp || 0) + itp, vv = valve(m3h(p1.G1, p1.tau1), rest), Q1 = m3h(r.G1, r.tau1), dpv = 100 * (Q1 / vv.Kvs) ** 2;
+    const con = connOf(c), st1 = S.gen.analysis?.stage1 || 0, rest = (con === 'independent' ? cf.dpHx : c.dp || 0) + itp + st1, vv = valve(m3h(p1.G1, p1.tau1), rest), Q1 = m3h(r.G1, r.tau1), dpv = 100 * (Q1 / vv.Kvs) ** 2;
     const H = con === 'direct' ? NaN : con === 'dependent' ? c.dp / 9.81 + 3 : (c.dp + cf.dpHx + itpS) / 9.81 * (1 + cf.pmarg / 100);
-    out.push({c, itp, itpS, ...r, con, rest, H, ...vv, Q1, dpv, a: dpv / (dpv + rest), retBad: Number.isFinite(r.tbl2) && r.tau2 > r.tbl2 + 0.5});
+    out.push({c, itp, itpS, st1, ...r, con, rest, H, ...vv, Q1, dpv, a: dpv / (dpv + rest), retBad: Number.isFinite(r.tbl2) && r.tau2 > r.tbl2 + 0.5});
   }
   return out;
 }
@@ -629,7 +629,7 @@ P.calc = () => {
     ${x.dep ? '<td class="r muted" colspan="2">без теплообменника</td>' : `<td class="r">${T(x.L, 1, '°C', {title: 'Среднелогарифмический температурный напор', f: 'Δtср = (Δtб − Δtм) / ln(Δtб / Δtм)', s: `Δtср = (${fmt(x.db, 1)} − ${fmt(x.dm, 1)}) / ln(${fmt(x.db, 1)} / ${fmt(x.dm, 1)}) = ${fmt(x.L, 2)} °C`, src: [['Δtб', `${fmt(x.db, 1)} °C`, 'расчёт'], ['Δtм', `${fmt(x.dm, 1)} °C`, 'расчёт']]})}</td>
     <td class="r">${T(x.F, 1, 'м²', {title: 'Площадь теплообменника (оценка)', f: 'F = Q<sub>ед</sub> / (k · Δtср) · (1 + z)', s: `F = ${fmt(x.Qu * 1000, 0)} / (${cf.k} · ${fmt(x.L, 2)}) · (1 + ${fmt(cf.z / 100, 2)}) = ${fmt(x.F, 2)} м²`, note: 'Окончательная площадь — по расчёту производителя (опросный лист).', src: [['k', `${cf.k} Вт/(м²·К)`, 'настройка'], ['z', `${cf.z} %`, 'настройка']]})}<span class="pre">предв.</span></td>`}
     <td class="r bl">${T(x.Kvs, 1, 'м³/ч', {title: 'Kvs регулирующего клапана (подбор в Р1)', f: 'Kv ≤ Q / √(Δp/100), Q = G/ρ; Δp ≥ max(Δpкл.мин, a/(1 − a) · Δpпрочие); Kvs — ближайший меньший из ряда. В других режимах — тот же Kvs', s: `Kv ≤ ${fmt(x.kvMax, 2)} → Kvs ${fmt(x.Kvs, 1)}; в режиме Q = ${fmt(x.Q1, 2)} м³/ч, Δp = 100 · (Q/Kvs)² = ${fmt(x.dpv, 1)} кПа`, src: [['Потери на клапане, не менее', `${cf.dpValve} кПа`, 'настройка'], ['Авторитет, не менее', fmt(cf.auth, 2), 'настройка']]})}</td>
-    <td class="r ${bad ? 'bad' : ''}">${T(x.a, 2, '', {title: 'Авторитет регулирующего клапана', f: x.dep ? 'a = Δpкл / (Δpкл + Δpсист + ΔpИТП)' : 'a = Δpкл / (Δpкл + ΔpТО + ΔpИТП)', s: `a = ${fmt(x.dpv, 1)} / (${fmt(x.dpv, 1)} + ${fmt(x.rest - x.itp, 0)} + ${fmt(x.itp, 1)}) = ${fmt(x.a, 2)}`, note: bad ? `Меньше ${fmt(cf.auth, 2)}: уменьшите Kvs или увеличьте потери на клапане.` : '', src: [x.dep ? ['Δpсист', `${fmt(c.dp, 0)} кПа`, 'ОВ'] : ['ΔpТО', `${cf.dpHx} кПа`, 'настройка'], ['ΔpИТП', `${fmt(x.itp, 1)} кПа`, itpSrc(c.id, 'net')]]})}</td>
+    <td class="r ${bad ? 'bad' : ''}">${T(x.a, 2, '', {title: 'Авторитет регулирующего клапана', f: x.dep ? `a = Δpкл / (Δpкл + Δpсист + ΔpИТП${x.st1 ? ' + ΔpI ст.' : ''})` : `a = Δpкл / (Δpкл + ΔpТО + ΔpИТП${x.st1 ? ' + ΔpI ст.' : ''})`, s: `a = ${fmt(x.dpv, 1)} / (${fmt(x.dpv, 1)} + ${fmt(x.rest - x.itp - x.st1, 0)} + ${fmt(x.itp, 1)}${x.st1 ? ` + ${fmt(x.st1, 1)}` : ''}) = ${fmt(x.a, 2)}`, note: bad ? `Меньше ${fmt(cf.auth, 2)}: уменьшите Kvs или увеличьте потери на клапане.` : '', src: [x.dep ? ['Δpсист', `${fmt(c.dp, 0)} кПа`, 'ОВ'] : ['ΔpТО', `${cf.dpHx} кПа`, 'настройка'], ['ΔpИТП', `${fmt(x.itp, 1)} кПа`, itpSrc(c.id, 'net')], ...(x.st1 ? [['I ступень ГВС на обратной воде', `${fmt(x.st1, 1)} кПа`, 'расчёт']] : [])]})}</td>
     <td class="r bl">${x.con === 'direct' ? '<span class="muted">без насоса</span></td></tr>' : `${T(x.H, 1, 'м', {title: x.dep ? 'Напор насоса смешения' : 'Напор циркуляционного насоса', f: x.dep ? 'H = Δpсист / 9,81 + 3 м (СП 510.1325800, п. 8.3.4)' : 'H = (Δpсист + ΔpТО + ΔpИТП) / 9,81 · (1 + запас)', s: x.dep ? `H = ${c.dp} / 9,81 + 3 = ${fmt(x.H, 2)} м` : `H = (${c.dp} + ${cf.dpHx} + ${fmt(x.itpS, 1)}) / 9,81 · (1 + ${fmt(cf.pmarg / 100, 2)}) = ${fmt(x.H, 2)} м`, src: [['Сопротивление системы', `${c.dp} кПа`, 'ОВ'], ...(x.dep ? [] : [['ΔpИТП', `${fmt(x.itpS, 1)} кПа`, itpSrc(c.id, 'sec')]])]})}<span class="pre">предв.</span></td></tr>`}`;
   };
   const cfgNum = (k, lbl, u, hint = '') => fld(lbl, num('cfg.' + k, cf[k], u), 'cfg', hint);

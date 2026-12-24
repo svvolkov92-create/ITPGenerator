@@ -296,4 +296,4 @@ def view(a: Analysis, h: Hydro) -> dict:
              "meters": [{"dn": x.dn, "gmin": x.gmin, "gmax": x.gmax, "v": x.v, "ok": x.ok, "src": x.src,
                          "name": x.name} for x in m.meters]}
     return {"pumps": pumps, "gvs": gvs, "piezo": piezo, "cavitation": cav, "meter": meter,
-            "rdd_set": h.rdd_set, "rdd": h.m.tech_conditions.rdd}
+            "rdd_set": h.rdd_set, "stage1": round(h.stage1_dp("P1"), 2), "rdd": h.m.tech_conditions.rdd}

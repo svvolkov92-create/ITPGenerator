@@ -325,17 +325,79 @@ class Hydro:
         self.h_makeup = None
         if heights and self.p2_min is not None:
             self.h_makeup = max(5.0, max(heights) + 5 - self.p2_min / MPA_PER_M)
+        self._final_valves()
         valves = [cc.valve for cc in self.circ.values()] + [z.valve for z in self.zones.values() if z.valve]
         self.dpv_max = max([v.dp for v in valves] + [self.s.dp_valve_kpa])
         itp = max([self.itp(k) for k in (*self.circ, *self.zones)] or [self.s.dp_itp_kpa])
-        self.dp_need = max([*(v.dp + v.rest for v in valves), self.s.dp_valve_kpa + self.s.dp_hx_kpa + itp])
+        self.dp_need = max([*(v.dp + v.rest for v in valves), *(self.zone_need(z, r) for z in self.zones.values() for r in ("P2", "S")),
+                           
+                            self.s.dp_valve_kpa + self.s.dp_hx_kpa + itp])
         self.rdd_set = round_up(self.dp_need, 5)
         for cc in self.circ.values():
             if not cc.c.independent:
                 self._dependent_pressures(cc)
 
+    # --- потери теплообменников ГВС в режимах: допуск dp_hx_kpa — каждому аппарату при его наибольшем расходе
+    def _net_flow(self, regime: str) -> float:
+        """Вся сетевая вода, т/ч. У двухступенчатой схемы она вся проходит через I ступени."""
+        gvs = sum(self.zone_flow(z, regime) for z in self.zones.values())
+        return gvs + sum(cc.regimes[regime].g_net for cc in self.circ.values() if regime in cc.regimes)
+
+    @staticmethod
+    def zone_flow(z: ZoneCalc, regime: str) -> float:
+        """Расход из сети на зону ГВС, т/ч: P1, P2 (излом), S (лето)."""
+        if regime == "S":
+            return next((r.g_net for r in z.regimes if r.id == "summer"), 0.0)
+        return z.g_net_p1 if regime == "P1" else z.g_net_break
+
+    def stage1_dp(self, regime: str) -> float:
+        """Потери в I ступени ГВС, кПа: их преодолевает и обратная вода всех контуров отопления."""
+        if not (self.two_stage and self.zones):
+            return 0.0
+        top = max(self._net_flow(r) for r in ("P1", "P2", "S"))
+        return self.s.dp_hx_kpa * (self._net_flow(regime) / top) ** 2 if top else 0.0
+
+    def zone_hx_dp(self, z: ZoneCalc, regime: str) -> float:
+        """Потери в теплообменнике зоны (у двухступенчатой схемы — во II ступени), кПа."""
+        top = max(self.zone_flow(z, r) for r in ("P1", "P2", "S"))
+        return self.s.dp_hx_kpa * (self.zone_flow(z, regime) / top) ** 2 if top else 0.0
+
+    def _final_valves(self) -> None:
+        """Клапаны — когда известны все расходы: у контуров на пути воды стоит I ступень ГВС, у ГВС наибольший
+        расход из сети часто летом, а не в изломе."""
+        if self.two_stage and self.zones:
+            dp = self.stage1_dp("P1")
+            for k, cc in self.circ.items():
+                v = cc.valve
+                cc.valve = self._valve(f"{k}.reg_valve", v.g, v.t, v.rest + dp,
+                                       f"{v.rest_note} + I ступень ГВС {f(dp, 0)}")
+        for z in self.zones.values():
+            if z.valve:
+                summer = self.zone_flow(z, "S") > self.zone_flow(z, "P2")
+                r = "S" if summer else "P2"
+                t = self.summer()[0] if summer else self.net_break()[0]
+                st1 = self.stage1_dp(r)
+                note = (f"режим «{'лето' if summer else 'излом'}»: ТО {f(self.zone_hx_dp(z, r), 0)} + ИТП "
+                        f"{f(self.zone_itp(z, r), 0)}" + (f" + I ступень ГВС {f(st1, 0)}" if st1 else ""))
+                z.valve = self._valve(f"{z.id}.reg_valve", self.zone_flow(z, r), t, self._zone_rest(z, r), note)
+
+    def zone_itp(self, z: ZoneCalc, regime: str) -> float:
+        return self.itp(z.id, "sum" if regime == "S" else "net")
+
+    def _zone_rest(self, z: ZoneCalc, regime: str) -> float:
+        return self.zone_hx_dp(z, regime) + self.stage1_dp(regime) + self.zone_itp(z, regime)
+
+    def zone_need(self, z: ZoneCalc, regime: str) -> float:
+        """Напор, нужный зоне ГВС в режиме при открытом клапане, кПа."""
+        g = self.zone_flow(z, regime)
+        if not z.valve or g <= 0:
+            return 0.0
+        t = {"P1": self.net_design, "P2": self.net_break, "S": self.summer}[regime]()[0]
+        return 100 * (m3h(g, t) / z.valve.kvs) ** 2 + self._zone_rest(z, regime)
+
     def itp(self, module: str, side: str = "net") -> float:
-        """Потери в трубопроводах и арматуре ИТП, кПа: по участкам, если длины известны, иначе из настроек."""
+        """Потери в трубопроводах и арматуре ИТП, кПа: по участкам, если длины известны, иначе из настроек.
+        side: net — по сети, sum — по сети летом, sec — после теплообменника."""
         return self.losses.get(module, {}).get(side, self.s.dp_itp_kpa)
 
     def hx_of(self, key: str) -> HxCalc | None:
@@ -1101,7 +1163,8 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
                 Row("Расход нагреваемой воды", f"{f(hx.g_cold, 2)} т/ч", "calc", fm.get("g_cold", "")),
             ]))
             e.groups.append(("Гидравлика", [
-                Row("Допустимые потери давления по сторонам", f"{f(s.dp_hx_kpa, 0)} кПа", "cfg"),
+                Row("Допустимые потери давления по сторонам", f"{f(s.dp_hx_kpa, 0)} кПа", "cfg",
+                    "на каждый аппарат, при наибольшем расходе по режимам"),
                 Row("Потери давления фактические", "—", "none"),
                 Row("DN патрубков, греющая / нагреваемая",
                     f"{dn_for(hx.g_heat, s.v_max, hx.tg1) or '—'} / {dn_for(hx.g_cold, s.v_max, hx.th2) or '—'}",
@@ -1240,7 +1303,7 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
                     f"наибольший по режимам: Р1 {f(h.g_net_p1, 2)}, излом {f(h.g_net_p2, 2)} т/ч")]
         kvs = None
         rows.append(Row("Уставка перепада", f"{f(h.rdd_set, 0)} кПа", "pre",
-                        f"наибольшая по контурам и ГВС сумма потерь на клапане и остальном участке "
+                        f"наибольшая по контурам и ГВС (и летом) сумма потерь на клапане и остальном участке "
                         f"{f(h.dp_need, 0)} кПа, округлено до 5"))
         if h.p1_min is not None and h.p2_max is not None:
             avail = (h.p1_min - h.p2_max) * 1000
