@@ -125,11 +125,11 @@ P.room = () => {
         : ''
     }
       <div class="bar"><button class="btn sm" data-rmadd="col"${off}>Колонна</button><button class="btn sm" data-rmadd="pit"${off}>Приямок</button></div></section></div>
-   <div><section class="card"><div class="bar"><b style="font-weight:600">План</b><span class="pill ${!plan ? '' : plan.ok ? 'p-ok' : 'p-none'}">${!plan ? 'строится…' : plan.ok ? 'проходы соблюдены' : `нарушений: ${bad.length}`}</span><span style="flex:1"></span><label class="sub"><input type="checkbox" id="rmPipes"${S.roomPipes === false ? '' : ' checked'}> трубы</label><span class="sub">двойной щелчок по предмету — повернуть</span></div>
-      <div class="rplan" id="rplan">${plan ? roomSvg(plan) : ''}</div>
+   <div><section class="card"><div class="bar"><div class="seg" role="group" aria-label="Вид помещения"><button data-rv3="0" class="${S.room3d ? '' : 'on'}">План</button><button data-rv3="1" class="${S.room3d ? 'on' : ''}">3D</button></div><span class="pill ${!plan ? '' : plan.ok ? 'p-ok' : 'p-none'}">${!plan ? 'строится…' : plan.ok ? 'проходы соблюдены' : `нарушений: ${bad.length}`}</span><span style="flex:1"></span>${S.room3d ? '' : `<label class="sub"><input type="checkbox" id="rmPipes"${S.roomPipes === false ? '' : ' checked'}> трубы</label><span class="sub">двойной щелчок по предмету — повернуть</span>`}</div>
+      ${S.room3d && plan ? v3Html() : `<div class="rplan" id="rplan">${plan ? roomSvg(plan) : ''}</div>`}
       ${bad.map(p => `<div class="chk"><span class="lvl e">Нарушение</span><div>${esc(p.text)}</div><span></span></div>`).join('')}</section>
-    <section class="card"><h2>Оборудование <small>габариты до подбора — допущение, впишите паспортные</small></h2><div class="tw"><table class="itab" style="min-width:560px"><thead><tr><th class="r">№</th><th>Наименование</th><th class="r">Поз.</th><th class="r">Длина</th><th class="r">Глубина</th><th class="r">Высота</th><th>Источник</th><th></th></tr></thead><tbody>
-      ${(plan?.items || []).map((x, i) => `<tr><td class="r">${i + 1}</td><td>${esc(x.name)}</td><td class="r">${esc(x.pos || '—')}</td>${['l', 'b', 'h'].map(k => `<td class="r"><input inputmode="decimal" class="ci" style="width:52px" data-ri="${esc(x.key)}|${k}" value="${plain(x[k], 2)}"${off}></td>`).join('')}<td>${x.src === 'in' ? '<span class="muted">ввод</span>' : chip(x.src)}</td><td>${x.manual ? `<button class="link" data-rif="${esc(x.key)}"${off}>Автоместо</button>` : ''}</td></tr>`).join('')}</tbody></table></div></section></div></div>`;
+    <section class="card"><h2>Оборудование <small>размеры — по каталогу; без подбора — по подходящей модели. Можно вписать свои</small></h2><div class="tw"><table class="itab" style="min-width:560px"><thead><tr><th class="r">№</th><th>Наименование</th><th class="r">Поз.</th><th class="r">Длина</th><th class="r">Глубина</th><th class="r">Высота</th><th>Источник</th><th></th></tr></thead><tbody>
+      ${(plan?.items || []).map((x, i) => `<tr><td class="r">${i + 1}</td><td>${esc(x.name)}</td><td class="r">${esc(x.pos || '—')}</td>${['l', 'b', 'h'].map(k => `<td class="r"><input inputmode="decimal" class="ci" style="width:52px" data-ri="${esc(x.key)}|${k}" value="${plain(x[k], 2)}"${off}></td>`).join('')}<td>${x.src === 'in' ? '<span class="muted">ввод</span>' : x.src === 'cat' ? `<span title="${esc(x.from)}">${esc(x.model)}${x.exact ? '' : '<div class="sub">подходящая, не принята</div>'}</span>` : chip(x.src)}</td><td>${x.manual ? `<button class="link" data-rif="${esc(x.key)}"${off}>Автоместо</button>` : ''}</td></tr>`).join('')}</tbody></table></div></section></div></div>`;
 };
 /** Трассы труб на плане: цвета — как на схеме. */
 function roomPipes(Y) {
@@ -222,6 +222,13 @@ function roomItem(key) {
   return ((r.items ||= {})[key] ||= {});
 }
 function bindRoom(pg) {
+  pg.querySelectorAll('[data-rv3]').forEach(b => {
+    b.onclick = () => {
+      S.room3d = b.dataset.rv3 === '1';
+      renderPage();
+    };
+  });
+  v3Mount();
   const rp = $('#rmPipes');
   if (rp)
     rp.onchange = () => {

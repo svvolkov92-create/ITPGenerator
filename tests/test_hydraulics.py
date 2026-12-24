@@ -122,4 +122,4 @@ def test_pressures_for_program():
     s = sheet()
     d = pressures.as_dict(s.press, s.pipes, s.hydro, reducers.places(s.all, s.man))
     assert d["set"] == s.hydro.rdd_set and sum(x["down"] + x["up"] for x in d["reducers"]) == len(s.pipes.reducers)
-    assert {c[0] for c in d["checks"]} <= {"e", "w", "o"} and len(d["rows"]) == len(s.pipes.pipes)
+    assert {c["level"] for c in d["checks"]} <= {"e", "w", "o"} and len(d["rows"]) == len(s.pipes.pipes)

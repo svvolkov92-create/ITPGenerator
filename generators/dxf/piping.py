@@ -84,6 +84,7 @@ class Pipe:
     src: str = "none"                  # in — ввод, plan — по плану, pre — допущение, none — нет данных
     plan_len: float | None = None
     route: list[tuple[float, float]] = field(default_factory=list)
+    xyz: list[tuple[float, float, float]] = field(default_factory=list)      # та же трасса с отметками
     bends: int = 0
     g: float | None = None
     t: float | None = None
@@ -152,7 +153,7 @@ class Piping:
 
 
 # ---------------------------------------------------------------------- участки
-def _keys(net: Network) -> dict[int, str]:
+def run_keys(net: Network) -> dict[int, str]:
     """Имя участка по его концам: не зависит от чисел, названий контуров и порядка сборки."""
     def end(run: Run, n: Node) -> str:
         if n in net.sources:
@@ -241,12 +242,14 @@ def friction(g: float, dn: int, t: float, ke_mm: float) -> tuple[float, float]:
     return lam / d * dyn, dyn
 
 
-def build(sheet: Any, plan: Any = None, dn_calc: dict[int, int] | None = None) -> Piping:
-    """dn_calc — DN арматуры со своим расчётом (клапаны, расходомеры), пока он не задан подбором."""
+def build(sheet: Any, routes: dict[int, routing.Route] | None, dn_calc: dict[int, int] | None = None) -> Piping:
+    """routes — трассы по плану помещения (None — плана нет); dn_calc — DN арматуры со своим расчётом (клапаны,
+    расходомеры), пока он не задан подбором."""
     net: Network = sheet.net
     hy, s = sheet.hydro, sheet.model.calc
-    keys, given = _keys(net), sheet.model.pipe_len
-    routes = routing.trace(net, plan) if plan is not None else {}
+    keys, given = run_keys(net), sheet.model.pipe_len
+    planned = routes is not None
+    routes = routes or {}
     pipes: list[Pipe] = []
     for run in net.runs:
         if not run.segs:
@@ -256,12 +259,12 @@ def build(sheet: Any, plan: Any = None, dn_calc: dict[int, int] | None = None) -
         p.g, p.t, _ = run.design()
         way = routes.get(run.id)
         if way:
-            p.plan_len, p.route, p.bends = way.length, way.points, way.bends
+            p.plan_len, p.route, p.bends, p.xyz = way.length, way.points, way.bends, way.xyz
         if p.key in given:
             p.length, p.src = given[p.key], "in"
         elif way:
             p.length, p.src = way.length, "plan"
-        elif run.kind == SPARE and (plan is not None or given):
+        elif run.kind == SPARE and (planned or given):
             p.length, p.src = SPARE_LEN, "pre"
         if dn:
             p.od, p.wall = (ZINC_OD.get(dn) if p.zinc else None) or PIPE_OD[dn]

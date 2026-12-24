@@ -10,7 +10,7 @@ from typing import Any
 
 import numpy as np
 
-from . import album, fontmetrics, piping, pressures, reducers, roomplan, signals
+from . import album, fontmetrics, piping, pressures, reducers, roomplan, routing, signals
 from .analysis import Analysis, analyse
 from .calcparams import Hydro, f
 from .drawing import Drawing, InsertP, PolyP, TextP
@@ -586,9 +586,11 @@ def _build_network(sheet: Sheet) -> None:
 def _pipes(sheet: Sheet) -> None:
     """Длины, потери и изоляция участков; потери с известными длинами заменяют в расчёте настройку."""
     sheet.plan = roomplan.make_plan(sheet)
+    assert sheet.net is not None
+    routes = routing.trace(sheet.net, sheet.plan) if sheet.plan else None
     dns: dict[int, int] = {}
     for _ in range(4):                    # DN клапанов и расходомеров зависит от потерь, потери — от этих DN
-        sheet.pipes = piping.build(sheet, sheet.plan, dns)
+        sheet.pipes = piping.build(sheet, routes, dns)
         if sheet.pipes.losses:
             sheet.hydro = Hydro(sheet.model, sheet.pipes.losses)
         new = _calc_dns(sheet)
@@ -631,6 +633,12 @@ def _dn_from_equipment(sheet: Sheet) -> None:
             local[k] = max(local.get(k, 0), int(dn))
             if "run" in ins.meta:
                 by_run[ins.meta["run"]] = max(by_run.get(ins.meta["run"], 0), int(dn))
+    assert sheet.net is not None
+    forced = sheet.model.pipe_dn            # DN участка, выбранный инженером, важнее DN его арматуры
+    if forced:
+        for rid, key in piping.run_keys(sheet.net).items():
+            if key in forced:
+                by_run[rid] = forced[key]
     for code, size in found.items():
         if code in ("Т1", "Т2"):            # магистраль — по арматуре ввода, ответвления не в счёт
             if ("INLET", code) in local:
@@ -639,7 +647,6 @@ def _dn_from_equipment(sheet: Sheet) -> None:
         sheet.dns[code] = f"DN {size}"
     for k, size in local.items():
         sheet.branch_dn[k] = f"DN {size}"
-    assert sheet.net is not None
     for run in sheet.net.runs:              # у резервной ветви без своей арматуры — DN рабочей
         size = by_run.get(run.id) or (by_run.get(run.twin, 0) if run.twin is not None else 0)
         if size:

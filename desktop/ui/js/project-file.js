@@ -53,7 +53,7 @@ function fromFile(p) {
   if (!d.tu.rddPlace) d.tu.rddPlace = 'return';
   d.sheet = {...EXAMPLE().sheet, ...(p.sheet || {})};
   for (const k of ['meters', 'revisions']) d[k] = Array.isArray(p[k]) ? p[k] : [];
-  for (const k of ['shifts', 'tasks', 'pipeLen']) d[k] = p[k] && typeof p[k] === 'object' ? p[k] : {};
+  for (const k of ['shifts', 'tasks', 'pipeLen', 'pipeDn']) d[k] = p[k] && typeof p[k] === 'object' ? p[k] : {};
   d.room = p.room || null;
   d.review = Array.isArray(p.review) ? p.review : [];
   d.log = Array.isArray(p.log) ? p.log : [];

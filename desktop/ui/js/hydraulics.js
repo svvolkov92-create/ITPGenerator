@@ -169,7 +169,7 @@ const HY_TAB = {
       const g = p?.rows[x.id]?.reg[h.r],
         e = x.spare ? null : hyEnds(x.id),
         dead = !g && !x.side;
-      return `<tr data-plr="${esc(x.key)}" class="${dead ? 'muted' : ''}" style="cursor:pointer"><td style="white-space:nowrap">${pipeSw(x.code)} ${esc(x.code)}</td><td>${esc(x.from)} → ${esc(x.to)}${x.spare ? '<div class="sub">резервная ветвь</div>' : x.side ? '<div class="sub">в баланс магистралей не входит</div>' : ''}</td><td class="r">${x.dn ?? '—'}</td>
+      return `<tr data-plr="${esc(x.key)}" class="${dead ? 'muted' : ''}" style="cursor:pointer"><td style="white-space:nowrap">${pipeSw(x.code)} ${esc(x.code)}</td><td>${esc(x.from)} → ${esc(x.to)}${x.spare ? '<div class="sub">резервная ветвь</div>' : x.side ? '<div class="sub">в баланс магистралей не входит</div>' : ''}</td><td class="r"><select class="ci" data-pldn="${esc(x.key)}" title="${D().pipeDn?.[x.key] ? 'Выбран вручную' : 'По скорости воды или по подобранной арматуре'}" aria-label="DN: ${esc(x.code)} ${esc(x.from)} → ${esc(x.to)}"${off}><option value="">${D().pipeDn?.[x.key] ? 'авто' : (x.dn ?? '—')}</option>${DN_ROW.map(d => `<option${D().pipeDn?.[x.key] === d ? ' selected' : ''}>${d}</option>`).join('')}</select></td>
         <td class="r"><input inputmode="decimal" class="ci" style="width:58px" data-pl="${esc(x.key)}" value="${x.src === 'in' ? plain(x.len, 2) : ''}" placeholder="${x.src !== 'in' && x.len !== null ? plain(x.len, 1) : 'нет'}" title="${{in: 'Введено вручную', plan: 'По трассе на плане помещения', pre: 'Допущение для резервной ветви', none: 'Длины нет: впишите'}[x.src]}" aria-label="Длина, м: ${esc(x.code)} ${esc(x.from)} → ${esc(x.to)}"${off}></td>
         <td class="r">${fmt(g ? g[0] : x.side ? x.g : null, 2)}</td><td class="r">${g ? fmt(g[1], 0) : '—'}</td><td class="r">${fmt(g ? g[2] : x.side ? x.v : null, 2)}</td><td class="r">${g ? fmt(g[3], 0) : '—'}</td>
         <td class="r" title="${esc(x.zeta_note)}"><b>${fmt(g ? g[4] : x.side ? x.dp : null, 2)}</b>${e?.own && g ? `<div class="sub">${HY_KIND[e.own.kind]} ${e.own.dp < 0 ? '+' : ''}${fmt(Math.abs(e.own.dp), 0)}</div>` : ''}</td>
@@ -237,7 +237,8 @@ const HY_TAB = {
       }</section>${circ ? `<div class="rgrid">${circ}</div>` : ''}`;
   },
   c() {
-    return `<section class="card">${(S.gen.press?.checks || []).map(([l, t, d]) => `<div class="chk"><span class="lvl ${l}">${{e: 'Ошибка', w: 'Внимание', o: 'Выполнено'}[l]}</span><div><b style="font-weight:500">${esc(t)}</b><p>${esc(d)}</p></div><span></span></div>`).join('')}</section>`;
+    const L = S.gen.press?.checks || [];
+    return `<section class="card">${L.map(c => `<div class="chk"><span class="lvl ${c.level}">${{e: 'Ошибка', w: 'Внимание', o: 'Выполнено'}[c.level]}</span><div><b style="font-weight:500">${esc(c.title)}</b><p>${esc(c.text)}</p>${fixList(c)}</div><span></span></div>`).join('')}</section>`;
   },
 };
 P.pipes = () => {
@@ -274,7 +275,7 @@ P.pipes = () => {
       ? `<div class="hyk"><div><span>Напор на вводе</span><b>${fmt((st.p1 - st.p2) * 1000, 0)} <small>кПа</small></b><em>P1 − P2 = ${fmt(st.p1, 2)} − ${fmt(st.p2, 2)} МПа</em></div><div><span>Нужно ИТП в этом режиме</span><b>${fmt(need.rest + need.open, 1)} <small>кПа</small></b><em title="${esc(need.title)}">диктует ${esc(D().circuits.some(c => c.id === need.id) ? need.id : need.title)}</em></div>
     <div><span>Уставка РДД</span><b>${p.set ? fmt(p.set, 0) : '—'} <small>${p.set ? 'кПа' : ''}</small></b><em>${p.set ? 'по худшему из режимов' : 'регулятора нет'}</em></div><div><span>Расход из сети</span><b>${fmt(st.g, 2)} <small>т/ч</small></b><em>${{P1: 'расчётная зима', P2: 'точка излома', S: 'только ГВС'}[h.r]}</em></div></div>`
       : '';
-  const bad = (p?.checks || []).filter(x => x[0] !== 'o').length,
+  const bad = (p?.checks || []).filter(x => x.level !== 'o').length,
     tabs = [
       ['p', 'Давления', ''],
       ['u', 'Участки', t.rows.length],
@@ -368,6 +369,16 @@ function bindPipes(pg) {
       touch(true, 'Длина трубы');
     };
   });
+  pg.querySelectorAll('[data-pldn]').forEach(e => {
+    e.onclick = ev => ev.stopPropagation();
+    e.onchange = () => {
+      const L = (D().pipeDn ||= {});
+      if (e.value) L[e.dataset.pldn] = +e.value;
+      else delete L[e.dataset.pldn];
+      touch(true, e.value ? `DN участка: ${e.value}` : 'DN участка — автоматически');
+    };
+  });
+  bindFixes(pg);
   pg.querySelectorAll('[data-plr]').forEach(r => {
     r.onclick = () => showRun(r.dataset.plr);
   });

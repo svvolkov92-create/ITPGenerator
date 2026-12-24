@@ -49,6 +49,7 @@ async function runGen() {
       movable: r.movable || [],
       room: r.room,
       press: r.press,
+      scene: r.scene,
       pages: r.pages || [],
     });
     S.gen.pipes = r.pipes;

@@ -95,6 +95,8 @@
  <input id="cmdIn" autocomplete="off" spellcheck="false" placeholder="Позиция, элемент, контур, поле или действие">
  <div class="clist" id="cmdList" role="listbox"></div>
  <div class="cfoot"><span>↑↓ выбрать</span><span>Enter перейти</span><span>Esc закрыть</span></div></div></div>
+<!-- 3D-вид помещения: библиотека грузится при первом открытии -->
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
 <script src="view.js"></script>
 <!-- одна область имён на все файлы: порядок важен -->
 <script src="js/core.js"></script>
@@ -111,8 +113,10 @@
 <script src="js/new-project.js"></script>
 <script src="js/release.js"></script>
 <script src="js/selection.js"></script>
+<script src="js/fixes.js"></script>
 <script src="js/hydraulics.js"></script>
 <script src="js/room.js"></script>
+<script src="js/view3d.js"></script>
 <script src="js/export.js"></script>
 <script src="js/settings.js"></script>
 </body>

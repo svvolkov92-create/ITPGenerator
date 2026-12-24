@@ -7,10 +7,12 @@ min — худшее по ТУ (P1 мин., P2 макс.).
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
+from . import fixes
 from .analysis import Piezo, PiezoPoint, p_sat
 from .calcparams import G_ACC, Hydro, Valve, f, m3h, num
+from .fixes import Check
 from .piping import PIPE_OD, Piping, friction
 from .reducers import Reducer, chain, spec_name
 
@@ -57,7 +59,7 @@ class State:
 class Pressures:
     states: dict[str, State] = field(default_factory=dict)       # «P1_nom»
     second: dict[str, Way] = field(default_factory=dict)         # после теплообменников: модуль → путь
-    checks: list[tuple[str, str, str]] = field(default_factory=list)     # уровень e|w|o, заголовок, пояснение
+    checks: list[Check] = field(default_factory=list)     # уровень e|w|o, заголовок, пояснение
 
     def ends(self, state: str, run: int) -> tuple[float, float] | None:
         """Давление в начале и конце участка."""
@@ -195,70 +197,96 @@ def solve(pipes: Piping, h: Hydro) -> Pressures:
 
 
 # ---------------------------------------------------------------------- проверки
-def _checks(pipes: Piping, h: Hydro, pr: Pressures) -> list[tuple[str, str, str]]:
-    out: list[tuple[str, str, str]] = []
-    for st in pr.states.values():
-        for w in st.ways.values():
-            if w.valve < w.open - 0.5:
-                out.append(("e", f"{w.title}: напора не хватает, {REGIMES[st.regime]}",
-                            f"При P1 {f(st.p1, 2)} и P2 {f(st.p2, 2)} МПа ветви нужно "
-                            f"{f(w.rest + w.open, 0)} кПа, есть {f((st.p1 - st.p2) * 1000 - st.rdd, 0)} кПа. "
-                            "Возьмите клапан с большим Kvs или увеличьте DN."))
+def _checks(pipes: Piping, h: Hydro, pr: Pressures) -> list[Check]:
+    out = _shortage(pipes, h, pr)
     if pr.states and not out:
         need = max(w.rest + w.open for st in pr.states.values() for w in st.ways.values())
         low = min((st.p1 - st.p2) * 1000 for st in pr.states.values())
-        out.append(("o", "Напора на вводе хватает во всех режимах",
-                    f"Наибольшая потребность {f(need, 0)} кПа, наименьший напор на вводе {f(low, 0)} кПа."))
+        out.append(Check("o", "Напора на вводе хватает во всех режимах",
+                         f"Наибольшая потребность {f(need, 0)} кПа, наименьший напор на вводе {f(low, 0)} кПа.",
+                         "head"))
     fast = []
     for p in pipes.pipes:
         g, r = max(((g, r) for r, (g, _) in p.flows.items()), default=(0.0, ""))
         if g and p.dn and p.run.kind != 2:
             v = p.steps(r)[0].v if p.length is not None else p.v or 0.0
             if v > h.s.v_max * 1.05:
-                fast.append((v, f"{p.run.code} DN {p.dn}, {p.run.start} → {p.run.end}: {f(v, 2)} м/с ({REGIMES[r]})"))
+                fast.append((v, p, r))
     if fast:
-        fast.sort(reverse=True)
-        out.append(("w", f"Скорость выше {f(h.s.v_max, 1)} м/с на участках: {len(fast)}",
-                    "; ".join(t for _, t in fast[:4]) + ". DN задан подобранной арматурой "
-                    "или считался по другому режиму."))
+        fast.sort(key=lambda x: -x[0])
+        text = "; ".join(f"{p.run.code} DN {p.dn}, {p.run.start} → {p.run.end}: {f(v, 2)} м/с ({REGIMES[r]})"
+                         for v, p, r in fast[:4])
+        out.append(Check("w", f"Скорость выше {f(h.s.v_max, 1)} м/с на участках: {len(fast)}",
+                         text + ". DN задан подобранной арматурой или считался по другому режиму.", "speed",
+                         fixes.speed(h, fast)))
     hot = pr.states.get("P1_min") or pr.states.get("P1_nom")
     if hot:
         t1 = _tau1(h, "P1")
         low = min(q.p for w in hot.ways.values() for q in _until_hx(w.points))
         boil = p_sat(t1) - 101.3
-        out.append(("o" if low > boil + 50 else "e", "Вода не вскипает" if low > boil + 50 else "Вода может вскипеть",
-                    f"Наименьшее давление сетевой воды до теплообменников {f(low / 1000, 2)} МПа; при {f(t1, 0)} °C "
-                    f"вода кипит при {f(boil / 1000, 2)} МПа, нужен запас 0,05 МПа."))
+        ok = low > boil + 50
+        out.append(Check("o" if ok else "e", "Вода не вскипает" if ok else "Вода может вскипеть",
+                         f"Наименьшее давление сетевой воды до теплообменников {f(low / 1000, 2)} МПа; при "
+                         f"{f(t1, 0)} °C вода кипит при {f(boil / 1000, 2)} МПа, нужен запас 0,05 МПа.", "boil",
+                         [] if ok else fixes.boiling(h, low, boil + 50)))
     top = max((x for x in (h.p1_max, h.p1) if x), default=None)
     if top:
         pn = [n for p in pipes.pipes if p.run.code in ("Т1", "Т2") for i in p.run.inserts
               for n in [num(i.attrs.get("PN"))] if n]
         if pn:
             ok = top * 10 <= min(pn) + 1e-6
-            out.append(("o" if ok else "e", f"Давление сети {'не выше' if ok else 'выше'} PN {f(min(pn), 0)} арматуры",
-                        f"Наибольшее по ТУ {f(top, 2)} МПа."))
+            out.append(Check("o" if ok else "e",
+                             f"Давление сети {'не выше' if ok else 'выше'} PN {f(min(pn), 0)} арматуры",
+                             f"Наибольшее по ТУ {f(top, 2)} МПа.", "pn",
+                             [] if ok else fixes.pressure_class(pipes, h, top)))
     for c, cc in h.circ.items():
         w2 = pr.second.get(c)
         if w2 and cc.pset:
             hi = max(q.p for q in w2.points) / 1000
             ok = hi <= cc.pset - 0.05 + 1e-6
-            out.append(("o" if ok else "w", f"Контур {c}: предохранительный клапан "
-                                            f"{'не сработает' if ok else 'может сработать'}",
-                        f"Наибольшее давление {f(hi, 2)} МПа, настройка {f(cc.pset, 2)} МПа, нужен запас 0,05 МПа."))
+            out.append(Check("o" if ok else "w", f"Контур {c}: предохранительный клапан "
+                             f"{'не сработает' if ok else 'может сработать'}",
+                             f"Наибольшее давление {f(hi, 2)} МПа, настройка {f(cc.pset, 2)} МПа, нужен запас "
+                             "0,05 МПа.",
+                             f"relief:{c}", [] if ok else fixes.relief(h, c, hi)))
     for k, z in h.zones.items():
         w2 = pr.second.get(k)
         if w2 and z.h_required is not None:
             m = w2.points[-1].p / G_ACC
             ok = m >= z.h_required - 0.05
-            out.append(("o" if ok else "e", f"{z.name}: напора холодной воды {'хватает' if ok else 'не хватает'}",
-                        f"После ИТП {f(m, 1)} м, требуется {f(z.h_required, 1)} м."))
+            out.append(Check("o" if ok else "e", f"{z.name}: напора холодной воды {'хватает' if ok else 'не хватает'}",
+                             f"После ИТП {f(m, 1)} м, требуется {f(z.h_required, 1)} м.", f"cold:{k}",
+                             [] if ok else fixes.cold_water(pipes, h, k, w2, m)))
         if z.g_circ and z.dp_circ is None:
-            out.append(("w", f"{z.name}: нет потерь циркуляции в системе",
-                        "Нужны от раздела ВК — тогда программа посчитает напор насоса циркуляции."))
+            out.append(Check("w", f"{z.name}: нет потерь циркуляции в системе",
+                             "Нужны от раздела ВК — тогда программа посчитает напор насоса циркуляции.", f"circ:{k}",
+                             [fixes.Fix("Внести потери циркуляции", "Запросите у раздела ВК потери давления в кольце "
+                                        "циркуляции при расчётном расходе.",
+                                        go="gvs.z2.dpCirc" if k == "GVS2" else "gvs.dpCirc")]))
     if h.circ or h.zones:
-        out.append(("w", "Потери теплообменников — допуск из настроек",
-                    f"{f(h.s.dp_hx_kpa, 0)} кПа на аппарат, пока нет ответа изготовителя."))
-    return sorted(out, key=lambda x: "ewo".index(x[0]))
+        out.append(Check("w", "Потери теплообменников — допуск из настроек",
+                         f"{f(h.s.dp_hx_kpa, 0)} кПа на аппарат, пока нет ответа изготовителя.", "hx",
+                         [fixes.Fix("Отправить опросные листы", "Ответ с потерями давления загрузите на шаге «Подбор»: "
+                                    "программа сверит его с допуском.", go="pick")]))
+    return sorted(out, key=lambda x: "ewo".index(x.level))
+
+
+def _shortage(pipes: Piping, h: Hydro, pr: Pressures) -> list[Check]:
+    """Каждой ветви — одно замечание, по режиму и давлению сети, где не хватает больше всего."""
+    worst: dict[str, tuple[float, State, Way]] = {}
+    for st in pr.states.values():
+        for w in st.ways.values():
+            lack = w.open - w.valve
+            if lack > 0.5 and lack > worst.get(w.module, (0.0,))[0]:
+                worst[w.module] = (lack, st, w)
+    out = []
+    for m, (lack, st, w) in worst.items():
+        net = ", худшее давление по ТУ" if st.net == "min" else ""
+        out.append(Check("e", f"{w.title}: напора не хватает, {REGIMES[st.regime]}{net}",
+                         f"При P1 {f(st.p1, 2)} и P2 {f(st.p2, 2)} МПа ветви нужно {f(w.rest + w.open, 0)} кПа, есть "
+                         f"{f(w.rest + w.valve, 0)} кПа — не хватает {f(lack, 0)} кПа.", f"head:{m}",
+                         fixes.shortage(pipes, h, st, w)))
+    return out
 
 
 def _until_hx(points: list[Point]) -> list[Point]:
@@ -342,6 +370,6 @@ def as_dict(pr: Pressures, pipes: Piping, h: Hydro, places: list[tuple[Reducer, 
                        for k, s in pr.states.items()},
             "second": {m: way(w) for m, w in pr.second.items()}, "rows": rows,
             "reducers": [names[k] for k in sorted(names, key=lambda k: (k[0], -k[1], -k[2]))],
-            "checks": [list(c) for c in pr.checks], "circ": zones,
+            "checks": [asdict(c) for c in pr.checks], "circ": zones,
             "set": h.rdd_set if h.m.tech_conditions.rdd else None}
 

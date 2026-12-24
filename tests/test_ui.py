@@ -66,7 +66,7 @@ class App:
 
     def change(self, code: str) -> None:
         """Правка данных проекта и пересборка схемы."""
-        self.p.evaluate("() => {" + code + "; scheduleGen(0); renderPage(); }")
+        self.p.evaluate("() => {" + code + "; touch(true); }")
         self.settle()
 
 
@@ -193,3 +193,67 @@ def test_windows_and_search(app):
     app.p.keyboard.type("авторитет")
     app.p.wait_for_timeout(200)
     assert "вторитет" in app.js("() => document.body.innerText")
+
+
+ROOM = "D().room = ROOM()"
+
+
+def test_room_in_3d(app):
+    app.change(ROOM)
+    app.step("room")
+    app.p.click("[data-rv3='1']")
+    app.p.wait_for_selector("#v3host canvas")
+    app.p.wait_for_function("() => V3.data === S.gen.scene")
+    shown = app.js("() => V3.pick.length")
+    assert shown == app.js("() => S.gen.scene.items.length + S.gen.scene.tubes.length")
+    # щелчок по баку: карточка с габаритами и размерные линии
+    x, y = app.js("""() => {
+      const i = S.gen.scene.items.find(i => i.key === 'C1.exp_tank');
+      v3Near(i);
+      const p = v3p(i.x + i.l / 2, i.y + i.b / 2, i.h / 2).project(V3.cam), r = V3.r.domElement.getBoundingClientRect();
+      return [r.x + (p.x + 1) / 2 * r.width, r.y + (1 - p.y) / 2 * r.height];
+    }""")
+    app.p.mouse.click(x, y)
+    card = app.p.inner_text("#v3card")
+    assert "Габариты" in card and "мм" in card and "undefined" not in card
+    # вращение меняет ракурс, перерисовка страницы — нет
+    app.p.mouse.move(x, y)
+    before = app.js("() => V3.cam.position.toArray()")
+    app.p.mouse.down()
+    app.p.mouse.move(x + 90, y + 20, steps=5)
+    app.p.mouse.up()
+    turned = app.js("() => V3.cam.position.toArray()")
+    assert turned != before
+    app.change("D().circuits[0].q = 400")
+    app.p.wait_for_function("() => V3.data === S.gen.scene")
+    assert app.js("() => V3.cam.position.toArray()") == pytest.approx(turned)
+    app.p.click("[data-rv3='0']")
+    assert app.p.locator(".rsvg").is_visible()
+
+
+def test_hydraulics_offers_and_applies_a_fix(app):
+    app.change(ROOM + "; D().tu.p1 = [0.32, 0.25, 0.4]; D().tu.p2 = [0.1, 0.1, 0.1]")
+    app.step("pipes")
+    app.p.click("[data-hytab='c']")
+    app.p.wait_for_function("() => !document.body.innerText.includes('проверяется пересчётом')", timeout=60_000)
+    errors = "() => S.gen.press.checks.filter(c => c.level === 'e').map(c => c.id)"
+    was = app.js(errors)
+    assert was
+    box = app.p.locator(".fxr", has_text="замечание уходит").first
+    fix = app.js("id => id", box.locator("[data-fxdo]").get_attribute("data-fxdo"))
+    box.locator("[data-fxdo]").click()
+    app.settle()
+    assert fix.split("#")[0] not in app.js(errors)
+    app.p.click("#bUndo")
+    app.settle()
+    assert app.js(errors) == was
+
+
+def test_fix_leads_to_the_field(app):
+    app.change(ROOM + "; D().tu.p1 = [0.32, 0.25, 0.4]; D().tu.p2 = [0.1, 0.1, 0.1]")
+    app.step("pipes")
+    app.p.click("[data-hytab='c']")
+    app.p.click("[data-fxgo='tu.p1']")
+    app.p.wait_for_timeout(300)
+    assert app.js("() => S.step") == "object"
+    assert app.js("() => document.activeElement.matches('input')")

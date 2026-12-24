@@ -250,6 +250,7 @@ function pathLabel(p, d, idx) {
   if (ks[0] === 'dec') return `Решение ${ks[1]}.${ks[2]}`;
   if (ks[0] === 'shifts') return 'Положение на схеме';
   if (ks[0] === 'room') return 'Помещение ИТП';
+  if (ks[0] === 'pipeDn') return `DN трубы ${p.split('.').slice(1).join('.').split('|')[0]}`;
   if (ks[0] === 'pipeLen') return `Длина трубы ${p.split('.').slice(1).join('.').split('|')[0]}`;
   if (ks[0] === 'meters') return 'Диапазон расходомера';
   if (ks[0] === 'revisions') return 'Изменение после выпуска';

@@ -14,7 +14,18 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from generators.dxf import calctable, piping, pressures, pumpselect, reducers, roomplan, tasks, valveselect
+from generators.dxf import (
+    calctable,
+    fixes,
+    piping,
+    pressures,
+    pumpselect,
+    reducers,
+    roomplan,
+    scene3d,
+    tasks,
+    valveselect,
+)
 from generators.dxf.answers import match_catalog, read_answers, reconcile
 from generators.dxf.assemble import build_sheet
 from generators.dxf.calcparams import CalcError
@@ -124,6 +135,7 @@ class Engine:
             "pick": pick_map(sheet),
             "movable": movables(sheet),
             "room": roomplan.as_dict(plan) if plan else None,
+            "scene": scene3d.scene(plan, sheet.pipes),
             "pipes": piping.as_dict(sheet.pipes, sheet.hydro) if sheet.pipes and sheet.hydro else None,
             "press": pressures.as_dict(sheet.press, sheet.pipes, sheet.hydro, reducers.places(sheet.all, self.manifest))
             if sheet.press and sheet.pipes and sheet.hydro else None,
@@ -403,6 +415,16 @@ class Engine:
         except ValueError as exc:
             raise UserError(str(exc), "model") from exc
 
+    def try_fix(self, model: dict, patch: dict, check: str) -> dict:
+        """Вариант решения для проверки гидравлики: схема с правкой против последней собранной."""
+        base = self._sheet_last
+        if base is None or base.press is None:
+            raise UserError("Схема ещё не собрана.", "model")
+        new = self._sheet(_model(fixes.patched(model, patch)))
+        if new.press is None:
+            raise UserError("Гидравлика не посчитана.", "model")
+        return fixes.verdict(check, base, new)
+
     def _sheet(self, m: ProjectModel):
         try:
             return build_sheet(m, self.root)
@@ -448,7 +470,7 @@ class Engine:
                                                     "import_questionnaires": self.import_questionnaires,
                                                     "render": self.render, "page": self.page,
                                                     "tasks_issue": self.tasks_issue, "tasks_diff": self.tasks_diff,
-                                                    "changes": self.changes,
+                                                    "changes": self.changes, "try_fix": self.try_fix,
                                                     "update_get": self.update_get, "update_run": self.update_run,
                                                     "report": self.report,
                                                     "release": self.release,

@@ -9,6 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+DN_ROW = (15, 20, 25, 32, 40, 50, 65, 80, 100, 125, 150, 200, 250, 300, 350, 400)
 
 class _Open(BaseModel):
     model_config = ConfigDict(extra="allow")
@@ -248,6 +249,7 @@ class ProjectModel(_Open):
     calc: CalcSettings = Field(default_factory=CalcSettings)
     meters: list[Meter] = Field(default_factory=list)                           # расходомеры по паспортам
     pipe_len: dict[str, float] = Field(default_factory=dict)                    # длины участков, м (piping.py)
+    pipe_dn: dict[str, int] = Field(default_factory=dict)                       # DN участков, выбранные инженером
     room: Room | None = None                                                    # помещение ИТП
     revisions: list[Revision] = Field(default_factory=list)                     # изменения после выпуска
 
@@ -256,6 +258,13 @@ class ProjectModel(_Open):
     def _lengths(cls, v: dict[str, float]) -> dict[str, float]:
         if any(not 0 <= x <= 1000 for x in v.values()):
             raise ValueError("длина участка трубопровода — от 0 до 1000 м")
+        return v
+
+    @field_validator("pipe_dn")
+    @classmethod
+    def _sizes(cls, v: dict[str, int]) -> dict[str, int]:
+        if any(x not in DN_ROW for x in v.values()):
+            raise ValueError("DN участка трубопровода — из ряда " + ", ".join(map(str, DN_ROW)))
         return v
 
 

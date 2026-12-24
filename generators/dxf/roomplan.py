@@ -13,8 +13,10 @@ from typing import Any
 
 from .calcparams import num
 from .drawing import Drawing, PolyP, TextP
+from .gabarits import Catalog, Gab
 from .geometry import Rect
 from .model import ProjectModel, Room, RoomItem
+from .routing import PAIR_GAP
 
 # ширина проходов, м (СП 510.1325800.2022, табл. Е.2)
 PASS = 0.8                      # между оборудованием, насосами, оборудованием и стеной
@@ -36,13 +38,25 @@ class Item:
     l: float                   # noqa: E741
     b: float
     h: float
-    src: str                   # in — задано инженером, pick — из подбора (GAB), pre — допущение
+    src: str                   # in — задано инженером, pick — из подбора (GAB), cat — каталог, pre — допущение
     mass: float | None = None
     x: float | None = None
     y: float | None = None
     rot: bool = False          # длинная сторона — вдоль Y
     manual: bool = False
     eq_key: str = ""          # элемент схемы, чья позиция показана
+    count: int = 1             # насосов в группе
+    gab: Gab | None = None     # модель каталога, по которой взяты размеры
+
+    @property
+    def guess(self) -> bool:
+        """Размеры ещё не окончательные: модель не принята."""
+        return self.src == "pre" or bool(self.gab and not self.gab.exact)
+
+    @property
+    def one(self) -> float:
+        """Ширина одного насоса группы."""
+        return self.b if self.count < 2 else self.b * 0.4 if self.src == "pre" else (self.b - PAIR_GAP) / 2
 
     @property
     def size(self) -> tuple[float, float]:
@@ -85,35 +99,48 @@ def equipment_items(sheet: Any) -> list[Item]:
     pos = {i.meta.get("key"): i.attrs.get("POS", "") for i in sheet.d.inserts if i.meta.get("key")}
     hy = sheet.hydro
     edits = m.room.items if m.room else {}
+    cat = Catalog(sheet.man.path.parent.parent, hy)
     out: list[Item] = []
 
-    def add(key: str, name: str, kind: str, default: tuple[float, float, float], eq_key: str | None = None) -> None:
+    def add(key: str, name: str, kind: str, default: tuple[float, float, float], eq_key: str | None = None,
+            gab: Gab | None = None, count: int = 1) -> None:
         eq = m.equipment.get(eq_key or key, {})
         dims, src = _gab(eq.get("GAB")), "pick"
-        if dims is None:
+        if dims is None and gab:
+            dims, src = (gab.l, gab.b, gab.h), "cat"
+        elif dims is None:
             dims, src = default, "pre"
+        if kind == "pump" and count == 2 and src != "pre":        # размеры — одного насоса, на плане — группа
+            dims = (dims[0], round(2 * dims[1] + PAIR_GAP, 3), dims[2])
         ed = edits.get(key) or RoomItem()
         if ed.l or ed.b or ed.h:
             dims, src = (ed.l or dims[0], ed.b or dims[1], ed.h or dims[2]), "in"
-        out.append(Item(key, name, kind, pos.get(eq_key or key, ""), *dims, src, num(eq.get("MASSA")),
-                        ed.x, ed.y, ed.rot, ed.x is not None and ed.y is not None, eq_key or key))
+        out.append(Item(key, name, kind, pos.get(eq_key or key, ""), *dims, src,
+                        num(eq.get("MASSA")) or (gab.mass if gab else None), ed.x, ed.y, ed.rot,
+                        ed.x is not None and ed.y is not None, eq_key or key, count, gab if src == "cat" else None))
 
     def pumps(key: str, name: str, redundancy: str) -> None:
         two = redundancy.replace(" ", "") == "1+1"
-        add(key, name + (" (2 шт.)" if two else ""), "pump", DEFAULT_GAB["pumps" if two else "pump"])
+        add(key, name + (" (2 шт.)" if two else ""), "pump", DEFAULT_GAB["pumps" if two else "pump"], None,
+            cat.pump(key, m.equipment.get(key, {})), 2 if two else 1)
 
     def hx(key: str, name: str, count: int) -> None:
+        gab = cat.exchanger(key, {**m.equipment_defaults.get("ITP_TO_PLAST", {}), **m.equipment.get(key, {})})
         for n in range(1, count + 1):
-            add(key if n == 1 else f"{key}#{n}", name + (f", № {n}" if count > 1 else ""), "hx", DEFAULT_GAB["hx"], key)
+            add(key if n == 1 else f"{key}#{n}", name + (f", № {n}" if count > 1 else ""), "hx", DEFAULT_GAB["hx"], key,
+                gab)
     add("INLET", "Узел ввода и учёта", "inlet", DEFAULT_GAB["inlet"], "INLET.heat_calc")
     for cid, cc in hy.circ.items():
         c = cc.c
         if cc.hx:
             hx(f"{cid}.hx", f"ТО {cid}", c.hx_count)
             pumps(f"{cid}.pump", f"Насосы {cid}", c.pump_redundancy)
-            v = num(m.equipment.get(f"{cid}.exp_tank", {}).get("V")) or cc.tank_v or 100
+            tank = m.equipment.get(f"{cid}.exp_tank", {})
+            need = num(tank.get("V")) or cc.tank_v
+            v = need or 100
             d = max(0.3, round((4 * v / 1000 / (math.pi * 1.6)) ** (1 / 3), 2))
-            add(f"{cid}.exp_tank", f"Бак {cid}", "tank", (d, d, round(d * 1.8, 2)))
+            add(f"{cid}.exp_tank", f"Бак {cid}", "tank", (d, d, round(d * 1.8, 2)), None,
+                cat.tank(need, tank.get("MARKA", "")))
         elif c.connection == "dependent":
             pumps(f"{cid}.mix_pump", f"Насосы смешения {cid}", c.pump_redundancy)
     for z in hy.zones.values():
@@ -216,9 +243,9 @@ def _candidates(room: Room, it: Item):
         pos = [near + k * STEP for k in range(n + 1)] + [run - near]
         if wall in "ES":
             pos.reverse()
-        if it.kind == "inlet" and wall == room.inlet.wall:          # узел ввода — напротив ввода труб
-            mid = room.inlet.at + room.inlet.width / 2 - it.l / 2
-            pos.sort(key=lambda a: abs(a - mid))
+        if it.kind == "inlet" and wall == room.inlet.wall:          # узел ввода начинается у ввода труб
+            hole = room.inlet
+            pos.sort(key=lambda a: min(abs(a - hole.at - hole.width), abs(a + it.l - hole.at)))
         for a in pos:
             if wall == "W":
                 yield near, a, True
@@ -273,7 +300,9 @@ def as_dict(plan: Plan) -> dict:
     return {"room": plan.room.model_dump(), "ok": plan.ok, "problems": plan.problems, "unplaced": plan.unplaced,
             "doors": [_door_zone(plan.room, d) for d in plan.room.doors],
             "items": [{"key": i.key, "name": i.name, "kind": i.kind, "pos": i.pos, "l": i.l, "b": i.b, "h": i.h,
-                       "src": i.src, "x": i.x, "y": i.y, "rot": i.rot, "manual": i.manual, "mass": i.mass}
+                       "src": i.src, "x": i.x, "y": i.y, "rot": i.rot, "manual": i.manual, "mass": i.mass,
+                       "model": i.gab.model if i.gab else "", "exact": bool(i.gab and i.gab.exact),
+                       "from": i.gab.source if i.gab else ""}
                       for i in plan.items]}
 
 
@@ -413,5 +442,5 @@ def legend_rows(plan: Plan) -> list[list[str]]:
             continue
         n += 1
         out.append([str(n), it.pos or "-", it.name, f"{it.l * 1000:.0f}×{it.b * 1000:.0f}×{it.h * 1000:.0f}"
-                    + ("" if it.src != "pre" else " *")])
+                    + (" *" if it.guess else "")])
     return out

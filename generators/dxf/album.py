@@ -168,7 +168,7 @@ def _plan_page(sheet: Any, plan: roomplan.Plan) -> Page:
     notes = [f"1. Помещение {f(plan.room.l, 2)}×{f(plan.room.b, 2)} м, высота в свету {f(plan.room.h, 2)} м — "
              "по заданию инженера.",
              "2. Проходы — не менее 0,8 м, между насосом и щитом — 1,6 м (СП 510.1325800.2022, табл. Е.2)."]
-    if any(i.src == "pre" for i in plan.items):
+    if any(i.guess for i in plan.items):
         notes.append("3. * — габариты до подбора оборудования, предварительные.")
     if routes:
         notes.append(f"{len(notes) + 1}. Трассы трубопроводов — предварительные, под потолком; выходы к системам — у "

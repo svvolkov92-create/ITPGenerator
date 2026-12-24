@@ -214,19 +214,21 @@ def _ar(sheet: Any) -> Task:
         items = plan.items
     rows2, total, unknown = [], 0.0, 0
     for it in items:
-        if it.mass:
-            total += it.mass
+        mass = it.mass * it.count if it.mass else None      # масса в подборе и каталоге — одного насоса
+        if mass:
+            total += mass
         else:
             unknown += 1
         area = it.l * it.b
         rows2.append((it.key, [it.name, f"{it.l * 1000:.0f}×{it.b * 1000:.0f}×{it.h * 1000:.0f}"
-                               + (" *" if it.src == "pre" else ""), f(it.mass, 0),
-                               f(it.mass * G_ACC / 1000 / area, 1) if it.mass and area else "—",
+                               + (" *" if it.guess else ""), f(mass, 0),
+                               f(mass * G_ACC / 1000 / area, 1) if mass and area else "—",
                                "на стене" if it.kind == "panel" else "фундамент 100 мм" if it.kind == "pump"
                                else "пол / рама"]))
     t.tables.append(Table("Оборудование", ["Оборудование", "Габариты, мм", "Масса, кг", "Нагрузка, кПа", "Установка"],
                           rows2, [3300, 2000, 1100, 1300, 1800],
-                          "* — габариты до подбора, предварительные. Масса — без воды, по данным производителя."))
+                          "* — габариты и масса до подбора, предварительные. Масса — без воды, по данным "
+                          "производителя."))
     t.tables.append(Table("Итого", ["Показатель", "Значение"],
                           [("sum.mass", ["Масса оборудования с известной массой, кг", f(total, 0)]),
                            ("sum.unknown", ["Позиций без массы", str(unknown)])], [6500, 3000]))

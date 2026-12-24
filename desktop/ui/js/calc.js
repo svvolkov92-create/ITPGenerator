@@ -129,7 +129,15 @@ function calcNotes() {
         warnPath(w, e.module) || '',
       ]);
     }
-  for (const [l, t, d] of g.press?.checks || []) if (l === 'e') out.push(['e', `Гидравлика: ${t}`, d, 'pipes', '']);
+  for (const c of g.press?.checks || [])
+    if (c.level === 'e')
+      out.push([
+        'e',
+        `Гидравлика: ${c.title}`,
+        c.text + (c.fixes.length ? ` Вариантов решения: ${c.fixes.length} — на шаге «Гидравлика».` : ''),
+        'pipes',
+        '',
+      ]);
   for (const w of g.calcWarnings || [])
     if (!out.some(x => x[2] === w)) {
       const [head, ...rest] = w.split(': ');

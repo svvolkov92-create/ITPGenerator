@@ -166,6 +166,7 @@ const EXAMPLE = () => ({
   equipment: {},
   meters: [], // расходомеры по паспортам: {dn, gmin, gmax, name}
   shifts: {}, // ручная правка положения на схеме, мм
+  pipeDn: {}, // DN участков, выбранные вручную
   pipeLen: {}, // длины участков труб, заданные вручную, м: имя участка → длина
   room: null, // помещение ИТП: размеры, двери, ввод, препятствия, правка расстановки
   revisions: [], // изменения после выпуска: облака на схеме и графы основной надписи
@@ -441,6 +442,7 @@ function toModel() {
     meters: d.meters || [],
     room: d.room || null,
     pipe_len: d.pipeLen || {},
+    pipe_dn: d.pipeDn || {},
     revisions: (d.revisions || []).map(({no, doc, date, keys, text}) => ({
       no,
       doc: doc || '',
