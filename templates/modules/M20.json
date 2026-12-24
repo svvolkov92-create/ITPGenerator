@@ -9,11 +9,13 @@
         {"dir": "D", "to_y": -24},
         {"dir": "R", "tail": "$hx_tail", "items": [
           {"block": "ITP_KRAN_SHAR", "role": "ps_valve"},
+          {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
           {"block": "ITP_FILTR", "role": "ps_filter"},
           {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
           {"block": "ITP_KLAPAN_REG_M", "role": "reg_valve", "sig": "controller"},
           {"block": "ITP_KRAN_SHAR", "role": "ps_valve"},
-          {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}}
+          {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
+          {"tap": {"block": "ITP_MANOMETR", "role": "pi"}}
         ]}
       ]}},
 
@@ -29,6 +31,8 @@
         {"dir": "D", "to_y": "below:HX:12", "riser": {"len": 10}},
         {"dir": "L", "to_x": 4, "items": [
           {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
+          {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
+          {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "drain_valve"}},
           {"block": "ITP_KRAN_SHAR", "role": "pr_valve"}
         ]},
         {"dir": "U"}
@@ -40,7 +44,7 @@
       "legs": [{"dir": "R", "items": [
         {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
-        {"tap": {"block": "ITP_KLAPAN_PRED", "role": "safety_valve"}},
+        {"tap": {"block": "ITP_VOZDUHOOTV", "role": "air_vent"}},
         {"tap": {"block": "ITP_DATCHIK", "role": "te_supply", "attrs": {"TAG": "TE", "NAIM": "Датчик температуры погружной"}, "sig": "controller"}},
         {"block": "ITP_KRAN_SHAR", "role": "hw_valve"},
         {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$hot"}}
@@ -50,12 +54,16 @@
     {"run": {"id": "cw", "pipe": "$cold", "flow": "reverse",
       "start": {"port": "HX.s_in"},
       "legs": [{"dir": "R", "items": [
+        {"tap": {"block": "ITP_KLAPAN_PRED", "role": "safety_valve"}},
+        {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "drain_valve"}},
         {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
         {"node": "circ"},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
         {"if": "$booster_itp", "parallel": {"count": "$bst_count", "side": "D", "spacing": 16, "items": [{"block": "ITP_KRAN_SHAR", "role": "bst_valve"}, {"block": "ITP_KLAPAN_OBR", "role": "bst_check"}, {"block": "ITP_VSTAVKA", "role": "bst_flex"}, {"block": "ITP_NASOS", "role": "bst_pump", "sig": "controller"}, {"block": "ITP_VSTAVKA", "role": "bst_flex"}, {"block": "ITP_KRAN_SHAR", "role": "bst_valve"}]}},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}, "if": "$booster_itp"},
         {"block": "ITP_KLAPAN_OBR", "role": "cw_check"},
+        {"block": "ITP_FILTR", "role": "cw_filter"},
+        {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
         {"block": "ITP_KRAN_SHAR", "role": "cw_valve"},
         {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$cold"}}
       ]}],
@@ -70,10 +78,15 @@
           {"parallel": {"count": "$pump_count", "side": "D", "spacing": 14, "items": [
             {"block": "ITP_KRAN_SHAR", "role": "circ_valve"},
             {"block": "ITP_KLAPAN_OBR", "role": "circ_check"},
+            {"block": "ITP_VSTAVKA", "role": "circ_flex"},
             {"block": "ITP_NASOS", "role": "circ_pump", "sig": "controller"},
+            {"block": "ITP_VSTAVKA", "role": "circ_flex"},
             {"block": "ITP_KRAN_SHAR", "role": "circ_valve"}
           ]}},
+          {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
           {"block": "ITP_FILTR", "role": "circ_filter"},
+          {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
+          {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
           {"block": "ITP_KRAN_SHAR", "role": "circ_valve_in"},
           {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$circ"}}
         ]}

@@ -32,7 +32,8 @@ DEFAULT_LAYOUT = {
     "gap_tap": 11,             # минимальный шаг между отводами
     "tap_stub": 4,             # длина отвода от тройника до прибора
     "parallel_spacing": 14,
-    "manifold_offsets": [4, 10],
+    "manifold_offsets": [11, 17],          # место под отсекающий кран каждого аппарата
+    "manifold_offsets_relief": [18, 24],   # и под предохранительный клапан (2×50 %)
     "module_top": 30,          # от нижней магистрали до начала модулей
     "module_gap": 8,
     "band_gap": 30,
@@ -114,7 +115,14 @@ def load_json(path: Path) -> dict:
 def _instances(sheet: Sheet, slot: dict) -> list[tuple[str, dict]]:
     m, tmpl, mains = sheet.model, sheet.template, {x["id"]: x for x in sheet.template["mains"]}
     net = {role: mains[mid]["pipe"] for role, mid in slot["mains"].items()}
-    mo = max(sheet.layout["manifold_offsets"])
+
+    def unit(redundancy: str) -> dict:
+        """Обвязка параллельных теплообменников: коллекторы, свои краны и клапаны."""
+        half = redundancy == "2x50"
+        off = sheet.layout["manifold_offsets_relief" if half else "manifold_offsets"]
+        two = redundancy.startswith("2")
+        return {"hx_offsets": off, "hx_unit_relief": half, "hx_tail": 8 + max(off) if two else 8,
+                "hx_side": max(off) + 6 if two else 6}
     base = {"net_sup": net.get("net_supply"), "net_ret": net.get("net_return"), "dn": sheet.dns,
             "riser": sheet.rows == COMPACT}
     if slot["slot"] == "inlet":
@@ -132,7 +140,7 @@ def _instances(sheet: Sheet, slot: dict) -> list[tuple[str, dict]]:
             out.append((c.id, {**base, "dn": _module_dn(sheet, c.id), "module_file": module,
                                "sup": c.pipes[0], "ret": c.pipes[1], "name": c.name.lower()[:1] + c.name[1:],
                                "kontur": c.name, "hx_count": n, "hx_q": fmt(round(c.hx_unit_q, 1)),
-                               "hx_tail": 8 if n == 1 else 8 + mo, "hx_side": 6 if n == 1 else mo + 6,
+                               **unit(c.hx_redundancy),
                                "pump_count": pump_count(c.pump_redundancy)}))
             sheet.expected_codes.update(c.pipes)
         return out
@@ -149,7 +157,7 @@ def _instances(sheet: Sheet, slot: dict) -> list[tuple[str, dict]]:
                                "kontur": z.name, "hx_count": n,
                                "hx_q": fmt(round(z.q_hx if n == 1 or z.hx_redundancy == "2x100" else z.q_hx / 2)),
                                "hx1_q": fmt(round(st1.q)) if st1 else "", "hx2_q": fmt(round(st2.q)) if st2 else "",
-                               "hx_tail": 8 if n == 1 else 8 + mo, "hx_side": 6 if n == 1 else mo + 6,
+                               **unit(z.hx_redundancy),
                                "pump_count": pump_count(z.circ_redundancy),
                                "booster_itp": bst, "bst_count": pump_count(z.booster_redundancy),
                                "circ_drop": 40 if bst else 24,
@@ -587,7 +595,7 @@ def _pipes(sheet: Sheet) -> None:
     """Длины, потери и изоляция участков; потери с известными длинами заменяют в расчёте настройку."""
     sheet.plan = roomplan.make_plan(sheet)
     assert sheet.net is not None
-    routes = routing.trace(sheet.net, sheet.plan) if sheet.plan else None
+    routes = routing.trace(sheet.net, sheet.plan, piping.radii(sheet)) if sheet.plan else None
     dns: dict[int, int] = {}
     for _ in range(4):                    # DN клапанов и расходомеров зависит от потерь, потери — от этих DN
         sheet.pipes = piping.build(sheet, routes, dns)
@@ -616,7 +624,7 @@ def _calc_dns(sheet: Sheet) -> dict[int, int]:
 
 
 OWN_DN = {"ITP_KLAPAN_REG_M", "ITP_KLAPAN_3H_M", "ITP_RDD", "ITP_KLAPAN_PRED", "ITP_SPUSKNIK", "ITP_RASHODOMER",
-          "ITP_VODOSCHETCHIK"}   # DN по своему расчёту, а не по трубопроводу
+          "ITP_VODOSCHETCHIK", "ITP_VOZDUHOOTV"}   # DN по своему расчёту, а не по трубопроводу
 
 
 def _dn_from_equipment(sheet: Sheet) -> None:

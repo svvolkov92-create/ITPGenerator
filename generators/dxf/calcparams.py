@@ -45,6 +45,13 @@ DRAIN_DN = ((65, 25), (125, 40), (150, 50), (250, 80), (400, 100))   # спус�
 DT_CIRC = 10.0                  # остывание воды в циркуляционном кольце ГВС, °C (СП 30.13330)
 MIX_MARGIN = 1.1                # запас подачи насоса смешения на перемычке: 1,1·Gдо·u (СП 510.1325800, п. 8.3.4)
 MIX_HEAD = 3.0                  # запас напора насоса смешения к потерям системы, м (там же: 2–3 м)
+HX_RESERVE = 20.0               # запас поверхности нагрева, % (СП 510.1325800, п. 8.2.4)
+HX_DP_MAX = 30.0                # сопротивление теплообменника по каждой стороне, кПа (п. 8.2.8)
+TOP_HEAD = 10.0                 # избыточный напор подпитки в верхней точке системы, м (п. 6.8)
+TANK_MAX_M = 45.0               # статическая высота, до которой применяют мембранные баки, м (п. 8.6.1)
+GVS_ONE_HX = 2000.0             # один теплообменник ГВС в ступени — до 2 МВт (п. 8.2.7)
+STAGE1_OUT = 15.0               # греющая вода после I ступени ГВС — не ниже, °C (прил. Д, п. Д.6)
+PSV_TABLE_MAX = 1500.0          # выше — предохранительный клапан по ГОСТ 12.2.085 (табл. 8.3)
 P_ALLOW_RADIATOR = 0.6          # допустимое давление чугунных радиаторов, МПа — если в проекте не задано
 SAFETY_DN = ((100, 15), (400, 20), (800, 25), (math.inf, 32))      # СП 510.1325800.2022, табл. 8.3: кВт → DN
 B1_STEAM = 0.51                 # ГОСТ 24570-81, табл. 1 — насыщенный пар при 1 МПа; при меньшем давлении не ниже
@@ -327,7 +334,7 @@ class Hydro:
         heights = [c.h_top_m for c in m.circuits if c.h_top_m is not None and c.independent]
         self.h_makeup = None
         if heights and self.p2_min is not None:
-            self.h_makeup = max(5.0, max(heights) + 5 - self.p2_min / MPA_PER_M)
+            self.h_makeup = max(5.0, max(heights) + TOP_HEAD - self.p2_min / MPA_PER_M)
         self._final_valves()
         valves = [cc.valve for cc in self.circ.values()] + [z.valve for z in self.zones.values() if z.valve]
         self.dpv_max = max([v.dp for v in valves] + [self.s.dp_valve_kpa])
@@ -531,14 +538,17 @@ class Hydro:
         if pset_eq:
             pset, pset_src, pset_note = pset_eq, "pick", ""
         elif c.p_allow_mpa:
-            pset, pset_src, pset_note = c.p_allow_mpa, "in", "по допустимому давлению системы"
+            # клапан стоит на обратном до насоса (СП 510, п. 8.6.7): после насоса давление выше на его напор
+            pset = math.floor((c.p_allow_mpa - (head or 0) * MPA_PER_M) * 100 + 1e-6) / 100
+            pset_src = "calc"
+            pset_note = f"допустимое давление {f(c.p_allow_mpa, 2)} МПа − напор насоса {f(head, 1)} м"
         elif p_work is not None:
             pset, pset_src = round_up(p_work + 0.05, 0.05), "pre"
             pset_note = ("Pст + H + 0,05 МПа, округлено до 0,05 — задайте допустимое давление системы, "
                          "иначе окно давлений бака узкое и бак получается большим")
-        if pset and p_work is not None and pset < p_work + 0.05 - 1e-9:
+        if pset is not None and p_st is not None and pset < p_st + 0.05 - 1e-9:
             warnings.append(f"Давление настройки предохранительного клапана {f(pset, 2)} МПа меньше рабочего "
-                            f"{f(p_work, 2)} МПа + 0,05: клапан будет срабатывать.")
+                            f"перед насосом {f(p_st, 2)} МПа + 0,05: клапан будет срабатывать.")
         tank, tank_note = None, ""
         if c.volume_l and p_st is not None and pset:
             pe = pset - 0.05 if pset <= 0.5 else 0.9 * pset          # конечное давление бака (VDI 4708)
@@ -694,10 +704,19 @@ class Hydro:
         q1s: dict[str, float] = {}
         for z in zones.values():
             if z.id == "GVS" and res.get("q_stage1_kw"):
-                q1 = float(res["q_stage1_kw"])
+                q1s[z.id] = float(res["q_stage1_kw"])
             else:
-                q1 = z.q_hx * (t_p - tc) / (th - tc) if t_p > tc else 0.0
-            q1s[z.id] = q1
+                q1s[z.id] = z.q_hx * (t_p - tc) / (th - tc) if t_p > tc else 0.0
+        # после I ступени греющая — не ниже 15 °C (СП 510, прил. Д, п. Д.6): иначе часть нагрузки берёт II ступень
+        cut = 1.0
+        if not res.get("q_stage1_kw") and self._stage1_out(zones, q1s, 1.0, tb1, tb2) < STAGE1_OUT:
+            lo, hi = 0.0, 1.0
+            for _ in range(40):
+                cut = (lo + hi) / 2
+                lo, hi = (cut, hi) if self._stage1_out(zones, q1s, cut, tb1, tb2) > STAGE1_OUT else (lo, cut)
+            q1s = {k: q * cut for k, q in q1s.items()}
+        for z in zones.values():
+            q1 = q1s[z.id]
             q2 = z.q_hx - q1
             t_mid = tc + (th - tc) * q1 / z.q_hx
             tg2_2 = max(tb2 if tb2 is not None else 0.0, t_mid + s.dt_min)
@@ -728,7 +747,9 @@ class Hydro:
                 "tg2": (f"греющая — обратная вода отопления {f(g_o, 2)} т/ч при {f(t_o, 1)} °C и после II ступеней "
                         f"{f(g2_sum, 2)} т/ч: смесь {f(t_mix, 1)} °C; выход по балансу "
                         f"τ = {f(t_mix, 1)} − 3,6·ΣQ1/(c·ΣG) = {f(t_out, 1)} °C"),
-                "q1": f"Q1 = Q·(t − tх)/(tг − tх), t = τ2 отопления − δmin = {f(t_ret, 1)} − {f(s.dt_min)}",
+                "q1": f"Q1 = Q·(t − tх)/(tг − tх), t = τ2 отопления − δmin = {f(t_ret, 1)} − {f(s.dt_min)}"
+                      + (f"; уменьшено до {f(cut * 100, 0)} %, чтобы греющая вышла не холоднее {f(STAGE1_OUT, 0)} °C "
+                         "(СП 510.1325800, прил. Д)" if cut < 1 else ""),
                 "g_heat": f"доля потока обратной воды по нагрузке: {f(g_tot, 2)}·{f(q1, 0)}/{f(q1_sum, 0)}"}
             z.hx["hx_stage1"] = self._hx_area(st1, keep_g=True)
             if q1 <= 0:
@@ -739,6 +760,21 @@ class Hydro:
         if t_out - tc < 1.0:
             self.warnings.append(f"I ступень ГВС: обратной воды отопления недостаточно — по балансу на выходе "
                                  f"{f(t_out, 1)} °C при холодной {f(tc, 0)} °C.")
+
+    def _stage1_out(self, zones: dict[str, ZoneCalc], q1s: dict[str, float], k: float, tb1: float,
+                    tb2: float | None) -> float:
+        """Температура греющей воды после I ступеней, если они берут долю k своей нагрузки, °C."""
+        g, dt = self.m.gvs, self.s.dt_min
+        assert g is not None
+        g_sum, t_o = self._heating_break()
+        heat = g_sum * (t_o or 0.0)
+        q1_sum = 0.0
+        for z in zones.values():
+            q1 = q1s[z.id] * k
+            tg2 = max(tb2 if tb2 is not None else 0.0, g.t_cold_winter + (g.t_hot - g.t_cold_winter) * q1 / z.q_hx + dt)
+            g2 = K_FLOW * (z.q_hx - q1) / (tb1 - tg2) if tb1 > tg2 else 0.0
+            g_sum, heat, q1_sum = g_sum + g2, heat + g2 * tg2, q1_sum + q1
+        return heat / g_sum - K_FLOW * q1_sum / g_sum if g_sum else STAGE1_OUT
 
     def stage1_flow(self, zone: str, regime: str, zones: dict[str, ZoneCalc] | None = None) -> float:
         """Греющая вода через I ступень зоны, т/ч: обратная вода отопления и всех II ступеней, доля — по нагрузке."""
@@ -899,8 +935,9 @@ class Hydro:
                 z.warnings.append(f"{z.name}: расход от насосной {f(z.ext_g, 2)} м³/ч меньше наибольшего часового "
                                   f"расхода зоны {f(need_g, 2)} м³/ч.")
         if z.p_cold_max is not None:
-            z.pset = round_up(z.p_cold_max * MPA_PER_M + 0.05, 0.05)
-            z.pset_note = (f"наибольший напор холодной воды {f(z.p_cold_max, 0)} м · 0,00981 + 0,05 МПa, "
+            z.pset = round_up(1.25 * z.p_cold_max * MPA_PER_M, 0.05)
+            z.pset_note = (f"1,25·Pраб (СП 510, п. 5.14), Pраб — наибольший напор холодной воды "
+                           f"{f(z.p_cold_max, 0)} м; "
                            "округлено до 0,05" + ("" if hcw_max is not None or z.booster == "external"
                                                   else "; задан только гарантированный напор — задайте наибольший"))
 

@@ -251,7 +251,7 @@ def write_report(sheet: Any, path: Path, app_version: str) -> Path:
     curve = dict(tc.network_curve or {})
     rows: list[list[Any]] = [["Параметр", "Значение", "Источник"],
                              ["Расчётная температура наружного воздуха", _v(curve.get("t_out_design"), 0, "°C"),
-                              "СП 131.13330.2020, табл. 3.1"],
+                              "СП 131.13330.2025, табл. 5.1"],
                              ["Температурный график сети τ1/τ2", f"{_v(curve.get('tau1'), 0)}/{_v(curve.get('tau2'), 0)} °C", "ТУ"],
                              ["Срезка графика / точка излома", f"{_v(curve.get('cutoff'), 0)} / {_v(curve.get('break_point'), 0)} °C",
                               "ТУ"]]

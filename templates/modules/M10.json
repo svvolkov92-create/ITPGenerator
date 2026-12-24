@@ -9,6 +9,7 @@
         {"dir": "D", "to_y": -24},
         {"dir": "R", "tail": "$hx_tail", "items": [
           {"block": "ITP_KRAN_SHAR", "role": "ps_valve"},
+          {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
           {"block": "ITP_FILTR", "role": "ps_filter"},
           {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
           {"block": "ITP_KLAPAN_REG_M", "role": "reg_valve", "sig": "controller"},
@@ -31,6 +32,7 @@
         {"dir": "L", "to_x": 4, "items": [
           {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
           {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
+          {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "drain_valve"}},
           {"block": "ITP_KRAN_SHAR", "role": "pr_valve"}
         ]},
         {"dir": "U"}
@@ -42,7 +44,7 @@
       "legs": [{"dir": "R", "items": [
         {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
-        {"tap": {"block": "ITP_KLAPAN_PRED", "role": "safety_valve"}},
+        {"tap": {"block": "ITP_VOZDUHOOTV", "role": "air_vent"}},
         {"tap": {"block": "ITP_DATCHIK", "role": "te_supply", "attrs": {"TAG": "TE", "NAIM": "Датчик температуры погружной"}, "sig": "controller"}},
         {"block": "ITP_KRAN_SHAR", "role": "ss_valve"},
         {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$sup"}}
@@ -63,10 +65,13 @@
         ]}},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
         {"tap": {"block": "ITP_BAK_RASSH", "side": "D", "stub": 8, "role": "exp_tank"}},
+        {"tap": {"block": "ITP_KLAPAN_PRED", "role": "safety_valve"}},
         {"node": "makeup"},
         {"block": "ITP_FILTR", "role": "sr_filter"},
+        {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
         {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
         {"block": "ITP_KRAN_SHAR", "role": "sr_valve"},
+        {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "drain_valve"}},
         {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$ret"}}
       ]}],
       "end": {"open": 14, "label": "Из системы:\n{name}", "arrow": true}}}

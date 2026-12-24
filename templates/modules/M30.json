@@ -9,12 +9,15 @@
         {"dir": "D", "to_y": "$band_y"},
         {"dir": "R", "items": [
           {"block": "ITP_KRAN_SHAR", "role": "mu_valve"},
+          {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
           {"block": "ITP_FILTR", "role": "mu_filter"},
           {"block": "ITP_VODOSCHETCHIK", "role": "mu_meter"},
           {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
           {"parallel": {"count": "$pump_count", "side": "D", "spacing": 14, "items": [
             {"block": "ITP_KRAN_SHAR", "role": "mu_pump_valve"},
+            {"block": "ITP_VSTAVKA", "role": "mu_flex"},
             {"block": "ITP_NASOS", "role": "mu_pump", "sig": "controller"},
+            {"block": "ITP_VSTAVKA", "role": "mu_flex"},
             {"block": "ITP_KLAPAN_OBR", "role": "mu_check"},
             {"block": "ITP_KRAN_SHAR", "role": "mu_pump_valve"}
           ]}},

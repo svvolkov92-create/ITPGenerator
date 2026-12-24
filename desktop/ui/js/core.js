@@ -40,7 +40,7 @@ const Z2 = () => ({
 });
 const CFG = () => ({
   k: 5000,
-  z: 10,
+  z: 20,
   dmin: 5,
   auth: 0.5,
   pmarg: 10,
@@ -137,7 +137,7 @@ const EXAMPLE = () => ({
   gvs: {
     qmax: 380,
     qavg: 140,
-    th: 60,
+    th: 65,
     tcw: 5,
     tcs: 15,
     circ: 30,

@@ -12,8 +12,10 @@ from .calcparams import (
     B1_STEAM,
     DRAIN_DN,
     DT_CIRC,
+    HX_RESERVE,
     MIX_HEAD,
     PIPE_ID,
+    PSV_TABLE_MAX,
     SAFETY_DN,
     SCALES_C,
     TANK_SERIES,
@@ -221,7 +223,8 @@ def _hx(c: Ctx) -> None:
                 hx.lmtd is None),
             Row("Площадь F (оценка)", f"{f(hx.f_est, 1)} м²", "pre",
                 fm.get("f", "") + f"; k = {f(s.hx_k, 0)} Вт/(м²·К) — допущение"),
-            Row("Запас поверхности", f"{f(s.hx_reserve_pct, 0)} %", "cfg"),
+            Row("Запас поверхности", f"{f(s.hx_reserve_pct, 0)} %", "cfg", "не менее 20 % (СП 510.1325800, п. 8.2.4)",
+                s.hx_reserve_pct < HX_RESERVE),
             Row("Площадь F принятая", f_pick, "pick") if f_pick else Row("Площадь F принятая", "—", "none"),
             Row("Число пластин (без концевых)", eq["PREDV"], "pre", "предварительный подбор по каталогу")
             if eq.get("PREDV") else Row("Число пластин, ходы", "—", "none"),
@@ -331,7 +334,7 @@ def _pump_makeup(c: Ctx) -> Pump:
                     "(СП 510.1325800, п. 8.3.7)") if g
                 else Row("Подача Q", "—", "none", "нет объёмов систем в исходных данных"))
     rows.append(Row("Напор H", f"{f(head, 1)} м", "pre",
-                    f"H = отметка верхней точки + 5 м − P2 мин. сети ({f(h.p2_min, 2)} МПа)")
+                    f"H = отметка верхней точки + 10 м (СП 510.1325800, п. 6.8) − P2 мин. сети ({f(h.p2_min, 2)} МПа)")
                 if head else Row("Напор H", "—", "none"))
     return g, head, rows
 
@@ -479,6 +482,8 @@ def _safety(c: Ctx) -> None:
     sc = h.circ.get(module)
     rows = c.pipe_rows()
     q_heat = sc.c.q_kw if sc else (zone.q_hx if zone else None)
+    if q_heat and c.role == "hx_relief":                      # свой клапан каждого из двух аппаратов по 50 %
+        q_heat /= 2
     need_af = steam_relief(q_heat, sc.pset if sc else zone.pset if zone else None) if q_heat else None
     pset, src, note = (sc.pset, sc.pset_src, sc.pset_note) if sc else \
         (zone.pset, "pre", zone.pset_note) if zone and zone.pset else (None, "none", "")
@@ -495,7 +500,9 @@ def _safety(c: Ctx) -> None:
     dn = None
     if q_heat:
         dn = next(d for lim, d in SAFETY_DN if q_heat <= lim)
-    rows.append(c.dn_row(dn, f"по мощности водоподогревателя {f(q_heat, 0)} кВт (СП 510.1325800, табл. 8.3)"))
+    rows.append(c.dn_row(dn, f"по мощности водоподогревателя {f(q_heat, 0)} кВт (СП 510.1325800, табл. 8.3)"
+                         + ("; больше 1500 кВт — расчёт по ГОСТ 12.2.085-2017" if (q_heat or 0) > PSV_TABLE_MAX
+                            else "")))
     dn_have = num(eq.get("DN"))
     if dn and dn_have and dn_have < dn:
         e.warnings.append(f"DN {f(dn_have, 0)} предохранительного клапана меньше требуемого DN {dn} "
@@ -637,8 +644,10 @@ def _fitting(c: Ctx) -> None:
         if blk == "ITP_SPUSKNIK":
             pipe_dn = dn_for(g, s.v_max, t or 60)
             rows.append(c.dn_row(next((d for lim, d in DRAIN_DN if (pipe_dn or 0) <= lim), 100) if pipe_dn else None,
-                               f"оценка по DN трубопровода {pipe_dn} (таблица спускников тепловых сетей), "
-                               "не норматив для ИТП"))
+                               f"по DN трубопровода {pipe_dn} (таблица спускников тепловых сетей); "
+                               "не меньше DN 25 при DN трубы от 32 и DN 15 при меньших (СП 510.1325800, п. 8.4.10)"))
+        elif blk == "ITP_VOZDUHOOTV":
+            rows.append(c.dn_row(15, "не менее DN 15 (СП 510.1325800, п. 8.4.10)"))
         else:
             v_dn = 2.0 if blk in ("ITP_RASHODOMER", "ITP_VODOSCHETCHIK") else s.v_max
             dn = dn_for(g, v_dn, t or 60)

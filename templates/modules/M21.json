@@ -9,11 +9,13 @@
         {"dir": "D", "to_y": -24},
         {"dir": "R", "tail": 10, "items": [
           {"block": "ITP_KRAN_SHAR", "role": "ps_valve"},
+          {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
           {"block": "ITP_FILTR", "role": "ps_filter"},
           {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
           {"block": "ITP_KLAPAN_REG_M", "role": "reg_valve", "sig": "controller"},
           {"block": "ITP_KRAN_SHAR", "role": "ps_valve"},
-          {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}}
+          {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
+          {"tap": {"block": "ITP_MANOMETR", "role": "pi"}}
         ]}
       ]}},
 
@@ -28,14 +30,14 @@
       "start": {"main": "collector_in", "x": 6},
       "legs": [
         {"dir": "D", "to_y": "port:HX1.p_in"},
-        {"dir": "R", "items": [{"tap": {"block": "ITP_TERMOMETR", "role": "ti"}}]}
+        {"dir": "R", "items": [{"block": "ITP_KRAN_SHAR", "role": "col_valve"}, {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}}, {"tap": {"block": "ITP_MANOMETR", "role": "pi"}}]}
       ],
       "end": {"to_port": "HX1.p_in"}}},
 
     {"run": {"id": "r2", "pipe": "$net_ret", "flow": "forward",
       "start": {"port": "HX2.p_out"},
       "legs": [
-        {"dir": "L", "to_x": 6, "riser": {"to_x": "$row_x"}, "items": [{"tap": {"block": "ITP_TERMOMETR", "role": "ti"}}]},
+        {"dir": "L", "to_x": 6, "riser": {"to_x": "$row_x"}, "items": [{"tap": {"block": "ITP_TERMOMETR", "role": "ti"}}, {"tap": {"block": "ITP_MANOMETR", "role": "pi"}}, {"block": "ITP_KRAN_SHAR", "role": "r2_valve"}]},
         {"dir": "D", "to_y": "port:HX1.p_in", "if": "$riser"}
       ],
       "end": {"junction": true}}},
@@ -48,6 +50,7 @@
         {"dir": "L", "to_x": 0, "items": [
           {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
           {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
+          {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "drain_valve"}},
           {"block": "ITP_KRAN_SHAR", "role": "pr_valve"}
         ]},
         {"dir": "U"}
@@ -57,8 +60,8 @@
     {"run": {"id": "link", "pipe": "$hot", "flow": "forward",
       "start": {"port": "HX1.s_out"},
       "legs": [
-        {"dir": "R", "len": 6},
-        {"dir": "U", "to_y": "port:HX2.s_in", "mid_node": "circ"},
+        {"dir": "R", "len": 34, "items": [{"tap": {"block": "ITP_TERMOMETR", "role": "ti"}}, {"tap": {"block": "ITP_MANOMETR", "role": "pi"}}]},
+        {"dir": "U", "to_y": "port:HX2.s_in", "items": [{"block": "ITP_KRAN_SHAR", "role": "link_valve"}], "mid_node": "circ"},
         {"dir": "L"}
       ],
       "end": {"to_port": "HX2.s_in"}}},
@@ -68,7 +71,7 @@
       "legs": [{"dir": "R", "items": [
         {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
-        {"tap": {"block": "ITP_KLAPAN_PRED", "role": "safety_valve"}},
+        {"tap": {"block": "ITP_VOZDUHOOTV", "role": "air_vent"}},
         {"tap": {"block": "ITP_DATCHIK", "role": "te_supply", "attrs": {"TAG": "TE", "NAIM": "Датчик температуры погружной"}, "sig": "controller"}},
         {"block": "ITP_KRAN_SHAR", "role": "hw_valve"},
         {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$hot"}}
@@ -82,10 +85,15 @@
         {"parallel": {"count": "$pump_count", "side": "D", "spacing": 14, "items": [
           {"block": "ITP_KRAN_SHAR", "role": "circ_valve"},
           {"block": "ITP_KLAPAN_OBR", "role": "circ_check"},
+          {"block": "ITP_VSTAVKA", "role": "circ_flex"},
           {"block": "ITP_NASOS", "role": "circ_pump", "sig": "controller"},
+          {"block": "ITP_VSTAVKA", "role": "circ_flex"},
           {"block": "ITP_KRAN_SHAR", "role": "circ_valve"}
         ]}},
+        {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
         {"block": "ITP_FILTR", "role": "circ_filter"},
+        {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
+        {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
         {"block": "ITP_KRAN_SHAR", "role": "circ_valve_in"},
         {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$circ"}}
       ]}],
@@ -94,11 +102,15 @@
     {"run": {"id": "cw", "pipe": "$cold", "flow": "reverse",
       "start": {"port": "HX1.s_in"},
       "legs": [{"dir": "R", "items": [
+        {"tap": {"block": "ITP_KLAPAN_PRED", "role": "safety_valve"}},
         {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
+        {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "drain_valve"}},
         {"if": "$booster_itp", "parallel": {"count": "$bst_count", "side": "D", "spacing": 16, "items": [{"block": "ITP_KRAN_SHAR", "role": "bst_valve"}, {"block": "ITP_KLAPAN_OBR", "role": "bst_check"}, {"block": "ITP_VSTAVKA", "role": "bst_flex"}, {"block": "ITP_NASOS", "role": "bst_pump", "sig": "controller"}, {"block": "ITP_VSTAVKA", "role": "bst_flex"}, {"block": "ITP_KRAN_SHAR", "role": "bst_valve"}]}},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}, "if": "$booster_itp"},
         {"block": "ITP_KLAPAN_OBR", "role": "cw_check"},
+        {"block": "ITP_FILTR", "role": "cw_filter"},
+        {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
         {"block": "ITP_KRAN_SHAR", "role": "cw_valve"},
         {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$cold"}}
       ]}],

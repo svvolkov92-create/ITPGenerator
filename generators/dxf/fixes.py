@@ -9,7 +9,7 @@ import math
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from .calcparams import G_ACC, KVS_SERIES, PIPE_ID, Hydro, f, m3h, num, round_up, velocity
+from .calcparams import G_ACC, KVS_SERIES, MPA_PER_M, PIPE_ID, Hydro, f, m3h, num, round_up, velocity
 from .piping import Pipe, Piping
 
 if TYPE_CHECKING:
@@ -178,14 +178,15 @@ def relief(h: Hydro, c: str, hi: float) -> list[Fix]:
     """Предохранительный клапан контура сработает в рабочем режиме. hi — наибольшее давление, МПа."""
     cc = h.circ[c]
     need, allow = round_up(hi + 0.05, 0.05), cc.c.p_allow_mpa
+    head = (cc.head or 0) * MPA_PER_M                       # после насоса давление выше на его напор
     at = f"circuits.{next(i for i, x in enumerate(h.m.circuits) if x.id == c)}"
     out = []
-    if allow is None or need <= allow + 1e-9:
+    if allow is None or need + head <= allow + 1e-9:
         out.append(Fix(f"Настроить клапан на {f(need, 2)} МПа",
                        "Убедитесь, что система отопления и бак выдержат это давление.",
                        {"equipment": {f"{c}.safety_valve": {"PSET": f"{f(need, 2)} МПа"}}}))
     else:
-        out.append(Fix(f"Оборудование системы на давление не ниже {f(need, 2)} МПа",
+        out.append(Fix(f"Оборудование системы на давление не ниже {f(round_up(need + head, 0.05), 2)} МПа",
                        f"Сейчас допустимо {f(allow, 2)} МПа. Согласуйте с разделом ОВ и внесите новое значение.",
                        go=f"{at}.pa"))
     out.append(Fix("Уменьшить сопротивление системы отопления",

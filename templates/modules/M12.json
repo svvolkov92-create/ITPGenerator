@@ -25,6 +25,12 @@
         "role": "ps_valve"
        },
        {
+        "tap": {
+         "block": "ITP_MANOMETR",
+         "role": "pi"
+        }
+       },
+       {
         "block": "ITP_FILTR",
         "role": "ps_filter"
        },
@@ -78,6 +84,12 @@
         "tap": {
          "block": "ITP_MANOMETR",
          "role": "pi"
+        }
+       },
+       {
+        "tap": {
+         "block": "ITP_VOZDUHOOTV",
+         "role": "air_vent"
         }
        },
        {
@@ -173,6 +185,12 @@
        },
        {
         "tap": {
+         "block": "ITP_MANOMETR",
+         "role": "pi"
+        }
+       },
+       {
+        "tap": {
          "block": "ITP_TERMOMETR",
          "role": "ti"
         }
@@ -180,6 +198,13 @@
        {
         "block": "ITP_KRAN_SHAR",
         "role": "sr_valve"
+       },
+       {
+        "tap": {
+         "block": "ITP_SPUSKNIK",
+         "side": "D",
+         "role": "drain_valve"
+        }
        },
        {
         "block": "ITP_MARKA_TRUB",

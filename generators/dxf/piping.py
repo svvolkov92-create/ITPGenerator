@@ -182,6 +182,19 @@ def run_size(sheet: Any, run: Run) -> int | None:
     return dn_for(g, sheet.hydro.s.v_max, t if t is not None else 60)
 
 
+def radii(sheet: Any) -> dict[int, float]:
+    """Радиус каждого участка вместе с изоляцией, м — чтобы трассы не сошлись ближе нормы."""
+    out = {}
+    for run in sheet.net.runs:
+        dn = run_size(sheet, run) or (run_size(sheet, sheet.net.runs[run.twin]) if run.twin is not None else None)
+        if dn:
+            p = Pipe(run, "", dn, PIPE_OD[dn][0])
+            p.g, p.t, _ = run.design()
+            _insulate(p, sheet)
+            out[run.id] = round((p.od / 2 + (p.iso or 0)) / 1000, 3)
+    return out
+
+
 def _is_zinc(sheet: Any, run: Run) -> bool:
     return any(run.code in z.pipes.values() for z in sheet.hydro.zones.values())
 

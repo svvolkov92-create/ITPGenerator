@@ -25,8 +25,9 @@ LEVEL_MAX = 2.5                # но не выше этой отметки
 WALL_GAP = 0.2                 # ось трубы от стены, м
 PITCH = 0.2                    # между осями параллельных труб, м
 MIN_LEN = 0.3
-TIER, TIERS, HEAD_ROOM = 0.25, 3, 1.8   # шаг ярусов, их число и нижний предел отметки горизонтальных труб, м
-CLEAR = 0.17                   # между осями труб, м
+TIER, TIERS, HEAD_ROOM = 0.25, 3, 2.0   # шаг ярусов, их число и нижний предел отметки труб над проходом, м (п. 7.10)
+CLEAR = 0.17                   # между осями труб, м — не меньше; толстым — по диаметру и изоляции
+PIPE_GAP, WALL_FREE = 0.05, 0.1     # в свету между изоляцией труб и до стены, м (СП 510.1325800, п. 7.23, табл. Е.1)
 GRID = 0.25                    # шаг сетки поиска пути, м
 WALL_OUT = 0.3                 # от стены до первого поворота трубы, м
 PUMP_OUT = 0.15                # от фланца насоса до поворота трубы, м (допущение)
@@ -52,7 +53,9 @@ def front_end(it: Any, room: Any) -> int:
 
 
 class _Tracer:
-    def __init__(self, net: Network, plan: Any):
+    def __init__(self, net: Network, plan: Any, radius: dict[int, float] | None = None):
+        self.radius = radius or {}                        # участок → радиус с изоляцией, м
+        self.wall = max(WALL_GAP, math.ceil(100 * (max(self.radius.values(), default=0.0) + WALL_FREE)) / 100)
         self.net, self.plan, self.room = net, plan, plan.room
         self.items = {i.key: i for i in plan.items if i.x is not None}
         self.level = max(0.5, min(LEVEL_MAX, self.room.h - TOP_GAP))
@@ -61,7 +64,7 @@ class _Tracer:
         self.height: dict[Node, float] = {}               # отметка тройника — ярус первой трубы
         low = min(self.level, HEAD_ROOM)
         self.tiers = [z for z in (round(self.level - k * TIER, 2) for k in range(TIERS)) if z >= low - 1e-9]
-        self.laid: list[tuple[XYZ, XYZ]] = []
+        self.laid: list[tuple[XYZ, XYZ, float]] = []       # отрезок и радиус с изоляцией
         boxes = [(i.rect, i.h) for i in self.items.values() if i.kind not in ("panel", "inlet")]
         self.solid: list[Box] = [((r[0] - 0.05, r[1] - 0.05, 0.0), (r[2] + 0.05, r[3] + 0.05, h + 0.1))
                                  for r, h in boxes]
@@ -72,8 +75,8 @@ class _Tracer:
 
     # ------------------------------------------------------------------ концы и точки прохода
     def _clamp(self, p: XY) -> XY:
-        r = self.room
-        return (round(min(max(p[0], WALL_GAP), r.l - WALL_GAP), 2), round(min(max(p[1], WALL_GAP), r.b - WALL_GAP), 2))
+        r, w = self.room, self.wall
+        return round(min(max(p[0], w), r.l - w), 2), round(min(max(p[1], w), r.b - w), 2)
 
     def _along(self, item: Any, share: float, across: float = 0.5) -> XY:
         x0, y0, x1, y1 = item.rect
@@ -199,13 +202,14 @@ class _Tracer:
 
     def _go(self, run: Run, a: XYZ, b: XYZ) -> list[XYZ]:
         r, own = self.room, self._tier(run.code)
-        stubs = [(f, (*self.fixed[n], f[2])) for n, f in self.face.items() if n not in (run.a, run.b)]
-        c = CLEAR
+        stubs = [(f, (*self.fixed[n], f[2]), 0.0) for n, f in self.face.items() if n not in (run.a, run.b)]
+        me, w = self.radius.get(run.id, 0.0), self.wall
         busy = [*self.solid, *(((min(p[0], q[0]) - c, min(p[1], q[1]) - c, min(p[2], q[2]) - c),
                                 (max(p[0], q[0]) + c, max(p[1], q[1]) + c, max(p[2], q[2]) + c))
-                               for p, q in (*self.laid, *stubs))]
+                               for p, q, other in (*self.laid, *stubs)
+                               for c in (max(CLEAR, me + other + PIPE_GAP),))]
         low = self.tiers[-1]
-        return find(a, b, (WALL_GAP, WALL_GAP, 0.1), (r.l - WALL_GAP, r.b - WALL_GAP, self.level), GRID, busy,
+        return find(a, b, (w, w, 0.1), (r.l - w, r.b - w, self.level), GRID, busy,
                     lambda z: 1.0 if abs(z - own) < 0.01 else 1.3 if z > low - 0.01 else 4.0,
                     [*self.tiers, *(k * GRID for k in range(1, int(low / GRID)))])
 
@@ -221,7 +225,7 @@ class _Tracer:
         if run.b in self.face:
             way.append(self.face[run.b])
         way = tidy(way)
-        self.laid += list(pairwise(way))
+        self.laid += [(p, q, self.radius.get(run.id, 0.0)) for p, q in pairwise(way)]
         flat = _tidy([(x, y) for x, y, _ in way])
         length = sum(math.dist(p, q) for p, q in pairwise(way))
         self.out[run.id] = Route(flat, round(max(MIN_LEN, length), 2), max(0, len(way) - 2), way)
@@ -309,5 +313,5 @@ def _tidy(pts: list[XY]) -> list[XY]:
     return out
 
 
-def trace(net: Network, plan: Any) -> dict[int, Route]:
-    return _Tracer(net, plan).trace()
+def trace(net: Network, plan: Any, radius: dict[int, float] | None = None) -> dict[int, Route]:
+    return _Tracer(net, plan, radius).trace()

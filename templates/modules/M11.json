@@ -27,6 +27,13 @@
        },
        {
         "tap": {
+         "block": "ITP_SPUSKNIK",
+         "side": "D",
+         "role": "drain_valve"
+        }
+       },
+       {
+        "tap": {
          "block": "ITP_TERMOMETR",
          "role": "ti"
         }
@@ -60,8 +67,20 @@
         "node": "mix"
        },
        {
+        "tap": {
+         "block": "ITP_MANOMETR",
+         "role": "pi"
+        }
+       },
+       {
         "block": "ITP_FILTR",
         "role": "sr_filter"
+       },
+       {
+        "tap": {
+         "block": "ITP_MANOMETR",
+         "role": "pi"
+        }
        },
        {
         "tap": {
@@ -72,6 +91,13 @@
        {
         "block": "ITP_KRAN_SHAR",
         "role": "sr_valve"
+       },
+       {
+        "tap": {
+         "block": "ITP_SPUSKNIK",
+         "side": "D",
+         "role": "drain_valve"
+        }
        },
        {
         "block": "ITP_MARKA_TRUB",
@@ -106,6 +132,12 @@
       "dir": "R",
       "tail": 6,
       "items": [
+       {
+        "tap": {
+         "block": "ITP_MANOMETR",
+         "role": "pi"
+        }
+       },
        {
         "parallel": {
          "count": "$pump_count",
@@ -172,6 +204,12 @@
        {
         "block": "ITP_KRAN_SHAR",
         "role": "ps_valve"
+       },
+       {
+        "tap": {
+         "block": "ITP_MANOMETR",
+         "role": "pi"
+        }
        },
        {
         "block": "ITP_FILTR",
@@ -248,6 +286,12 @@
         "tap": {
          "block": "ITP_MANOMETR",
          "role": "pi"
+        }
+       },
+       {
+        "tap": {
+         "block": "ITP_VOZDUHOOTV",
+         "role": "air_vent"
         }
        },
        {

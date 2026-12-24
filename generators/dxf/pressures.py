@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 
-from . import fixes
+from . import fixes, norms
 from .analysis import Piezo, PiezoPoint, p_sat
 from .calcparams import G_ACC, Hydro, Valve, f, m3h, num
 from .fixes import Check
@@ -242,11 +242,12 @@ def _checks(pipes: Piping, h: Hydro, pr: Pressures) -> list[Check]:
     for c, cc in h.circ.items():
         w2 = pr.second.get(c)
         if w2 and cc.pset:
-            hi = max(q.p for q in w2.points) / 1000
+            n = next((i for i, q in enumerate(w2.points) if q.kind == "pump"), len(w2.points))
+            hi = max((q.p for q in w2.points[:n]), default=0.0) / 1000        # клапан — на обратном, до насоса
             ok = hi <= cc.pset - 0.05 + 1e-6
             out.append(Check("o" if ok else "w", f"Контур {c}: предохранительный клапан "
                              f"{'не сработает' if ok else 'может сработать'}",
-                             f"Наибольшее давление {f(hi, 2)} МПа, настройка {f(cc.pset, 2)} МПа, нужен запас "
+                             f"Давление перед насосом {f(hi, 2)} МПа, настройка {f(cc.pset, 2)} МПа, нужен запас "
                              "0,05 МПа.",
                              f"relief:{c}", [] if ok else fixes.relief(h, c, hi)))
     for k, z in h.zones.items():
@@ -268,7 +269,7 @@ def _checks(pipes: Piping, h: Hydro, pr: Pressures) -> list[Check]:
                          f"{f(h.s.dp_hx_kpa, 0)} кПа на аппарат, пока нет ответа изготовителя.", "hx",
                          [fixes.Fix("Отправить опросные листы", "Ответ с потерями давления загрузите на шаге «Подбор»: "
                                     "программа сверит его с допуском.", go="pick")]))
-    return sorted(out, key=lambda x: "ewo".index(x.level))
+    return sorted([*out, *norms.checks(h)], key=lambda x: "ewo".index(x.level))
 
 
 def _shortage(pipes: Piping, h: Hydro, pr: Pressures) -> list[Check]:

@@ -137,6 +137,7 @@ class ModuleBuilder:
         self.grid = float(layout["grid"])
         self.gap = float(layout["gap_item"])
         self.tap_gap = float(layout["gap_tap"])
+        self.offsets: list[float] = ctx.get("hx_offsets") or layout["manifold_offsets"]
 
     # ------------------------------------------------------------------ шаги
     def build(self) -> ModuleBuilder:
@@ -149,6 +150,9 @@ class ModuleBuilder:
                 self.place_group(step["place"])
             else:
                 raise LayoutError(f"{self.mdef['code']}: неизвестный шаг {list(step)}")
+        for gid, (_, pls, _) in self.groups.items():
+            if len(pls) > 1:
+                self._unit_fittings(gid)
         seen: list[Point] = []
         for p in self.junctions:
             if not any(same(p, q) for q in seen):
@@ -195,7 +199,7 @@ class ModuleBuilder:
     def group_clearance(self, ref: str) -> float:
         gid = ref.split(".")[0].split("#")[0]
         _, pls, _ = self.groups[gid]
-        return max(self.L["manifold_offsets"]) if len(pls) > 1 else 0.0
+        return max(self.offsets) if len(pls) > 1 else 0.0
 
     def group_rect(self, gid: str) -> Rect:
         blk, pls, _ = self.groups[gid]
@@ -203,7 +207,7 @@ class ModuleBuilder:
         for pl in pls[1:]:
             r = r.union(blk.world_rect(pl))
         if len(pls) > 1:
-            r = r.grow(max(self.L["manifold_offsets"]))
+            r = r.grow(max(self.offsets))
         return r
 
     def coord(self, expr, axis: int) -> float:
@@ -634,7 +638,7 @@ class ModuleBuilder:
     def _manifolds(self, gid: str) -> None:
         """Коллекторы параллельных аппаратов: верхний порт стороны — ближний коллектор."""
         blk, pls, port_pipes = self.groups[gid]
-        offsets = self.L["manifold_offsets"]
+        offsets = self.offsets
         pipe_ports = [p for p in blk.ports.values() if p.kind == "pipe"]
         by_side: dict[Point, list] = {}
         for p in pipe_ports:
@@ -654,3 +658,46 @@ class ModuleBuilder:
                 for q, m in zip(P[1:-1], M[1:-1], strict=True):
                     self.d.polys.append(PolyP([m, q], layer, "pipe", code, {"module": self.instance}))
                     self.junctions.append(m)
+
+    def _unit_fittings(self, gid: str) -> None:
+        """Арматура каждого параллельного аппарата: без неё один нельзя вывести в ремонт (СП 510, п. 8.4.5).
+        При 2×50 % на входе нагреваемой воды каждого — предохранительный клапан (п. 8.6.7)."""
+        blk, pls, port_pipes = self.groups[gid]
+        valve, relief = self.man.block("ITP_KRAN_SHAR"), self.man.block("ITP_KLAPAN_PRED")
+        each_relief = bool(self.ctx.v.get("hx_unit_relief"))
+        near = self.offsets[0] - 8                      # кран — у ближнего коллектора, до пересечения с ним
+        for unit, pl in enumerate(pls, 1):
+            for p in blk.ports.values():
+                if p.kind != "pipe":
+                    continue
+                at, d, code = pl.point(p.pos), pl.direction(p.dir), port_pipes[p.name]
+                vl = valve.insert_for("in", rnd(add(at, mul(d, near))), angle_of(d))
+                self._cut(at, vl.point(valve.ports["in"].pos), vl.point(valve.ports["out"].pos), code)
+                self.add_insert(valve, vl, None, "hx_unit_valve", {"pipe": code, "unit": unit})
+                if each_relief and p.name == "s_in":
+                    c = rnd(add(at, mul(d, 4.0)))
+                    e = rnd(add(c, (0.0, float(self.L["tap_stub"]))))
+                    self.d.polys.append(PolyP([c, e], self.pipe_layer(code), "pipe", code, {"module": self.instance}))
+                    self.junctions.append(c)
+                    self.add_insert(relief, relief.insert_for("in", e, relief.rotation_for("in", (0, -1))), None,
+                                    "hx_relief", {"tap_on": code, "unit": unit})
+
+    def _cut(self, port: Point, a: Point, b: Point, code: str) -> None:
+        """Разрыв трубы, подходящей к порту, на месте арматуры a–b."""
+        for k, p in enumerate(self.d.polys):
+            if p.kind != "pipe" or p.code != code:
+                continue
+            for i, (u, v) in enumerate(pairwise(p.points)):
+                if _covers(u, v, port) and _covers(u, v, a) and _covers(u, v, b):
+                    if dot(sub(a, u), sub(v, u)) > dot(sub(b, u), sub(v, u)):
+                        a, b = b, a
+                    parts = [[*p.points[:i + 1], a], [b, *p.points[i + 1:]]]
+                    self.d.polys[k:k + 1] = [PolyP(q, p.layer, p.kind, p.code, dict(p.meta)) for q in parts]
+                    return
+        raise self._err(f"у порта {port} нет трубопровода {code} для отсекающего крана")
+
+
+def _covers(u: Point, v: Point, p: Point) -> bool:
+    return (abs((v[0] - u[0]) * (p[1] - u[1]) - (v[1] - u[1]) * (p[0] - u[0])) < 1e-6
+            and min(u[0], v[0]) - 1e-6 <= p[0] <= max(u[0], v[0]) + 1e-6
+            and min(u[1], v[1]) - 1e-6 <= p[1] <= max(u[1], v[1]) + 1e-6)
