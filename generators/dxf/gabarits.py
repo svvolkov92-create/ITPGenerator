@@ -7,7 +7,6 @@ import json
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
 
 from .analysis import pump_checks
 from .calcparams import Hydro, num
@@ -34,8 +33,8 @@ class Gab:
 
 
 @lru_cache(maxsize=4)
-def load_tanks(root: Path) -> dict:
-    return json.loads((root / TANKS).read_text(encoding="utf-8"))
+def load_tanks(root: Path) -> list[dict]:
+    return json.loads((root / TANKS).read_text(encoding="utf-8"))["series"]
 
 
 @lru_cache(maxsize=4)
@@ -81,12 +80,14 @@ class Catalog:
         ln, b, hh = (x / 1000 for x in m["dim"])
         return Gab(ln, b, hh, m["model"], src, bool(name), m["axis"] / 1000, m.get("mass"))
 
-    def tank(self, volume: float | None, marka: str) -> Gab | None:
-        cat = load_tanks(self.root)
-        m: dict[str, Any] | None = next((x for x in cat["models"] if x["model"] == marka), None)
+    def tank(self, volume: float | None, marka: str, p: float | None = None) -> Gab | None:
+        """p — давление настройки контура, МПа: без принятой марки берётся первый подходящий бак."""
+        found = [(m, s) for s in load_tanks(self.root) for m in s["models"]]
+        m, s = next(((m, s) for m, s in found if m["model"] == marka), (None, None))
         if m is None and volume and not marka:
-            m = next((x for x in cat["models"] if x["v"] >= volume - 1e-9), None)
-        if m is None:
+            fit = [(m, s) for m, s in found if m["v"] >= volume - 1e-9 and m["pn"] >= (p or 0) - 1e-9]
+            m, s = min(fit, key=lambda x: x[0]["v"], default=(None, None))
+        if m is None or s is None:
             return None
         d = m["d"] / 1000
-        return Gab(d, d, m["h"] / 1000, m["model"], cat["source"], bool(marka), None, m["mass"])
+        return Gab(d, d, m["h"] / 1000, m["model"], s["source"], bool(marka), None, m.get("mass"))

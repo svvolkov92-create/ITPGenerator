@@ -71,8 +71,9 @@ def test_catalog_dimensions_are_sane():
         for col in range(3):
             vals = [r[col] for r in m.get("frames", [])]
             assert vals == sorted(vals), m["model"]
-    vols = [t["v"] for t in gabarits.load_tanks(ROOT)["models"]]
-    assert vols == sorted(vols)
+    for t in gabarits.load_tanks(ROOT):
+        vols = [m["v"] for m in t["models"]]
+        assert vols == sorted(vols)
 
 
 def test_task_for_builders_counts_both_pumps():

@@ -140,7 +140,7 @@ def equipment_items(sheet: Any) -> list[Item]:
             v = need or 100
             d = max(0.3, round((4 * v / 1000 / (math.pi * 1.6)) ** (1 / 3), 2))
             add(f"{cid}.exp_tank", f"Бак {cid}", "tank", (d, d, round(d * 1.8, 2)), None,
-                cat.tank(need, tank.get("MARKA", "")))
+                cat.tank(need, tank.get("MARKA", ""), cc.pset))
         elif c.connection == "dependent":
             pumps(f"{cid}.mix_pump", f"Насосы смешения {cid}", c.pump_redundancy)
     for z in hy.zones.values():

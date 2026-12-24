@@ -286,6 +286,7 @@ const FILE = {
   settings: () => openSettings(),
   hxprot: () => doHxProtocol(),
   pmpprot: () => doPmpProtocol(),
+  fitprot: () => doFitProtocol(),
 };
 document.addEventListener('click', e => {
   const f = e.target.closest('[data-file]');

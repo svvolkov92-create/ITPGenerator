@@ -49,7 +49,7 @@ def edit_codes(kind: str, attrs: set[str]) -> list[str]:
     if "DIAP" in attrs:
         codes.append("DIAP")
     if kind == "generic" and "DN" in attrs:
-        codes.append("DN")
+        codes += ["DN", "KVS"]
     if kind in ("hx", "pump", "tank", "auto"):           # габариты — для плана помещения
         codes.append("GAB")
     return [*codes, "MASSA", "PRIM"]

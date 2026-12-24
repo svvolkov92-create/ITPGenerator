@@ -21,6 +21,7 @@ function setEquipment(keys, code, value) {
     else delete eq[code];
     if (code === 'MARKA' && eq.PREDV === VLV_MARK) for (const c of ['KVS', 'DN', 'PN', 'Z', 'MASSA', 'INFO']) delete eq[c]; // данные прежнего клапана
     if (code === 'MARKA' && eq.PREDV === PMP_MARK) for (const c of ['QH', 'NOM', 'INFO']) delete eq[c]; // характеристика прежнего насоса
+    if (code === 'MARKA' && eq.CAT) for (const c of ['CAT', 'KVS', 'PN', 'MASSA', 'INFO']) delete eq[c]; // данные прежнего изделия каталога
     if (['MARKA', 'ZAVOD', 'F'].includes(code)) delete eq.PREDV; // изменили вручную или по ответу — уже не предварительный подбор
     if (!Object.keys(eq).length) delete D().equipment[k];
   }
@@ -72,6 +73,7 @@ P.pick = () => {
   <div id="hxCard">${hxCard()}</div>
   <div id="pmpCard">${pmpCard()}</div>
   <div id="vlvCard">${vlvCard()}</div>
+  <div id="fitCard">${fitCard()}</div>
   <section class="card"><div class="bar"><b style="font-weight:600">Позиции спецификации</b><span style="flex:1"></span>
     <div class="chips">${PICK_F.map(([k, l]) => `<button class="chip ${S.pickFilter === k ? 'on' : ''}" data-pkf="${k}">${l}${k === 'all' ? '' : ` · ${n(k)}`}</button>`).join('')}</div></div>
     <div class="tw" data-eng>${

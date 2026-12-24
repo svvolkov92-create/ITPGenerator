@@ -512,3 +512,5 @@ aside.card2[hidden],.pane:not(.carded) .cres{display:none}.taph{flex:1 1 0;min-w
 .v3card p{margin:8px 0;font-size:12.5px;color:var(--mut)}
 .v3.full{position:fixed;inset:0;z-index:40;background:var(--sf);display:flex;flex-direction:column;padding-top:10px}
 .v3.full .v3host{flex:1;height:auto}
+/* подбор арматуры: изготовитель у каждой группы */
+.fitg{display:flex;align-items:center;justify-content:space-between;gap:12px}.fitg select{width:auto;max-width:280px;font-weight:400}

@@ -16,6 +16,7 @@ from pydantic import ValidationError
 
 from generators.dxf import (
     calctable,
+    fitselect,
     fixes,
     piping,
     pressures,
@@ -289,6 +290,15 @@ class Engine:
         out, n = valveselect.write_protocol(self._sheet(_model(model)), self.root, Path(path), VERSION)
         return {"path": str(out), "folder": str(out.parent), "count": n}
 
+    def fit_select(self, model: dict) -> dict:
+        """Арматура, приборы учёта, КИП и баки — подбор по каталогам российских изготовителей."""
+        return fitselect.as_dict(self._sheet(_model(model)), self.root)
+
+    def fit_protocol(self, model: dict, path: str) -> dict:
+        """Протокол подбора арматуры и приборов DOCX."""
+        out, n = fitselect.write_protocol(self._sheet(_model(model)), self.root, Path(path), VERSION)
+        return {"path": str(out), "folder": str(out.parent), "count": n}
+
     def release(self, model: dict, project: dict, folder: str, name: str, skip: list[str] | None = None,
                 kinds: list[str] | None = None) -> dict:
         """Комплект выпуска в одну папку: схема DXF, спецификация, протокол проверок, опросные листы,
@@ -329,6 +339,8 @@ class Engine:
         if blocks:
             path = base / f"{code} протокол подбора клапанов.docx"
             files.append(str(valveselect.write_protocol(sheet, self.root, path, VERSION)[0]))
+            path = base / f"{code} протокол подбора арматуры и приборов.docx"
+            files.append(str(fitselect.write_protocol(sheet, self.root, path, VERSION)[0]))
         issued: dict = {}
         if kinds:
             r = self.tasks_issue(model, kinds, str(base), project.get("tasks"))
@@ -479,6 +491,7 @@ class Engine:
                                                     "pump_protocol": self.pump_protocol,
                                                     "valve_select": self.valve_select,
                                                     "valve_protocol": self.valve_protocol,
+                                                    "fit_select": self.fit_select, "fit_protocol": self.fit_protocol,
                                                     "parse_tu": self.parse_tu,
                                                     "catalog_get": self.catalog_get, "catalog_put": self.catalog_put,
                                                     "catalog_match": self.catalog_match,

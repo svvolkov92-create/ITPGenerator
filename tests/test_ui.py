@@ -257,3 +257,20 @@ def test_fix_leads_to_the_field(app):
     app.p.wait_for_timeout(300)
     assert app.js("() => S.step") == "object"
     assert app.js("() => document.activeElement.matches('input')")
+
+
+def test_fittings_are_picked_and_reach_the_spec(app):
+    app.step("pick")
+    app.p.wait_for_function("() => S.fit?.at === S.gen.at")
+    app.p.select_option("[data-fitv='meter']", "Взлёт")
+    app.p.click("[data-fitall]")
+    app.settle()
+    app.p.wait_for_function("() => S.fit?.at === S.gen.at")
+    left = app.js("() => S.fit.items.filter(x => !x.marka || x.stale).map(x => x.group)")
+    assert set(left) <= {"gate"}                                   # стальных задвижек DN 65 в каталоге нет
+    spec = app.js("() => S.gen.spec.filter(r => r.status === 'ok').map(r => [r.block, r.vendor, r.marka])")
+    assert any(b == "ITP_RASHODOMER" and v == "Взлёт" for b, v, _ in spec)
+    assert app.js("() => S.gen.analysis.meter.ok")
+    app.p.click("#bUndo")
+    app.settle()
+    assert app.js("() => S.gen.spec.filter(r => r.marka).length") == 0
