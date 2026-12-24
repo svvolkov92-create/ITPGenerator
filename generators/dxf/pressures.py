@@ -330,7 +330,8 @@ def as_dict(pr: Pressures, pipes: Piping, h: Hydro, places: list[tuple[Reducer, 
     names: dict[tuple, dict] = {}
     for rd, at in places:
         x = names.setdefault((rd.zinc, rd.big, rd.small), {
-            "big": rd.big, "small": rd.small, "name": " + ".join(spec_name(a, b, rd.zinc, PIPE_OD) for a, b in chain(rd.big, rd.small)),
+            "big": rd.big, "small": rd.small,
+            "name": " + ".join(spec_name(a, b, rd.zinc, PIPE_OD) for a, b in chain(rd.big, rd.small)),
             "down": 0, "up": 0, "at": []})
         x["down" if rd.narrowing else "up"] += 1
         x["at"].append([rd.key, *at])

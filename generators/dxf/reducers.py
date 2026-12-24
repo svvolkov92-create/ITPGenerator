@@ -45,7 +45,7 @@ def chain(big: int, small: int) -> list[tuple[int, int]]:
     не больше чем вдвое (ГОСТ 17378-2001, табл. 2: DN 65 — до 32, DN 80 — до 40, DN 100 — до 50)."""
     out = []
     while True:
-        low = 20 if 32 <= big <= 50 else big / 2
+        low = 20 if 32 <= big <= 50 else big // 2
         to = small if small >= low else min(d for d in PIPE_ID if low <= d < big)
         out.append((big, to))
         if to == small:
