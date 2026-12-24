@@ -34,7 +34,7 @@ function docs10() {
     )
     .join('');
   return `<div class="grid2" style="margin-bottom:16px"><section class="card"><h2>Листы в DXF</h2><div class="cb">
-      <label class="chkl"><input type="checkbox" id="albOn"${al ? ' checked' : ''}${off}> Комплект: общие данные, схема, спецификация по ГОСТ 21.110${d.room ? ', план ИТП' : ''}</label>
+      <label class="chkl"><input type="checkbox" id="albOn"${al ? ' checked' : ''}${off}> Комплект: общие данные, схема, спецификация по ГОСТ 21.110${d.room ? ', план, разрезы и аксонометрия ИТП' : ''}</label>
       ${al ? `<div class="pgs">${pages || '<span class="sub">Листы появятся после сборки схемы.</span>'}</div><p class="note">Все листы — в одном файле: в модели рядом и отдельными вкладками для печати. Щелчок — посмотреть лист.${d.room ? '' : ' План ИТП добавится, когда задано <a class="lnk" data-go="room">помещение</a>.'}</p>` : '<p class="note">В DXF — только схема, лист 1 из 1.</p>'}</div></section>
     ${
       base || rv.length

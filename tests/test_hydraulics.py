@@ -39,7 +39,10 @@ def test_pressure_runs_from_p1_to_p2(ex, place):
             assert w.points[0].p + w.points[0].dp == pytest.approx(st.p1 * 1000)
             assert w.points[-1].p == pytest.approx(st.p2 * 1000)
             assert ({"valve", "hx"} | ({"rdd"} if s.model.tech_conditions.rdd else set())) <= {p.kind for p in w.points}
-            assert w.valve >= w.open - 0.5, (st.regime, st.net, w.module)     # уставки РДД хватает каждой ветви
+            if st.net == "nom":
+                assert w.valve >= w.open - 0.5, (st.regime, w.module)        # уставки РДД хватает каждой ветви
+            elif w.valve < w.open - 0.5:                                     # при худшем напоре — есть замечание
+                assert f"head:{w.module}" in {c.id for c in pr.checks if c.level == "e"}
 
 
 def test_shared_pipe_has_one_pressure():
