@@ -84,7 +84,8 @@ def test_album_sheets_layouts_and_numbers(tmp_path):
     r = ENGINE.generate(m)
     titles = [p["title"] for p in r["pages"]]
     assert titles[:3] == ["Общие данные", "Принципиальная схема", "Спецификация оборудования, изделий и материалов"]
-    assert titles[-1].startswith("План ИТП")
+    assert titles[-3].startswith("План ИТП") and titles[-2].startswith("Разрезы 1-1")
+    assert titles[-1] == "Схема трубопроводов в аксонометрии"
     assert "<svg" in ENGINE.page(0)["svg"]
     out = ENGINE.export(m, str(tmp_path / "a.dxf"))
     assert out["checks_ok"]

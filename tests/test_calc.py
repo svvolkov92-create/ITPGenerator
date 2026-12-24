@@ -90,8 +90,8 @@ def test_rdd_uses_min_available_head_and_all_valves(sheet):
 
 def test_safety_and_tank_from_allowable_pressure(sheet):
     cc = sheet.hydro.circ["C1"]
-    assert cc.pset == 1.0 and cc.pset_src == "in"
-    assert 300 < cc.tank_v < 450                                    # Vv учтён, Pк = 0,9·Pнастр
+    assert cc.pset == 0.93 and cc.pset_src == "calc"               # 1,0 МПа минус напор насоса 6,7 м
+    assert 300 < cc.tank_v < 460                                    # Vv учтён, Pк = 0,9·Pнастр
 
 
 def test_manometer_scale_by_pressure(sheet):

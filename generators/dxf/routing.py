@@ -20,7 +20,7 @@ XY = tuple[float, float]
 XYZ = tuple[float, float, float]
 PLINTH = 0.1                   # фундамент под насосами, м (допущение)
 PAIR_GAP = 0.2                 # между двумя насосами группы, м (допущение)
-TOP_GAP = 0.4                  # ось труб ниже потолка, м
+TOP_GAP = 0.25                 # ось труб ниже потолка, м; толстых — с зазором до изоляции
 LEVEL_MAX = 2.5                # но не выше этой отметки
 WALL_GAP = 0.2                 # ось трубы от стены, м
 PITCH = 0.2                    # между осями параллельных труб, м
@@ -29,7 +29,9 @@ TIER, TIERS, HEAD_ROOM = 0.25, 3, 2.0   # шаг ярусов, их число �
 CLEAR = 0.17                   # между осями труб, м — не меньше; толстым — по диаметру и изоляции
 PIPE_GAP, WALL_FREE = 0.05, 0.1     # в свету между изоляцией труб и до стены, м (СП 510.1325800, п. 7.23, табл. Е.1)
 GRID = 0.25                    # шаг сетки поиска пути, м
+REFINE = 3                     # проходов исправления трасс
 WALL_OUT = 0.3                 # от стены до первого поворота трубы, м
+TANK_UP = 0.2                  # подъём подводки над баком, м (допущение)
 PUMP_OUT = 0.15                # от фланца насоса до поворота трубы, м (допущение)
 INLET_Z = {"Т1": 1.3, "Т2": 0.8}        # отметки труб в узле ввода — на высоте обслуживания (допущение)
 # патрубки ТО на неподвижной плите: доля ширины, доля высоты, вынос до поворота, м. Противоток
@@ -58,18 +60,23 @@ class _Tracer:
         self.wall = max(WALL_GAP, math.ceil(100 * (max(self.radius.values(), default=0.0) + WALL_FREE)) / 100)
         self.net, self.plan, self.room = net, plan, plan.room
         self.items = {i.key: i for i in plan.items if i.x is not None}
-        self.level = max(0.5, min(LEVEL_MAX, self.room.h - TOP_GAP))
+        thick = max(self.radius.values(), default=0.0)
+        self.level = max(0.5, min(LEVEL_MAX, round(self.room.h - max(TOP_GAP, thick + WALL_FREE), 2)))
         self.fixed: dict[Node, XY] = {}
         self.face: dict[Node, XYZ] = {}                   # патрубок на плите аппарата; fixed — где труба повернёт
         self.height: dict[Node, float] = {}               # отметка тройника — ярус первой трубы
-        low = min(self.level, HEAD_ROOM)
+        low = min(self.level, HEAD_ROOM + thick)          # низ изоляции — над проходом
         self.tiers = [z for z in (round(self.level - k * TIER, 2) for k in range(TIERS)) if z >= low - 1e-9]
-        self.laid: list[tuple[XYZ, XYZ, float]] = []       # отрезок и радиус с изоляцией
+        self.laid: list[tuple[XYZ, XYZ, float, int]] = []  # отрезок, радиус с изоляцией, участок
+        self.asked: dict[int, tuple[Run, XYZ, XYZ]] = {}   # участок → между чем его вели
         boxes = [(i.rect, i.h) for i in self.items.values() if i.kind not in ("panel", "inlet")]
         self.solid: list[Box] = [((r[0] - 0.05, r[1] - 0.05, 0.0), (r[2] + 0.05, r[3] + 0.05, h + 0.1))
                                  for r, h in boxes]
         self.solid += [((o.x - 0.1, o.y - 0.1, 0.0), (o.x + o.l + 0.1, o.y + o.b + 0.1, self.room.h))
                        for o in self.room.obstacles if not o.pit]
+        # проходы у оборудования: ниже двух метров труба занимает их только в крайнем случае
+        self.passes: list[Box] = [((z.rect[0], z.rect[1], 0.0), (z.rect[2], z.rect[3], HEAD_ROOM))
+                                  for z in plan.zones]
         self.exits: list[XY] = []
         self.out: dict[int, Route] = {}
 
@@ -202,16 +209,17 @@ class _Tracer:
 
     def _go(self, run: Run, a: XYZ, b: XYZ) -> list[XYZ]:
         r, own = self.room, self._tier(run.code)
-        stubs = [(f, (*self.fixed[n], f[2]), 0.0) for n, f in self.face.items() if n not in (run.a, run.b)]
+        stubs = [(f, (*self.fixed[n], f[2]), 0.0, -1) for n, f in self.face.items() if n not in (run.a, run.b)]
         me, w = self.radius.get(run.id, 0.0), self.wall
         busy = [*self.solid, *(((min(p[0], q[0]) - c, min(p[1], q[1]) - c, min(p[2], q[2]) - c),
                                 (max(p[0], q[0]) + c, max(p[1], q[1]) + c, max(p[2], q[2]) + c))
-                               for p, q, other in (*self.laid, *stubs)
-                               for c in (max(CLEAR, me + other + PIPE_GAP),))]
+                               for p, q, other, _ in (*self.laid, *stubs)
+                               for c in (max(CLEAR, me + other + PIPE_GAP) if other else CLEAR,))]
+        soft: list[Box] = [((p[0] - me, p[1] - me, 0.0), (q[0] + me, q[1] + me, q[2] + me)) for p, q in self.passes]
         low = self.tiers[-1]
         return find(a, b, (w, w, 0.1), (r.l - w, r.b - w, self.level), GRID, busy,
                     lambda z: 1.0 if abs(z - own) < 0.01 else 1.3 if z > low - 0.01 else 4.0,
-                    [*self.tiers, *(k * GRID for k in range(1, int(low / GRID)))])
+                    [*self.tiers, *(k * GRID for k in range(1, int(low / GRID)))], soft=soft)
 
     def _lay(self, run: Run, a: XYZ, b: XYZ) -> None:
         code = run.code
@@ -225,7 +233,8 @@ class _Tracer:
         if run.b in self.face:
             way.append(self.face[run.b])
         way = tidy(way)
-        self.laid += [(p, q, self.radius.get(run.id, 0.0)) for p, q in pairwise(way)]
+        self.laid += [(p, q, self.radius.get(run.id, 0.0), run.id) for p, q in pairwise(way)]
+        self.asked[run.id] = (run, a, b)
         flat = _tidy([(x, y) for x, y, _ in way])
         length = sum(math.dist(p, q) for p, q in pairwise(way))
         self.out[run.id] = Route(flat, round(max(MIN_LEN, length), 2), max(0, len(way) - 2), way)
@@ -245,8 +254,10 @@ class _Tracer:
     def _attach(self, n: Node, to: XY | None, code: str) -> XYZ | None:
         """Точка врезки в уже проложенную трубу, на которой стоит узел n: ближе к to и к своему ярусу, не у поворота."""
         rid = next((e.run for e in self.net.at[n] if e.kind != STUB and e.run in self.out), None)
-        if rid is None or to is None:
-            return None
+        return None if rid is None or to is None else self._on(rid, to, code)
+
+    def _on(self, rid: int, to: XY, code: str) -> XYZ | None:
+        """Точка на проложенном участке rid, ближайшая к to."""
         best: tuple[float, XYZ] | None = None
         for a, b in pairwise(self.out[rid].xyz):
             if a[2] != b[2]:
@@ -268,6 +279,7 @@ class _Tracer:
         for run in sorted(main, key=lambda r: not any(self._is_inlet(n) for n in (r.a, r.b))):
             if run.a not in gone and run.b not in gone:
                 self._lay(run, *((*pos[n], self._z(n, run.code)) for n in (run.a, run.b)))
+        self._refine([r.id for r in main if r.id in self.out])
         side = [r for r in runs if r.kind not in (MAIN, SPARE)]
         for run in [*side, *(r for r in runs if r.kind == SPARE)]:
             if run.kind == SPARE and not any(n in self.fixed for n in (run.a, run.b)):
@@ -288,7 +300,56 @@ class _Tracer:
             a, b = ends[run.a], ends[run.b]
             if a is not None and b is not None:
                 self._lay(run, a, b)
+        self._refine([r.id for r in runs if r.kind != MAIN and r.id in self.out])
+        self._tanks()
         return self.out
+
+    def _clashes(self, rid: int) -> int:
+        """Сколько раз участок задевает чужие трубы, кроме мест у его концов."""
+        way, me = self.out[rid].xyz, self.radius.get(rid, 0.0)
+        out = 0
+        for a, b in pairwise(way):
+            for c, d, other, owner in self.laid:
+                if owner == rid:
+                    continue
+                gap = [max(min(c[k], d[k]) - max(a[k], b[k]), min(a[k], b[k]) - max(c[k], d[k]), 0.0) for k in range(3)]
+                if math.hypot(*gap) >= max(me + other, 0.05) - 1e-6:
+                    continue
+                at = [min(max(min(a[k], b[k]), min(c[k], d[k])), max(a[k], b[k])) for k in range(3)]
+                out += min(math.dist(at, e) for e in (way[0], way[-1])) > 0.4
+        return out
+
+    def _refine(self, ids: list[int]) -> None:
+        """Участок, задевший соседей, прокладывается заново, когда места остальных уже известны."""
+        for _ in range(REFINE):
+            bad = [i for i in ids if self._clashes(i)]
+            if not bad:
+                return
+            for i in bad:
+                was, laid, n = self.out[i], self.laid, self._clashes(i)
+                self.laid = [x for x in laid if x[3] != i]
+                self._lay(*self.asked[i])
+                if self._clashes(i) >= n:
+                    self.out[i], self.laid = was, laid
+
+    def _tanks(self) -> None:
+        """Подводка к расширительным бакам: от обратного трубопровода контура к штуцеру сверху бака."""
+        ports = {ins.meta.get("key"): node["in"] for ins, node in self.net._ports if ins.block == "ITP_BAK_RASSH"}
+        for key, it in self.items.items():
+            rid = self.net.at[ports[key]][0].run if it.kind == "tank" and key in ports else -1
+            top = round(it.h + TANK_UP, 2)
+            if rid not in self.out or top > self.level:
+                continue
+            run = self.net.runs[rid]
+            x, y = self._along(it, 0.5)
+            end = (round(x, 2), round(y, 2), top)
+            a = self._on(rid, end[:2], run.code)
+            if a is None:
+                continue
+            way = tidy([*self._go(run, a, end), (end[0], end[1], round(it.h, 2))])
+            self.laid += [(p, q, 0.02, -1) for p, q in pairwise(way)]
+            length = sum(math.dist(p, q) for p, q in pairwise(way))
+            self.plan.taps[key] = Route(_tidy([(p[0], p[1]) for p in way]), round(length, 2), max(0, len(way) - 2), way)
 
     def _rough(self, n: Node) -> XY | None:
         """Примерное место узла, пока его труба не проложена: оборудование модуля рядом."""

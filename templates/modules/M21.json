@@ -50,7 +50,7 @@
         {"dir": "L", "to_x": 0, "items": [
           {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
           {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
-          {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "drain_valve"}},
+          {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "r1_drain"}},
           {"block": "ITP_KRAN_SHAR", "role": "pr_valve"}
         ]},
         {"dir": "U"}
@@ -105,7 +105,7 @@
         {"tap": {"block": "ITP_KLAPAN_PRED", "role": "safety_valve"}},
         {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
-        {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "drain_valve"}},
+        {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "cw_drain"}},
         {"if": "$booster_itp", "parallel": {"count": "$bst_count", "side": "D", "spacing": 16, "items": [{"block": "ITP_KRAN_SHAR", "role": "bst_valve"}, {"block": "ITP_KLAPAN_OBR", "role": "bst_check"}, {"block": "ITP_VSTAVKA", "role": "bst_flex"}, {"block": "ITP_NASOS", "role": "bst_pump", "sig": "controller"}, {"block": "ITP_VSTAVKA", "role": "bst_flex"}, {"block": "ITP_KRAN_SHAR", "role": "bst_valve"}]}},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}, "if": "$booster_itp"},
         {"block": "ITP_KLAPAN_OBR", "role": "cw_check"},

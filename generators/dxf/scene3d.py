@@ -1,22 +1,24 @@
 """Сцена 3D шага «Помещение»: предметы, трубы с отметками и арматура на них. Экран только рисует.
 
-Размеры предметов — из roomplan.py (каталог, подбор или ввод), трассы — из routing.py. Места арматуры на трубе
-условные: по ходу воды, поровну на самом длинном отрезке. Обвязка баков и щита не показана.
+Размеры предметов — из roomplan.py (каталог, подбор или ввод), трассы — из routing.py, арматура по каталожным длинам,
+опоры и зоны обслуживания — из armature.py. Приборы, спускники, воздушники и сбросы клапанов не показаны.
 """
 from __future__ import annotations
 
 import math
 from itertools import pairwise
+from pathlib import Path
 from typing import Any
 
-from .calcparams import PIPE_ID
+from . import armature
+from .calcparams import PIPE_ID, f
 from .network import SPARE
 from .piping import PIPE_OD, Pipe, Piping
 from .roomplan import Item, Plan
 from .routing import PLINTH, PORTS, front_end
 
 PANEL_Z = 0.8                  # низ щита над полом, м (допущение)
-FIT = 0.14                     # меньше этого между соседней арматурой не ставим, м
+TANK_DN = 25                   # подводка к баку (допущение: DN штуцера в каталоге не указан)
 SOURCES = {"in": "введено вручную", "pick": "габариты из подбора", "cat": "каталог",
            "pre": "допущение — модели в каталогах нет"}
 
@@ -34,34 +36,10 @@ def _item(it: Item, plan: Plan) -> dict:
             "front": front_end(it, plan.room) if it.kind == "hx" else 0, "model": g.model if g else ""}
 
 
-def _spots(way: list[tuple[float, float, float]], n: int) -> list[tuple[tuple[float, float, float], int]]:
-    """n мест на самом длинном отрезке: точка и ось трубы (0 — X, 1 — Y, 2 — Z)."""
-    a, b = max(pairwise(way), key=lambda s: math.dist(*s))
-    n = min(n, int(math.dist(a, b) / FIT))
-    axis = max(range(3), key=lambda k: abs(a[k] - b[k]))
-    return [((round(a[0] + (b[0] - a[0]) * t, 3), round(a[1] + (b[1] - a[1]) * t, 3),
-              round(a[2] + (b[2] - a[2]) * t, 3)), axis) for t in ((k + 1) / (n + 1) for k in range(n))]
-
-
-def _inside(way: list[tuple[float, float, float]], it: Item) -> list[tuple[float, float, float]]:
-    x0, y0, x1, y1 = it.rect
-    cut = [p for p in pairwise(way) if all(x0 - 0.01 <= q[0] <= x1 + 0.01 and y0 - 0.01 <= q[1] <= y1 + 0.01
-                                           for q in p) and p[0][2] == p[1][2]]
-    return list(max(cut, key=lambda s: math.dist(*s))) if cut else []
-
-
-def _fittings(p: Pipe, inlet: Item | None) -> list[dict]:
-    out: list[dict] = []
-    els = [e for e in p.els if e.kind in ("el", "valve", "rdd")]
-    unit = _inside(p.xyz, inlet) if inlet else []
-    for own, way in ((True, unit), (False, p.xyz)):
-        part = [e for e in els if (bool(unit) and (e.key or "").startswith("INLET.")) == own]
-        if not part or len(way) < 2:
-            continue
-        for e, (at, axis) in zip(part, _spots(way, len(part)), strict=False):
-            out.append({"key": e.key, "name": e.name, "kind": e.kind, "block": e.block, "dn": e.dn, "at": at,
-                        "axis": axis, "od": PIPE_OD[e.dn][0] if e.dn in PIPE_ID else p.od})
-    return out
+def _fits(done: armature.Placed, p: Pipe, spare: bool) -> list[dict]:
+    return [{"key": x.el.key, "name": x.el.name, "kind": x.el.kind, "block": x.el.block, "dn": x.el.dn, "at": x.at,
+             "axis": x.axis, "od": PIPE_OD[x.el.dn][0] if x.el.dn in PIPE_ID else p.od, "len": round(x.len, 3),
+             "cat": x.cat, "tight": x.tight and not spare} for x in done.fits]
 
 
 def _spares(plan: Plan, pipes: list[Pipe]) -> list[dict]:
@@ -89,13 +67,50 @@ def _spares(plan: Plan, pipes: list[Pipe]) -> list[dict]:
     return out
 
 
-def scene(plan: Plan | None, piping: Piping | None) -> dict | None:
+def scene(plan: Plan | None, piping: Piping | None, root: Path | None = None,
+          equipment: dict[str, dict[str, str]] | None = None) -> dict | None:
     if plan is None:
         return None
+    root, eq = root or Path(__file__).parents[2], equipment or {}
     pipes = piping.pipes if piping else []
-    inlet = next((i for i in plan.items if i.kind == "inlet" and i.x is not None), None)
-    tubes: list[dict[str, Any]] = [{"id": p.run.id, "key": p.key, "code": p.run.code, "dn": p.dn, "od": p.od,
-                                    "iso": p.iso or 0, "pts": p.xyz, "spare": False, "fit": _fittings(p, inlet)}
-                                   for p in pipes if len(p.xyz) > 1 and p.dn]
-    return {"items": [_item(i, plan) for i in plan.items if i.x is not None], "tubes": [*tubes, *_spares(plan, pipes)],
-            "ports": {k: [a, u] for k, (a, u, _) in PORTS.items()}}
+    shown = [p for p in pipes if len(p.xyz) > 1 and p.dn]
+    tight: list[dict[str, Any]] = []
+    frames = [i.rect for i in plan.items if i.kind in ("inlet", "makeup") and i.x is not None]
+    held: list[armature.Support] = []
+
+    def tube(p: Pipe, way: list[tuple[float, float, float]], spare: bool = False) -> dict[str, Any]:
+        done = armature.place(root, p, way, plan, eq)
+        if done.need and not spare:             # перемычка ко второму насосу — условная, её длину не судим
+            tight.append({"run": p.run.id, "need": round(done.need, 2),
+                          "text": f"{p.run.code} DN {p.dn}, {p.run.start} → {p.run.end}: арматуре не хватает "
+                                  f"{f(done.need, 2)} м прямой трубы"})
+        held.extend(armature.supports(p, way, plan.room, frames))
+        return {"id": p.run.id, "key": p.key, "code": p.run.code, "dn": p.dn, "od": p.od, "iso": p.iso or 0,
+                "pts": way, "spare": spare, "fit": _fits(done, p, spare)}
+    tubes = [tube(p, p.xyz) for p in shown]
+    spare = {p.run.twin: p for p in pipes if p.run.kind == SPARE and p.run.twin is not None}
+    for x in _spares(plan, pipes):
+        twin = spare.get(x["id"])
+        tubes.append(tube(twin, x["pts"], True) | {"id": x["id"]} if twin and twin.dn else x)
+    return {"items": [_item(i, plan) for i in plan.items if i.x is not None],
+            "tubes": [*tubes, *_taps(plan, pipes)], "ports": {k: [a, u] for k, (a, u, _) in PORTS.items()},
+            "supports": [{"at": s.at, "axis": s.axis, "kind": s.kind, "od": round(s.od), "load": round(s.load, 1)}
+                         for s in held],
+            "zones": [{"key": z.key, "rect": z.rect} for z in plan.zones],
+            "tight": tight, "low": armature.crossing(plan, [(p, p.xyz) for p in shown])}
+
+
+def _taps(plan: Plan, pipes: list[Pipe]) -> list[dict]:
+    """Подводка к баку с краном, опломбированным в открытом положении (СП 510.1325800, п. 8.6.5)."""
+    out = []
+    for key, way in plan.taps.items():
+        code = next((p.run.code for p in pipes if p.run.module == key.split(".")[0] and p.run.code not in ("Т1", "Т2")
+                     and any(i.block == "ITP_NASOS" for i in p.run.inserts)), "")
+        a, b = way.xyz[-2], way.xyz[-1]
+        mid = tuple(round((a[k] + b[k]) / 2, 3) for k in range(3))
+        out.append({"id": None, "key": key, "code": code, "dn": TANK_DN, "od": PIPE_OD[TANK_DN][0], "iso": 0,
+                    "pts": way.xyz, "spare": False, "tank": key, "len": way.length,
+                    "fit": [{"key": key, "name": "Кран перед баком, пломба в открытом положении", "kind": "el",
+                             "block": "ITP_KRAN_SHAR", "dn": TANK_DN, "at": mid, "axis": 2, "od": PIPE_OD[TANK_DN][0],
+                             "len": 0.1, "cat": False, "tight": False}]})
+    return out

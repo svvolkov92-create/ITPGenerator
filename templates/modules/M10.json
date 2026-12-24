@@ -32,7 +32,7 @@
         {"dir": "L", "to_x": 4, "items": [
           {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
           {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
-          {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "drain_valve"}},
+          {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "pr_drain"}},
           {"block": "ITP_KRAN_SHAR", "role": "pr_valve"}
         ]},
         {"dir": "U"}
@@ -71,9 +71,9 @@
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
         {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
         {"block": "ITP_KRAN_SHAR", "role": "sr_valve"},
-        {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "drain_valve"}},
+        {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "sr_drain"}},
         {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$ret"}}
       ]}],
-      "end": {"open": 14, "label": "Из системы:\n{name}", "arrow": true}}}
+      "end": {"open": 10, "label": "Из системы:\n{name}", "arrow": true}}}
   ]
 }

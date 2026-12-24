@@ -117,6 +117,8 @@ def test_pipes_do_not_run_through_each_other(sheet):
     for p, q in combinations(pipes, 2):
         if "MU" in p.run.modules and "MU" in q.run.modules:
             continue
+        if 2 in (p.run.kind, q.run.kind) and (p.run.code, p.run.module) == (q.run.code, q.run.module):
+            continue                                          # ветвь резерва сходится со своей же трубой
         ends = [p.xyz[0], p.xyz[-1], q.xyz[0], q.xyz[-1]]
         for a, b in pairwise(p.xyz):
             for c, d in pairwise(q.xyz):
@@ -133,7 +135,8 @@ def test_scene_is_complete(sheet):
     sc = scene3d.scene(sheet.plan, sheet.pipes)
     json.dumps(sc)
     assert [i["key"] for i in sc["items"]] == [i.key for i in sheet.plan.items if i.x is not None]
-    assert len([t for t in sc["tubes"] if not t["spare"]]) == len([p for p in sheet.pipes.pipes if p.xyz and p.dn])
+    own = [t for t in sc["tubes"] if not t["spare"] and not t.get("tank")]
+    assert len(own) == len([p for p in sheet.pipes.pipes if p.xyz and p.dn])
     for t in sc["tubes"]:
         assert t["od"] > 0 and all(f["od"] > 0 for f in t["fit"])
     assert any(f["kind"] == "valve" for t in sc["tubes"] for f in t["fit"])

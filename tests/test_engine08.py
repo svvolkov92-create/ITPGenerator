@@ -124,7 +124,7 @@ def test_report_and_release(eng, model, tmp_path):
     assert rep["path"].endswith(".docx")
     with zipfile.ZipFile(rep["path"]) as z:
         xml = z.read("word/document.xml").decode("utf-8")
-    assert "РАСЧЁТНАЯ ЗАПИСКА" in xml and "Формула и подстановка" in xml and "СП 131.13330.2020" in xml
+    assert "РАСЧЁТНАЯ ЗАПИСКА" in xml and "Формула и подстановка" in xml and "СП 131.13330.2025" in xml
     r = eng.release(model, {"x": 1}, str(tmp_path), "00.00.00-ИТП версия 2")
     names = sorted(p.split("/")[-1].split("\\")[-1] for p in r["files"])
     assert any(n.endswith("схема.dxf") for n in names) and any(n.endswith("расчётная записка.docx") for n in names)

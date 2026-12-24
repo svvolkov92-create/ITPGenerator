@@ -74,9 +74,13 @@ def place_strip(sheet: Sheet) -> None:
     local = [i for i in strip if i.block == "ITP_DATCHIK"]
     b = sheet.d.bounds(man)
     lines = sorted((i for i in sheet.d.inserts if "signal_no" in i.meta), key=lambda i: i.meta["signal_no"])
-    x0, y_no = math.ceil(b.x0), math.floor(b.y0) - 6.0
+    x0 = math.ceil(b.x0)
     x_line = x0 + TITLE_W + SYMBOL_W + LOCAL_W
     x1 = x_line + PITCH * max(len(lines), 1)
+    # под спускником нижнего ряда нужно место для выноски его позиции
+    tight = any(i.block == "ITP_SPUSKNIK" and i.pl.insert[1] - 14 < b.y0 and x0 < i.pl.insert[0] < x1 + 10
+                for i in sheet.d.inserts)
+    y_no = math.floor(b.y0) - (14.0 if tight else 6.0)
     # от цифр до верхнего прямоугольника — место под предельные значения вдоль линий
     longest = max((fontmetrics.current().width(v, 2.5) for v in map(limit_value, lines) if v), default=0.0)
     top = y_no - max(6.0, math.ceil(longest) + 5.0)

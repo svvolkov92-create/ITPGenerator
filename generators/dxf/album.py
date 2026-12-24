@@ -1,4 +1,4 @@
-"""Комплект листов в одном DXF: общие данные, схема, спецификация, план ИТП.
+"""Комплект листов в одном DXF: общие данные, схема, спецификация, план, разрезы и аксонометрия ИТП.
 
 Схема остаётся в начале координат модели (как в одиночном листе), остальные листы стоят рядом в ряд; для
 печати каждому листу делается своя вкладка (emit.py). Оформление: ведомости и основная надпись — ГОСТ Р 21.101,
@@ -10,7 +10,7 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-from . import fontmetrics, roomplan
+from . import fontmetrics, roomplan, scene3d, views
 from .calcparams import f
 from .drawing import Drawing, PolyP, TextP
 from .geometry import Rect
@@ -159,6 +159,8 @@ def _plan_page(sheet: Any, plan: roomplan.Plan) -> Page:
     routes = [(p.route, sheet.pipe_layer(p.run.code), f"{p.run.code} DN {p.dn}")
               for p in (sheet.pipes.pipes if sheet.pipes else []) if len(p.route) > 1]
     d = roomplan.draw(plan, x0, y1 - plan.room.b * k, scale, routes)
+    if routes:                                            # без труб разрезов в комплекте нет
+        d.extend(views.cut_marks(plan, x0, y1 - plan.room.b * k, scale))
     pen = _Pen(d)
     pen.text(f"План ИТП. М 1:{scale}", fmt.inner.x0 + 6, fmt.inner.y1 - 7, 5.0)
     lx = fmt.inner.x1 - STAMP_W
@@ -181,6 +183,82 @@ def _plan_page(sheet: Any, plan: roomplan.Plan) -> Page:
             pen.text(ln, lx, y)
             y -= 4.5
     return Page("План ИТП. Расстановка оборудования", fmt, d)
+
+
+VIEW_SCALES = (25, 40, 50, 100)           # крупнее — лучше: на 1:50 обвязка насосов уже сливается
+
+
+def _fit(size: Any) -> tuple[SheetFormat, int]:
+    """Лист и масштаб вида: сначала крупный масштаб, в нём — наименьший лист. size(масштаб) → варианты (ширина,
+    высота), мм."""
+    for scale in VIEW_SCALES:
+        need = size(scale)
+        for name in ("А3", "А2", "А1"):
+            fmt = _fmt(name)
+            if any(w <= fmt.inner.x1 - fmt.inner.x0 - 10 and h <= fmt.inner.y1 - fmt.inner.y0 - 10 for w, h in need):
+                return fmt, scale
+    return _fmt("А1"), VIEW_SCALES[-1]
+
+
+def _section_page(sheet: Any, plan: roomplan.Plan, scene: dict) -> Page:
+    """Разрезы — столбцом слева от основной надписи; не вошли — последний справа над ней."""
+    cs = views.cuts(plan)
+    gap, foot = 12.0, STAMP_H + 34
+
+    def column(b: list[Rect]) -> tuple[float, float]:
+        return max(r.x1 - r.x0 for r in b), sum(r.y1 - r.y0 + gap for r in b) - gap
+
+    def size(scale: int) -> list[tuple[float, float]]:
+        b = [views.bounds(views.section(plan, scene, c, scale, sheet.pipe_layer)) for c in cs]
+        w, h = column(b)
+        out = [(w + 14 + STAMP_W, h)]
+        if len(b) > 1:
+            (w1, h1), last = column(b[:-1]), b[-1]
+            out.append((w1 + 14 + max(last.x1 - last.x0, STAMP_W), max(h1, last.y1 - last.y0 + gap + foot)))
+        return out
+    fmt, scale = _fit(size)
+    d = Drawing()
+    made = [views.section(plan, scene, c, scale, sheet.pipe_layer) for c in cs]
+    boxes = [views.bounds(x) for x in made]
+    x0, top = fmt.inner.x0 + 5, fmt.inner.y1 - 5
+    w, h = size(scale)[0]
+    aside = len(made) > 1 and (h > top - fmt.inner.y0 - 5 or w > fmt.inner.x1 - x0 - 5)
+    y = top
+    for v, r in list(zip(made, boxes, strict=True))[:-1 if aside else None]:
+        d.extend(v.shifted(x0 - r.x0, y - r.y1))
+        y -= r.y1 - r.y0 + gap
+    y = fmt.inner.y0 + foot
+    if aside:
+        r = boxes[-1]
+        d.extend(made[-1].shifted(x0 + column(boxes[:-1])[0] + 14 - r.x0, top - r.y1))
+        y = min(y, top - (r.y1 - r.y0) - gap)
+    pen = _Pen(d)
+    for s in (f"1. Масштаб 1:{scale}. Отметки — от чистого пола ИТП, м; у труб — по оси.",
+              "2. Номера оборудования и положение секущих плоскостей — по плану ИТП.",
+              "3. Трассы предварительные; изоляция, опоры, приборы, спускники и воздушники не показаны."):
+        for ln in _wrap(s, STAMP_W - 4):
+            pen.text(ln, fmt.inner.x1 - STAMP_W, y)
+            y -= 4.5
+    names = ", ".join(f"{c.name}-{c.name}" for c in cs)
+    return Page(f"Разрез{'ы' if len(cs) > 1 else ''} {names}", fmt, d)
+
+
+def _axon_page(sheet: Any, plan: roomplan.Plan, scene: dict) -> Page:
+    def size(scale: int) -> list[tuple[float, float]]:
+        r = views.bounds(views.axonometry(plan, scene, scale, sheet.pipe_layer))
+        return [(r.x1 - r.x0, r.y1 - r.y0 + STAMP_H + 24)]
+    fmt, scale = _fit(size)
+    v = views.axonometry(plan, scene, scale, sheet.pipe_layer)
+    r = views.bounds(v)
+    d = v.shifted(fmt.inner.x0 + 5 - r.x0, fmt.inner.y1 - 8 - r.y1)
+    pen = _Pen(d)
+    y = fmt.inner.y0 + STAMP_H + 14
+    for s in ("1. Фронтальная изометрия, без масштаба. Отметки осей труб — от чистого пола ИТП, м.",
+              "2. Номера оборудования — по плану ИТП. Уклоны и опоры назначаются при рабочем проектировании трасс."):
+        for ln in _wrap(s, STAMP_W - 4):
+            pen.text(ln, fmt.inner.x1 - STAMP_W, y)
+            y -= 4.5
+    return Page("Схема трубопроводов в аксонометрии", fmt, d)
 
 
 def _general_page(sheet: Any, listing: list[tuple[str, str, str]]) -> Page:
@@ -293,6 +371,9 @@ def pages(sheet: Any) -> list[Page]:
     plan = sheet.plan
     if plan:
         tail.append(_plan_page(sheet, plan))
+        scene = scene3d.scene(plan, sheet.pipes, sheet.man.path.parent.parent, sheet.model.equipment)
+        if scene and scene["tubes"]:
+            tail += [_section_page(sheet, plan, scene), _axon_page(sheet, plan, scene)]
     listing: list[tuple[str, str, str]] = [("1", "Общие данные", ""), ("2", scheme.title, "")]
     first, last = 3, 2 + len(spec)
     listing.append((str(first) if first == last else f"{first}–{last}", spec[0].title, ""))

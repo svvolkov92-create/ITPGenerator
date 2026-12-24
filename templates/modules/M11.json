@@ -29,7 +29,7 @@
         "tap": {
          "block": "ITP_SPUSKNIK",
          "side": "D",
-         "role": "drain_valve"
+         "role": "pr_drain"
         }
        },
        {
@@ -96,7 +96,7 @@
         "tap": {
          "block": "ITP_SPUSKNIK",
          "side": "D",
-         "role": "drain_valve"
+         "role": "sr_drain"
         }
        },
        {

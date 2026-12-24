@@ -136,7 +136,7 @@ class Engine:
             "pick": pick_map(sheet),
             "movable": movables(sheet),
             "room": roomplan.as_dict(plan) if plan else None,
-            "scene": scene3d.scene(plan, sheet.pipes),
+            "scene": scene3d.scene(plan, sheet.pipes, sheet.man.path.parent.parent, sheet.model.equipment),
             "pipes": piping.as_dict(sheet.pipes, sheet.hydro) if sheet.pipes and sheet.hydro else None,
             "press": pressures.as_dict(sheet.press, sheet.pipes, sheet.hydro, reducers.places(sheet.all, self.manifest))
             if sheet.press and sheet.pipes and sheet.hydro else None,

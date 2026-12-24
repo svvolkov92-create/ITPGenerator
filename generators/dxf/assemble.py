@@ -32,7 +32,7 @@ DEFAULT_LAYOUT = {
     "gap_tap": 11,             # минимальный шаг между отводами
     "tap_stub": 4,             # длина отвода от тройника до прибора
     "parallel_spacing": 14,
-    "manifold_offsets": [11, 17],          # место под отсекающий кран каждого аппарата
+    "manifold_offsets": [10, 15],          # место под отсекающий кран каждого аппарата
     "manifold_offsets_relief": [18, 24],   # и под предохранительный клапан (2×50 %)
     "module_top": 30,          # от нижней магистрали до начала модулей
     "module_gap": 8,
@@ -40,7 +40,7 @@ DEFAULT_LAYOUT = {
     "row_gap": 22,             # от нижнего края первого ряда до магистралей второго
     "row2_main_step": 12,      # шаг магистралей второго ряда: на них нет арматуры, только обозначения
     "makeup_lane": 8,          # полоса между вводом и первым модулем для спуска подпитки
-    "riser_step": 8,           # шаг стояков, по которым магистрали переходят во второй ряд
+    "riser_step": 6,           # шаг стояков, по которым магистрали переходят во второй ряд
     "lead_gap": 4,             # от ввода до первого стояка и от последнего стояка до модулей
     "stack_gap": 14,           # между рядами компактной раскладки: полки выносок и линии связи
     "text_height": 2.5,
@@ -121,7 +121,7 @@ def _instances(sheet: Sheet, slot: dict) -> list[tuple[str, dict]]:
         half = redundancy == "2x50"
         off = sheet.layout["manifold_offsets_relief" if half else "manifold_offsets"]
         two = redundancy.startswith("2")
-        return {"hx_offsets": off, "hx_unit_relief": half, "hx_tail": 8 + max(off) if two else 8,
+        return {"hx_offsets": off, "hx_unit_relief": half, "hx_tail": 4 + max(off) if two else 8,
                 "hx_side": max(off) + 6 if two else 6}
     base = {"net_sup": net.get("net_supply"), "net_ret": net.get("net_return"), "dn": sheet.dns,
             "riser": sheet.rows == COMPACT}

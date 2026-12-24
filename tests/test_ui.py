@@ -267,7 +267,7 @@ def test_fittings_are_picked_and_reach_the_spec(app):
     app.settle()
     app.p.wait_for_function("() => S.fit?.at === S.gen.at")
     left = app.js("() => S.fit.items.filter(x => !x.marka || x.stale).map(x => x.group)")
-    assert set(left) <= {"gate"}                                   # стальных задвижек DN 65 в каталоге нет
+    assert set(left) <= {"gate", "flex"}                           # в каталоге нет задвижек DN 65 и вставок до DN 25
     spec = app.js("() => S.gen.spec.filter(r => r.status === 'ok').map(r => [r.block, r.vendor, r.marka])")
     assert any(b == "ITP_RASHODOMER" and v == "Взлёт" for b, v, _ in spec)
     assert app.js("() => S.gen.analysis.meter.ok")

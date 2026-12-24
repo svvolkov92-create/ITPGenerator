@@ -4,8 +4,8 @@
 // Один холст на всё время работы: при перерисовке страницы он переезжает в новое место, ракурс сохраняется.
 const V3 = {T: null, r: null, cam: null, ctl: null, scene: null, root: null, box: null, data: null, sel: null, labels: [], fail: ''};
 const V3_VIEW = {iso: 'Общий вид', top: 'Сверху', front: 'Спереди', side: 'Сбоку'};
-const V3_OPT = {iso: 'Изоляция', dim: 'Размеры', wall: 'Стены', fit: 'Арматура'};
-const v3opt = () => (S.v3 ||= {iso: false, dim: false, wall: true, fit: true, full: false});
+const V3_OPT = {iso: 'Изоляция', dim: 'Размеры', wall: 'Стены', fit: 'Арматура', hold: 'Опоры', zone: 'Зоны обслуживания'};
+const v3opt = () => (S.v3 ||= {iso: false, dim: false, wall: true, fit: true, hold: true, zone: false, full: false});
 const V3_KIND = {hx: 0x6f8fa8, pump: 0x3f7d5a, tank: 0xb5473a, panel: 0x8a8f96, inlet: 0x8c7a5b, makeup: 0x8c7a5b};
 
 function v3Html() {
@@ -16,7 +16,16 @@ function v3Html() {
     .map(([k, n]) => `<label class="lyr"><input type="checkbox" data-v3o="${k}"${o[k] ? ' checked' : ''}> ${n}</label>`)
     .join('')}<span style="flex:1"></span><button class="btn sm" data-v3full>${o.full ? 'Свернуть' : 'На весь экран'}</button></div>
     <div class="v3host" id="v3host"><div class="v3lab" id="v3lab"></div><div class="v3card" id="v3card" hidden></div></div>
-    <div class="note v3note">Левая кнопка — вращать, правая — сдвинуть, колесо — ближе. Щелчок по предмету или трубе — параметры и размеры. Двигать оборудование — на плане. Трассы предварительные, места арматуры на трубах условные. Полупрозрачное оборудование — без модели, размеры приняты.</div></div>`;
+    <div class="note v3note">Левая кнопка — вращать, правая — сдвинуть, колесо — ближе. Щелчок по предмету или трубе — параметры и размеры. Двигать оборудование — на плане. Трассы предварительные. Арматура — в каталожной длине; красная не помещается на прямой трубе. Полупрозрачное оборудование — без модели, размеры приняты.</div>${v3Notes()}</div>`;
+}
+
+/** Что в помещении не сходится: трубы в проходах и участки, где арматуре мало места. */
+function v3Notes() {
+  const s = S.gen.scene,
+    list = [...(s?.low || []), ...(s?.tight || [])];
+  if (!list.length) return '';
+  const rows = list.map(x => `<li><button class="lnk" data-v3tube="${x.run}">${esc(x.text)}</button></li>`).join('');
+  return `<details class="v3todo"${list.length < 6 ? ' open' : ''}><summary>Проверить при компоновке: ${list.length}</summary><ul>${rows}</ul><p class="note">Трассы и места опор — предварительные. Раздвиньте оборудование на плане или задайте помещение больше.</p></details>`;
 }
 
 async function v3Mount() {
@@ -124,6 +133,8 @@ function v3Build() {
   const bad = new Set(plan.problems.flatMap(p => [p.a, p.b]));
   s.items.forEach((it, i) => v3Item(it, i + 1, bad.has(it.key)));
   s.tubes.forEach(v3Tube);
+  v3Holds(s.supports, r);
+  v3Zones(s.zones);
   V3.dims = new T.Group();
   V3.root.add(V3.dims);
   if (V3.box !== key) {
@@ -310,21 +321,60 @@ function v3Tube(t) {
   g.add(fit);
   for (const f of t.fit) v3Fit(f, fit);
 }
+/** Опоры: подвес — тяга к перекрытию, кронштейн — к стене, стойка — на пол. */
+function v3Holds(list, r) {
+  const T = V3.T,
+    g = new T.Group(),
+    m = v3Mat(0x7d8288, {metal: 0.4});
+  g.name = 'hold';
+  V3.root.add(g);
+  for (const h of list) {
+    const [x, y, z] = h.at,
+      R = h.od / 2000,
+      c = v3p(x, y, z),
+      u = [new T.Vector3(1, 0, 0), new T.Vector3(0, 0, -1), new T.Vector3(0, 1, 0)][h.axis];
+    v3Rod(c.clone().addScaledVector(u, -0.015), c.clone().addScaledVector(u, 0.015), R + 0.006, m, g);
+    if (h.kind === 'hang') v3Rod(v3p(x, y, z + R), v3p(x, y, r.h), 0.005, m, g);
+    else if (h.kind === 'floor') v3Rod(v3p(x, y, 0), v3p(x, y, z - R), 0.02, m, g);
+    else {
+      const to = [
+        [x, [0, y]],
+        [y, [x, 0]],
+        [r.l - x, [r.l, y]],
+        [r.b - y, [x, r.b]],
+      ].sort((a, b) => a[0] - b[0])[0][1];
+      v3Rod(v3p(x, y, z - R - 0.01), v3p(...to, z - R - 0.01), 0.014, m, g);
+    }
+  }
+}
+function v3Zones(list) {
+  const T = V3.T,
+    g = new T.Group(),
+    m = v3Mat(0x2f8f5b, {opacity: 0.16});
+  g.name = 'zone';
+  V3.root.add(g);
+  for (const {
+    rect: [x0, y0, x1, y1],
+  } of list)
+    v3Mesh(new T.BoxGeometry(x1 - x0, 2, y1 - y0), m, v3p((x0 + x1) / 2, (y0 + y1) / 2, 1), g);
+}
 /** Арматура на трубе: корпус с фланцами, привод у регулирующих, мембрана у РДД, рукоятка у кранов. */
 function v3Fit(f, to) {
   const T = V3.T,
     R = f.od / 2000,
-    L = Math.min(0.07, R * 1.6 + 0.02),
+    L = f.len / 2,
     u = [new T.Vector3(1, 0, 0), new T.Vector3(0, 0, -1), new T.Vector3(0, 1, 0)][f.axis],
     c = v3p(...f.at),
     up = f.axis === 2 ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 1, 0);
-  const body = v3Mat({valve: 0xe8731a, rdd: 0x8a5a00}[f.kind] || 0x4a4f55),
+  const body = v3Mat(f.tight ? 0xc0392b : {valve: 0xe8731a, rdd: 0x8a5a00}[f.kind] || 0x4a4f55),
+    face = Math.min(0.02, L * 0.3), // толщина фланца
     g = new T.Group();
   g.userData = {fit: f};
   to.add(g);
   const at = k => c.clone().addScaledVector(u, k);
-  v3Rod(at(-L * 0.7), at(L * 0.7), R * 1.25, body, g);
-  for (const s of [-1, 1]) v3Rod(at(s * L), at(s * L * 0.7), R * 1.75 + 0.006, body, g);
+  v3Rod(at(-L), at(L), R * 1.15, body, g);
+  if (L > 0.03) v3Rod(at(-L * 0.45), at(L * 0.45), R * 1.5 + 0.004, body, g);
+  for (const s of [-1, 1]) v3Rod(at(s * L), at(s * (L - face)), R * 1.75 + 0.006, body, g);
   const over = k => c.clone().addScaledVector(up, k);
   if (f.kind === 'valve') {
     v3Rod(over(0), over(R + 0.09), 0.012, body, g);
@@ -482,13 +532,14 @@ function v3TubeCard(t, f) {
   return `<button class="x" data-v3x aria-label="Закрыть">×</button><h3>${pipeSw(t.code)} ${esc(t.code)} · DN ${t.dn}</h3>${v3Rows([
     ['Участок', x ? `${esc(x.from)} → ${esc(x.to)}` : ''],
     ['Элемент', f ? `${esc(f.name)}, DN ${f.dn}` : ''],
+    ['Длина элемента', f ? `${Math.round(f.len * 1000)} мм${f.cat ? '' : ' (типичная)'}` : ''],
     ['Труба', x ? `${plain(x.od, 1)}×${plain(x.wall, 1)} мм` : ''],
     ['Изоляция', t.iso ? `${t.iso} мм` : ''],
-    ['Длина', !t.spare && x?.len ? `${fmt(x.len, 1)} м` : ''],
+    ['Длина', t.tank ? `${fmt(t.len, 1)} м` : !t.spare && x?.len ? `${fmt(x.len, 1)} м` : ''],
     ['Расход', x?.g ? `${fmt(x.g, 2)} т/ч` : ''],
     ['Скорость', x?.v ? `${fmt(x.v, 2)} м/с` : ''],
     ['Потери', x?.dp ? `${fmt(x.dp, 2)} кПа` : ''],
-  ])}<p>${t.spare ? 'Ветвь ко второму насосу, место условное.' : 'Отметка — от пола, трасса предварительная.'}</p>${!t.spare && x ? '<button class="btn sm" data-v3run>Показать на схеме</button>' : ''}`;
+  ])}<p>${t.tank ? 'Подводка к расширительному баку. DN — допущение: уточните по штуцеру бака. В спецификацию труб не входит.' : t.spare ? 'Ветвь ко второму насосу, место условное.' : 'Отметка — от пола, трасса предварительная.'}</p>${!t.spare && x ? '<button class="btn sm" data-v3run>Показать на схеме</button>' : ''}`;
 }
 
 function v3Bind() {
@@ -510,6 +561,12 @@ function v3Bind() {
   f.onclick = () => v3Full(!v3opt().full);
   const nr = b.querySelector('[data-v3near]');
   if (nr) nr.onclick = () => v3Near(V3.sel.item);
+  b.querySelectorAll('[data-v3tube]').forEach(x => {
+    x.onclick = () => {
+      const tube = S.gen.scene.tubes.find(t => t.id === +x.dataset.v3tube && !t.spare);
+      if (tube) v3Select({tube});
+    };
+  });
   if (c) c.onclick = () => v3Select(null);
   if (r)
     r.onclick = () => {

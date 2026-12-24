@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import pairwise
 
 from .drawing import Drawing, InsertP, PolyP, TextP, simplify
@@ -27,6 +27,7 @@ from .manifest import BlockDef, Manifest
 LINE_PORT_KINDS = ("pipe", "drain")
 
 
+OTHER_SIDE = 6.0            # мм: между врезками отводов по разные стороны трубы
 LABEL_WIDTH = 24.0          # мм: надписи у концов трубопроводов переносятся по словам
 
 
@@ -89,6 +90,10 @@ class LegState:
     edge: float                    # координата вдоль оси, где кончается последний занятый интервал
     last_tap: float = -math.inf
     has_items: bool = False
+    line: float = -math.inf        # конец последнего элемента на самой трубе
+    sides: dict[Point, float] = field(default_factory=dict)     # сторона трубы → конец последнего отвода
+    side: Point | None = None      # сторона последнего отвода
+    low: bool = False              # последний элемент на трубе невысокий: прибор на отводе может нависать над ним
 
 
 class Pen:
@@ -465,7 +470,7 @@ class ModuleBuilder:
             p = on_axis(pen.at, d, s)
             pen.to(p)
             self.nodes[f"{rid}.{item['node']}"] = (p, d)
-            st.edge, st.last_tap, st.has_items = s + self.tap_gap / 2 - self.gap, s, True
+            st.edge, st.last_tap, st.side, st.has_items = s + self.tap_gap / 2 - self.gap, s, None, True
         elif "parallel" in item:
             self._parallel(item["parallel"], pen, d, along, st)
         else:
@@ -494,7 +499,8 @@ class ModuleBuilder:
         meta.update(extra or {})
         self.add_insert(blk, pl, item.get("attrs"), item.get("role"), meta)
         pen.jump(pl.point(exitp.pos))
-        st.edge = s + max(hi, e0 - a0)
+        st.edge = st.line = s + max(hi, e0 - a0)
+        st.side, st.low = None, max(r0.y1, -r0.y0) < self.L["tap_stub"] and d[1] == 0
         st.has_items = True
 
     def _tap(self, t: dict, pen: Pen, d: Point, st: LegState) -> None:
@@ -509,7 +515,14 @@ class ModuleBuilder:
         r0 = blk.world_rect(pl0)
         corners = [dot((x, y), d) for x in (r0.x0, r0.x1) for y in (r0.y0, r0.y1)]
         lo, hi = min(corners), max(corners)
-        s = self.snap(max(st.edge + self.gap - lo, st.last_tap + self.tap_gap))
+        if st.side is not None and not same(st.side, side):      # отвод по другую сторону трубы не мешает этому
+            busy = max(-math.inf if st.low else st.line, st.sides.get(side, -math.inf))
+            s = self.snap(max(busy + self.gap - lo, st.line + self.gap, st.last_tap + OTHER_SIDE))
+        elif st.low and st.edge == st.line:
+            s = self.snap(max(st.sides.get(side, -math.inf) + self.gap - lo, st.line + self.gap,
+                              st.last_tap + self.tap_gap))
+        else:
+            s = self.snap(max(st.edge + self.gap - lo, st.last_tap + self.tap_gap))
         c = on_axis(pen.at, d, s)
         pen.to(c)
         e = rnd(add(c, mul(side, stub)))
@@ -520,7 +533,8 @@ class ModuleBuilder:
         meta = {"sig_to": t.get("sig")} if t.get("sig") else {}
         meta["tap_on"] = pen.code           # отвод: прибор показывает среду этого трубопровода
         self.add_insert(blk, pl, t.get("attrs"), t.get("role"), meta)
-        st.edge, st.last_tap, st.has_items = s + hi, s, True
+        st.sides[side] = max(st.sides.get(side, -math.inf), s + hi)
+        st.edge, st.last_tap, st.side, st.has_items = max(st.edge, s + hi), s, side, True
 
     def _parallel(self, P: dict, pen: Pen, d: Point, along: bool, st: LegState) -> None:
         n = int(self.ctx.resolve(P.get("count", 1)))
@@ -561,7 +575,7 @@ class ModuleBuilder:
                 if k >= 2:
                     self.junctions.append(end)
         self.junctions += [A, B]
-        st.edge, st.has_items = b_s - self.gap + self.gap, True
+        st.edge, st.line, st.side, st.low, st.has_items = b_s, b_s, None, False, True
 
     def _feed_nodes(self, end: dict, pen: Pen, d: Point, st: LegState, rid: str) -> None:
         """Магистраль с ответвлениями к узлам других модулей (подпитка → обратные контуров)."""
@@ -665,7 +679,7 @@ class ModuleBuilder:
         blk, pls, port_pipes = self.groups[gid]
         valve, relief = self.man.block("ITP_KRAN_SHAR"), self.man.block("ITP_KLAPAN_PRED")
         each_relief = bool(self.ctx.v.get("hx_unit_relief"))
-        near = self.offsets[0] - 8                      # кран — у ближнего коллектора, до пересечения с ним
+        near = self.offsets[0] - 7.5                    # кран — у ближнего коллектора, до пересечения с ним
         for unit, pl in enumerate(pls, 1):
             for p in blk.ports.values():
                 if p.kind != "pipe":
@@ -673,7 +687,7 @@ class ModuleBuilder:
                 at, d, code = pl.point(p.pos), pl.direction(p.dir), port_pipes[p.name]
                 vl = valve.insert_for("in", rnd(add(at, mul(d, near))), angle_of(d))
                 self._cut(at, vl.point(valve.ports["in"].pos), vl.point(valve.ports["out"].pos), code)
-                self.add_insert(valve, vl, None, "hx_unit_valve", {"pipe": code, "unit": unit})
+                self.add_insert(valve, vl, None, f"hx_{p.name}_valve", {"pipe": code, "unit": unit})
                 if each_relief and p.name == "s_in":
                     c = rnd(add(at, mul(d, 4.0)))
                     e = rnd(add(c, (0.0, float(self.L["tap_stub"]))))

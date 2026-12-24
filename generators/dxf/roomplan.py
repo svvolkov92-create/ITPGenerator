@@ -70,15 +70,39 @@ class Item:
 
 
 @dataclass
+class Zone:
+    key: str
+    name: str
+    rect: tuple[float, float, float, float]
+
+
+@dataclass
 class Plan:
     room: Room
     items: list[Item]
     problems: list[dict] = field(default_factory=list)      # {text, a, b, need, have}
     unplaced: list[str] = field(default_factory=list)
+    taps: dict[str, Any] = field(default_factory=dict)      # подводки к бакам: ключ → routing.Route
 
     @property
     def ok(self) -> bool:
         return not self.problems and not self.unplaced
+
+    @property
+    def zones(self) -> list[Zone]:
+        """Зона обслуживания предмета — проход с той длинной стороны, где он шире."""
+        out = []
+        for it in self.items:
+            if it.x is None or it.y is None:
+                continue
+            x0, y0, x1, y1 = it.rect
+            w, s, e, n = _wall_gaps(self.room, it.rect)
+            if it.rot:
+                x0, x1 = (x1, x1 + PASS) if e >= w else (x0 - PASS, x0)
+            else:
+                y0, y1 = (y1, y1 + PASS) if n >= s else (y0 - PASS, y0)
+            out.append(Zone(it.key, it.name, (round(x0, 3), round(y0, 3), round(x1, 3), round(y1, 3))))
+        return out
 
 
 def _gab(text: str | None) -> tuple[float, float, float] | None:

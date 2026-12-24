@@ -32,7 +32,7 @@
         {"dir": "L", "to_x": 4, "items": [
           {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
           {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
-          {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "drain_valve"}},
+          {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "pr_drain"}},
           {"block": "ITP_KRAN_SHAR", "role": "pr_valve"}
         ]},
         {"dir": "U"}
@@ -55,7 +55,7 @@
       "start": {"port": "HX.s_in"},
       "legs": [{"dir": "R", "items": [
         {"tap": {"block": "ITP_KLAPAN_PRED", "role": "safety_valve"}},
-        {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "drain_valve"}},
+        {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "cw_drain"}},
         {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
         {"node": "circ"},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},

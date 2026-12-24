@@ -14,6 +14,7 @@ XYZ = tuple[float, float, float]
 Box = tuple[XYZ, XYZ]
 BEND = 0.35                    # поворот стоит как столько метров трубы
 BUSY = 25.0                    # проход через занятую ячейку
+SOFT = 6.0                     # через проход для людей: хуже свободного места, но лучше чужой трубы
 BUSY_END = 0.6                 # то же у самых концов: к своей трубе и к своему аппарату подойти нужно
 AROUND = 1.0                   # поиск — в границах концов и ещё столько метров вокруг, м
 
@@ -27,9 +28,9 @@ def _lines(lo: float, hi: float, step: float, own: tuple[float, float], frame: t
 
 
 def find(a: XYZ, b: XYZ, lo: XYZ, hi: XYZ, step: float, busy: list[Box], weight: Callable[[float], float],
-         zs: list[float], keep: float = 0.26) -> list[XYZ]:
+         zs: list[float], keep: float = 0.26, soft: list[Box] | None = None) -> list[XYZ]:
     """Ломаная от a до b вдоль осей. busy — занятые параллелепипеды, уже с зазором; weight(z) — цена метра
-    горизонтальной трубы на отметке z; zs — отметки ярусов сетки."""
+    горизонтальной трубы на отметке z; zs — отметки ярусов сетки; soft — нежелательные места."""
     if a == b:
         return [a, b]
     xs = _lines(lo[0], hi[0], step, (a[0], b[0]), (lo[0], hi[0]))
@@ -38,11 +39,11 @@ def find(a: XYZ, b: XYZ, lo: XYZ, hi: XYZ, step: float, busy: list[Box], weight:
     nx, ny, nz = len(xs), len(ys), len(zz)
     gx, gy, gz = (np.array(v) for v in (xs, ys, zz))
     cost = np.zeros((nx, ny, nz))
-    for p, q in busy:
+    for p, q, price in (*((p, q, SOFT) for p, q in soft or []), *((p, q, BUSY) for p, q in busy)):
         i0, i1 = np.searchsorted(gx, (p[0] + 1e-6, q[0] - 1e-6))
         j0, j1 = np.searchsorted(gy, (p[1] + 1e-6, q[1] - 1e-6))
         k0, k1 = np.searchsorted(gz, (p[2] + 1e-6, q[2] - 1e-6))
-        cost[i0:i1, j0:j1, k0:k1] = BUSY
+        cost[i0:i1, j0:j1, k0:k1] = price
     for e in (a, b):
         near = np.abs(gx - e[0])[:, None, None] + np.abs(gy - e[1])[None, :, None] + np.abs(gz - e[2])[None, None, :]
         cost[(near < keep) & (cost > 0)] = BUSY_END
