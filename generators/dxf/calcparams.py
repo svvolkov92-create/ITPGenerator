@@ -329,9 +329,8 @@ class Hydro:
         valves = [cc.valve for cc in self.circ.values()] + [z.valve for z in self.zones.values() if z.valve]
         self.dpv_max = max([v.dp for v in valves] + [self.s.dp_valve_kpa])
         itp = max([self.itp(k) for k in (*self.circ, *self.zones)] or [self.s.dp_itp_kpa])
-        self.dp_need = max([*(v.dp + v.rest for v in valves), *(self.zone_need(z, r) for z in self.zones.values() for r in ("P2", "S")),
-                           
-                            self.s.dp_valve_kpa + self.s.dp_hx_kpa + itp])
+        gvs = [self.zone_need(z, r) for z in self.zones.values() for r in ("P2", "S")]
+        self.dp_need = max([*(v.dp + v.rest for v in valves), *gvs, self.s.dp_valve_kpa + self.s.dp_hx_kpa + itp])
         self.rdd_set = round_up(self.dp_need, 5)
         for cc in self.circ.values():
             if not cc.c.independent:
