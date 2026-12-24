@@ -12,9 +12,10 @@ import numpy as np
 
 from . import album, fontmetrics, piping, pressures, reducers, roomplan, signals
 from .analysis import Analysis, analyse
-from .calcparams import Hydro, element_calc, f
+from .calcparams import Hydro, f
 from .drawing import Drawing, InsertP, PolyP, TextP
 from .dsl import LayoutError, ModuleBuilder, wrap_words
+from .elementcalc import element_calc
 from .geometry import Placement, Point, Rect, rnd, snap_up
 from .hydraulics import pipe_dns
 from .leaders import Obstacles, place_leaders

@@ -1,0 +1,195 @@
+"""Экран программы в браузере (сервер режима разработки + Chromium): всё открывается без ошибок, числа — из расчёта,
+правки доходят до схемы.
+
+Без playwright тесты пропускаются; в CI (ITP_UI_TESTS=1) его отсутствие — ошибка.
+"""
+import os
+import socket
+import subprocess
+import sys
+import time
+
+import pytest
+from conftest import ROOT
+
+if not os.environ.get("ITP_UI_TESTS"):
+    pytest.importorskip("playwright.sync_api")
+from playwright.sync_api import Page, sync_playwright  # noqa: E402
+
+READY = "() => S.gen.state === 'ok' && !genBusy && !genTimer"
+
+
+@pytest.fixture(scope="session")
+def server(tmp_path_factory):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = {**os.environ, "ITP_USER_DIR": str(tmp_path_factory.mktemp("user"))}
+    proc = subprocess.Popen([sys.executable, "-m", "itp_engine", "--http", str(port)], cwd=ROOT, env=env,
+                            stdout=subprocess.DEVNULL)
+    for _ in range(100):
+        with socket.socket() as s:
+            if s.connect_ex(("127.0.0.1", port)) == 0:
+                break
+        time.sleep(0.1)
+    yield f"http://127.0.0.1:{port}/"
+    proc.terminate()
+    proc.wait(10)
+
+
+@pytest.fixture(scope="session")
+def browser():
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        yield b
+        b.close()
+
+
+class App:
+    """Открытая программа с проектом-примером."""
+
+    def __init__(self, page: Page, url: str) -> None:
+        self.p, self.errors = page, []
+        page.on("pageerror", lambda e: self.errors.append(str(e)))
+        page.on("console", lambda m: self.errors.append(m.text) if m.type == "error" else None)
+        page.goto(url)
+        self.settle()
+
+    def settle(self) -> None:
+        self.p.wait_for_function(READY, timeout=60_000)
+
+    def step(self, name: str) -> None:
+        self.p.evaluate("s => go(s)", name)
+
+    def js(self, code: str, arg=None):
+        return self.p.evaluate(code, arg)
+
+    def change(self, code: str) -> None:
+        """Правка данных проекта и пересборка схемы."""
+        self.p.evaluate("() => {" + code + "; scheduleGen(0); renderPage(); }")
+        self.settle()
+
+
+@pytest.fixture
+def app(server, browser):
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    a = App(ctx.new_page(), server)
+    yield a
+    ctx.close()
+    assert not a.errors, a.errors
+
+
+STEPS = {"object": "Объект", "circuits": "Контуры", "gvs": "ГВС", "calc": "Расчёт", "pick": "Подбор",
+         "pipes": "Гидравлика", "regimes": "Режимы", "room": "Помещение", "check": "Проверки", "docs": "Выпуск"}
+CELLS = "() => [...document.querySelectorAll('#calcT [data-tr]')].map(b => b.textContent)"
+SHOWN = """rid => D().circuits.flatMap(c => {
+  const x = S.gen.calc.regimes[rid][c.id];
+  return ['q', 't1', 'tau2', 'g2', 'g1', 'lmtd', 'f', 'kvs', 'auth', 'h']
+    .filter(k => x[k]).map(k => fmt(x[k].v, x[k].d));
+})"""
+ZONE2 = "D().gvs.zones = 2; D().gvs.z2 = Z2()"
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_every_step_opens(app, theme):
+    app.js("t => { document.documentElement.dataset.theme = t; }", theme)
+    for step, title in STEPS.items():
+        app.step(step)
+        assert title in app.p.inner_text("#page h1"), step
+        text = app.p.inner_text("#page")
+        assert not any(bad in text for bad in ("undefined", "NaN", "[object")), step
+
+
+@pytest.mark.parametrize("conn", ["independent", "dependent", "direct"])
+def test_calc_page_shows_engine_numbers(app, conn):
+    if conn != "independent":
+        app.change(f"D().circuits[0].conn = Object.keys(MAP.conn).find(k => MAP.conn[k] === '{conn}')")
+    app.step("calc")
+    for regime in ("P1", "P2"):
+        app.p.click(f"[data-reg={regime}]")
+        assert app.js(CELLS) == app.js(SHOWN, regime)
+    app.p.click("[data-reg=P3]")
+    assert "не работает" in app.p.inner_text("#calcT")
+
+
+def test_number_opens_its_formula(app):
+    app.step("calc")
+    n = app.p.locator("#calcT [data-tr]").count()
+    for i in range(n):
+        app.p.locator("#calcT [data-tr]").nth(i).click()
+        body = app.p.inner_text("#dB")
+        app.p.click("#dX")
+        assert "undefined" not in body and "=" in body
+
+
+def test_numbers_follow_edit_while_next_field_is_active(app):
+    app.step("circuits")
+    flow = app.p.locator("[data-cv='circuits.C1.g']")
+    before = flow.inner_text()
+    app.p.locator("[data-c='0.q']").fill("300")
+    app.p.keyboard.press("Tab")
+    app.p.wait_for_function("() => S.gen.calc.regimes.P1.C1.q.v === 300", timeout=60_000)
+    app.settle()
+    assert flow.inner_text() != before
+    assert app.js("() => document.activeElement.dataset.c") == "0.t1"
+
+
+def test_undo_returns_the_value(app):
+    app.step("circuits")
+    was = app.js("() => D().circuits[0].q")
+    app.p.locator("[data-c='0.q']").fill("300")
+    app.p.keyboard.press("Tab")
+    app.settle()
+    app.p.click("#bUndo")
+    assert app.js("() => D().circuits[0].q") == was
+    app.settle()
+
+
+def test_two_zones(app):
+    app.change(ZONE2)
+    for step in STEPS:
+        app.step(step)
+    assert app.js("() => Object.keys(S.gen.calc.zones)") == ["GVS", "GVS2"]
+
+
+def test_hydraulics_tabs(app):
+    app.step("pipes")
+    tabs = app.p.locator("[data-hytab]")
+    keys = [tabs.nth(i).get_attribute("data-hytab") for i in range(tabs.count())]
+    assert len(keys) >= 4
+    for k in keys:
+        app.p.click(f"[data-hytab='{k}']")
+        assert app.p.get_attribute(f"[data-hytab='{k}']", "aria-selected") == "true"
+
+
+def test_card_only_after_pick(app):
+    app.step("scheme")
+    assert app.p.locator("#card").is_hidden()
+    app.js("""() => {
+      const e = S.gen.pick.elements.find(x => x.key === 'C1.pump');
+      SchemeView.focus(view, e.rect, () => S.zoom, setZoom);
+    }""")
+    app.p.wait_for_timeout(500)
+    x, y = app.js("""() => {
+      const [x0, y0, x1, y1] = S.gen.pick.elements.find(x => x.key === 'C1.pump').rect, v = S.gen.pick.view;
+      const r = view.querySelector('svg').getBoundingClientRect();
+      return [r.x + ((x0 + x1) / 2 - v.x0) / v.w * r.width, r.y + (v.y1 - (y0 + y1) / 2) / v.h * r.height];
+    }""")
+    app.p.mouse.click(x, y)
+    card = app.p.inner_text("#card")
+    assert "Напор" in card and "undefined" not in card
+    app.p.keyboard.press("Escape")
+    assert app.p.locator("#card").is_hidden()
+
+
+def test_windows_and_search(app):
+    for what, box in {"settings": "#modal", "log": "#drawer", "catalog": "#modal", "wizard": "#modal"}.items():
+        app.js("w => FILE[w]()", what)
+        app.p.wait_for_timeout(400)
+        assert len(app.p.inner_text(box)) > 40, what
+        app.p.keyboard.press("Escape")
+        app.p.wait_for_timeout(200)
+    app.p.keyboard.press("Control+k")
+    app.p.keyboard.type("авторитет")
+    app.p.wait_for_timeout(200)
+    assert "вторитет" in app.js("() => document.body.innerText")

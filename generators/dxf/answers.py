@@ -13,7 +13,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .calcparams import ASK, ElementCalc, f, num
+from .calcparams import f, num
+from .elementcalc import ASK, ElementCalc
 from .questionnaire import CODE_COL, META_FORMAT, META_SHEET
 
 # код → (параметр, единица). Единица у PSET и DP_SET входит в значение, как у атрибутов блока.

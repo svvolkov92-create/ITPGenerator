@@ -12,4 +12,15 @@ jobs:
       - run: python library/validate_library.py library/ITP_UGO_library.dxf library/ITP_UGO_manifest.json
       - run: ruff check generators itp_engine tests desktop/smoke_engine.py
       - run: mypy generators itp_engine
+      - run: playwright install --with-deps chromium
       - run: pytest -q
+        env:
+          ITP_UI_TESTS: "1"
+  ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: sh desktop/lint_ui.sh

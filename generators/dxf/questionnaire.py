@@ -13,7 +13,8 @@ import re
 from datetime import date
 from pathlib import Path
 
-from .calcparams import ASK, SRC_NAMES, ElementCalc
+from .calcparams import SRC_NAMES
+from .elementcalc import ASK, ElementCalc
 from .model import ProjectModel
 from .spec import SpecRow
 

@@ -13,8 +13,9 @@ from typing import Any
 from xml.sax.saxutils import escape
 
 from .analysis import dp_allow_text
-from .calcparams import ElementCalc, f
+from .calcparams import f
 from .charts import Canvas, chart_font, meter_chart, piezo_chart, pump_chart
+from .elementcalc import ElementCalc
 from .piping import PIPE_OD
 from .reducers import spec_count, spec_name
 

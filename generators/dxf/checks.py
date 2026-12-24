@@ -10,9 +10,10 @@ import ezdxf
 
 from . import fontmetrics
 from .assemble import Sheet
-from .drawing import InsertP, PolyP, TextP
+from .drawing import Drawing, InsertP, PolyP, TextP
 from .geometry import Rect
 from .leaders import Obstacles
+from .manifest import Manifest
 
 SKIP_OVERLAP = {"ITP_UZEL", "ITP_STRELKA"}
 REQUIRED_ATTRS = ("DN",)
@@ -45,11 +46,34 @@ def _k(p) -> tuple[float, float]:
 
 def run_checks(sheet: Sheet, dxf_path: Path | None = None) -> Protocol:
     man, full = sheet.man, sheet.all
+    pipes = [p for p in full.polys if p.kind == "pipe"]
     pr = Protocol()
+    pr.add("Порты pipe соединены с трубопроводами или заглушены", *_ports(man, full, pipes))
+    ob = Obstacles()
+    items = [i for i in full.inserts if i.block not in SKIP_OVERLAP and i.block != "ITP_VYNOSKA"]
+    rects = [(man.block(i.block).world_rect(i.pl), i) for i in items]
+    for r, i in rects:
+        ob.add_rect(r, i)
+    errs = [*_symbol_overlaps(man, ob, rects), *_lines_through(full, ob), *_text_overlaps(man, full, rects)]
+    pr.add("Нет наложения УГО и пересечения текста с геометрией", errs, list(sheet.warnings))
+    pr.add("Каждая позиция схемы есть в спецификации и наоборот", *_positions(sheet))
+    pr.add("Обозначения трубопроводов соответствуют контурам модели", _pipe_codes(sheet, pipes))
+    # проверки режимов: насосы, располагаемый напор, кавитация, расходомер (analysis.py)
+    if sheet.analysis:
+        pr.checks += sheet.analysis.checks()
+    if dxf_path is not None:
+        pr.add(*_dxf_file(dxf_path))
+    # два трубопровода не идут по одной линии: на чертеже их не различить
+    pr.add("Трубопроводы не накладываются друг на друга", _overlapped(pipes))
+    return pr
 
-    # 1. порты типа pipe соединены с трубопроводом или заглушены
+
+Rects = list[tuple[Rect, InsertP]]
+
+
+def _ports(man: Manifest, full: Drawing, pipe_polys: list[PolyP]) -> tuple[list[str], list[str]]:
+    """Порты типа pipe соединены с трубопроводом или заглушены; у труб нет висящих концов."""
     pipe_pts: dict[tuple, int] = {}
-    pipe_polys = [p for p in full.polys if p.kind == "pipe"]
     for p in pipe_polys:
         for q in (p.points[0], p.points[-1]):
             pipe_pts[_k(q)] = pipe_pts.get(_k(q), 0) + 1
@@ -89,15 +113,12 @@ def run_checks(sheet: Sheet, dxf_path: Path | None = None) -> Protocol:
             if p.meta.get("module") == "INLET" and q == p.points[0]:
                 continue      # начало ввода — открытый конец с надписью
             warns.append(f"висящий конец трубопровода {p.code} в {k}")
-    pr.add("Порты pipe соединены с трубопроводами или заглушены", errs, warns)
+    return errs, warns
 
-    # 2. наложение габаритов УГО и пересечение текста с геометрией
-    errs = []
-    ob = Obstacles()
-    items = [i for i in full.inserts if i.block not in SKIP_OVERLAP and i.block != "ITP_VYNOSKA"]
-    rects = [(man.block(i.block).world_rect(i.pl), i) for i in items]
-    for r, i in rects:
-        ob.add_rect(r, i)
+
+def _symbol_overlaps(man: Manifest, ob: Obstacles, rects: Rects) -> list[str]:
+    """Наложение габаритов УГО."""
+    errs: list[str] = []
     for r, i in rects:
         if r.x1 - r.x0 < 1e-6 or r.y1 - r.y0 < 1e-6:
             continue
@@ -111,7 +132,12 @@ def run_checks(sheet: Sheet, dxf_path: Path | None = None) -> Protocol:
                     msg = f"наложение {i.block} ({i.meta.get('key')}) и {j.block} ({j.meta.get('key')})"
                     if msg not in errs:
                         errs.append(msg)
-    # трубопровод не проходит сквозь чужое УГО
+    return errs
+
+
+def _lines_through(full: Drawing, ob: Obstacles) -> list[str]:
+    """Трубопроводы и сигнальные линии не проходят сквозь чужое УГО."""
+    errs: list[str] = []
     for p in full.polys:
         if p.kind not in ("pipe", "signal", "impulse"):
             continue
@@ -127,7 +153,12 @@ def run_checks(sheet: Sheet, dxf_path: Path | None = None) -> Protocol:
                         msg = f"линия {p.code or p.kind} проходит сквозь {i.block} ({i.meta.get('key')})"
                         if msg not in errs:
                             errs.append(msg)
-    # тексты: надписи, позиции, таблица — не пересекают УГО, линии и друг друга
+    return errs
+
+
+def _text_overlaps(man: Manifest, full: Drawing, rects: Rects) -> list[str]:
+    """Надписи, позиции и таблица не пересекают УГО, линии и друг друга."""
+    errs: list[str] = []
     texts: list[tuple[Rect, TextP | InsertP]] = [(t.rect(), t) for t in full.texts]
     for ins in full.inserts:
         if ins.block == "ITP_VYNOSKA":
@@ -157,9 +188,12 @@ def run_checks(sheet: Sheet, dxf_path: Path | None = None) -> Protocol:
         for tr2, t2 in texts[n + 1:]:
             if tr.overlaps(tr2, 0.1):
                 errs.append(f"тексты «{_txt(t)}» и «{_txt(t2)}» пересекаются")
-    pr.add("Нет наложения УГО и пересечения текста с геометрией", errs, list(sheet.warnings))
+    return errs
 
-    # 3. позиции схемы ↔ спецификация
+
+def _positions(sheet: Sheet) -> tuple[list[str], list[str]]:
+    """Позиции схемы ↔ спецификация."""
+    man, full = sheet.man, sheet.all
     errs = []
     spec_pos = {str(r.pos) for r in sheet.spec if r.block}      # трубы и изоляция на схеме без позиций
     scheme_pos = set()
@@ -183,9 +217,12 @@ def run_checks(sheet: Sheet, dxf_path: Path | None = None) -> Protocol:
         errs.append(f"количество по спецификации {qty} ≠ числу элементов на схеме {counted}")
     warns = sorted({f"{i.meta.get('key')}: не заполнен атрибут {t}" for i in full.inserts
                     if man.block(i.block).counted for t in REQUIRED_ATTRS if t in i.attrs and not i.attrs[t]})
-    pr.add("Каждая позиция схемы есть в спецификации и наоборот", errs, warns)
+    return errs, warns
 
-    # 4. обозначения трубопроводов соответствуют контурам модели
+
+def _pipe_codes(sheet: Sheet, pipe_polys: list[PolyP]) -> list[str]:
+    """Обозначения трубопроводов и слои соответствуют контурам модели."""
+    man, full = sheet.man, sheet.all
     errs = []
     used = {p.code for p in pipe_polys if p.code}
     errs += [f"на схеме трубопровод {c}, которого нет в модели проекта" for c in sorted(used - sheet.expected_codes)]
@@ -205,27 +242,20 @@ def run_checks(sheet: Sheet, dxf_path: Path | None = None) -> Protocol:
         lay = sheet.man.pipe_layer(code_) or sheet.extra_layers.get(code_)
         if p.layer != lay:
             errs.append(f"трубопровод {p.code} на слое {p.layer}, ожидается {lay}")
-    pr.add("Обозначения трубопроводов соответствуют контурам модели", sorted(set(errs)))
+    return sorted(set(errs))
 
-    # проверки режимов: насосы, располагаемый напор, кавитация, расходомер (analysis.py)
-    if sheet.analysis:
-        pr.checks += sheet.analysis.checks()
 
-    # 5. контроль DXF (ezdxf audit) и открытие сохранённого файла
-    if dxf_path is not None:
-        errs = []
-        doc = ezdxf.readfile(dxf_path)
-        aud = doc.audit()
-        errs += [str(e.message) for e in aud.errors]
-        if doc.dxfversion != "AC1027":
-            errs.append(f"версия DXF {doc.dxfversion}, ожидается AC1027 (R2013)")
-        n = len(doc.modelspace())
-        pr.add(f"DXF открывается, audit без ошибок ({n} объектов, {doc.dxfversion})", errs,
-               [f"audit исправил: {f.message}" for f in aud.fixes])
-
-    # 7. два трубопровода не идут по одной линии: на чертеже их не различить
-    pr.add("Трубопроводы не накладываются друг на друга", _overlapped(pipe_polys))
-    return pr
+def _dxf_file(path: Path) -> tuple[str, list[str], list[str]]:
+    """Контроль сохранённого DXF: открывается, audit ezdxf без ошибок."""
+    errs = []
+    doc = ezdxf.readfile(path)
+    aud = doc.audit()
+    errs += [str(e.message) for e in aud.errors]
+    if doc.dxfversion != "AC1027":
+        errs.append(f"версия DXF {doc.dxfversion}, ожидается AC1027 (R2013)")
+    n = len(doc.modelspace())
+    return (f"DXF открывается, audit без ошибок ({n} объектов, {doc.dxfversion})", errs,
+            [f"audit исправил: {f.message}" for f in aud.fixes])
 
 
 def _txt(t: TextP | InsertP) -> str:

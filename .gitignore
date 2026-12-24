@@ -9,3 +9,5 @@ release/
 
 # Чертёжный шрифт GOST type B (© АСКОН) в репозиторий не кладём
 library/fonts/*.ttf
+
+desktop/.lint/

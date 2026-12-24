@@ -7,7 +7,7 @@ from openpyxl import load_workbook
 
 from generators.dxf import answers as an
 from generators.dxf.assemble import build_sheet
-from generators.dxf.calcparams import ElementCalc
+from generators.dxf.elementcalc import ElementCalc
 from generators.dxf.pickmap import spec_rows
 from generators.dxf.questionnaire import write_questionnaires
 

@@ -15,21 +15,8 @@ import math
 import re
 from dataclasses import dataclass, field
 
-from .calcparams import (
-    DN_SERIES,
-    DT_CIRC,
-    K_FLOW,
-    MIX_HEAD,
-    PIPE_ID,
-    ElementCalc,
-    Hydro,
-    Row,
-    ZoneCalc,
-    dn_for,
-    f,
-    m3h,
-    num,
-)
+from .calcparams import DN_SERIES, DT_CIRC, K_FLOW, MIX_HEAD, PIPE_ID, Hydro, ZoneCalc, dn_for, f, m3h, num
+from .elementcalc import ElementCalc, Row
 
 RUN_OUT = 1.3                   # рабочая подача больше расчётной во столько раз — нужно регулирование
 P_ATM = 0.1013                  # МПа

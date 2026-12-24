@@ -14,7 +14,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from generators.dxf import piping, pressures, pumpselect, reducers, roomplan, tasks, valveselect
+from generators.dxf import calctable, piping, pressures, pumpselect, reducers, roomplan, tasks, valveselect
 from generators.dxf.answers import match_catalog, read_answers, reconcile
 from generators.dxf.assemble import build_sheet
 from generators.dxf.calcparams import CalcError
@@ -127,6 +127,7 @@ class Engine:
             "pipes": piping.as_dict(sheet.pipes, sheet.hydro) if sheet.pipes and sheet.hydro else None,
             "press": pressures.as_dict(sheet.press, sheet.pipes, sheet.hydro, reducers.places(sheet.all, self.manifest))
             if sheet.press and sheet.pipes and sheet.hydro else None,
+            "calc": calctable.table(sheet.hydro) if sheet.hydro else None,
             "pages": [{"title": p.title, "format": p.fmt.name, "scheme": p.scheme} for p in sheet.pages],
             "ms": round((time.perf_counter() - t0) * 1000),
         }
