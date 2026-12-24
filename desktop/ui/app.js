@@ -37,7 +37,7 @@ const EXAMPLE = () => ({
   circuits: [
     {id: 'C1', type: 'Отопление', name: 'Отопление жилой части', pipes: 'Т11/Т21', q: 450, t1: 80, t2: 60, conn: 'авто', dp: 25, h: 48, v: 4500, pa: 1.0, hx: '2×100 %', pump: '1 раб. + 1 рез.'},
     {id: 'C2', type: 'Отопление', name: 'Отопление встроенных помещений', pipes: 'Т12/Т22', q: 120, t1: 80, t2: 60, conn: 'авто', dp: 20, h: 6, v: 900, pa: 0.6, hx: '1×100 %', pump: '1 раб. + 1 рез.'}],
-  gvs: {qmax: 380, qavg: 140, th: 60, tcw: 5, tcs: 15, circ: 30, inclCirc: '1', hcw: 35, hcwMax: 45, hreq: 28, zones: 1, dis: '1', circPump: '1 раб. + 1 рез.',
+  gvs: {qmax: 380, qavg: 140, th: 60, tcw: 5, tcs: 15, circ: 30, inclCirc: '1', hcw: 35, hcwMax: 45, hreq: 28, dpCirc: null, zones: 1, dis: '1', circPump: '1 раб. + 1 рез.',
     z2: Z2()},
   cfg: CFG(),
   dec: {},
@@ -50,7 +50,7 @@ const EXAMPLE = () => ({
   room: null,       // помещение ИТП: размеры, двери, ввод, препятствия, правка расстановки
   revisions: [],    // изменения после выпуска: облака на схеме и графы основной надписи
   tasks: {},        // выданные задания смежникам: раздел → {no, at, rows}
-  sheet: {format: 'авто', rows: 'auto', album: true, signals: 'numbers', crossings: 'gap', org: 'ООО ПМ «Тандем»', dev: '', chk: '', nk: '', gip: ''},
+  sheet: {format: 'авто', rows: 'auto', album: true, signals: 'numbers', crossings: 'gap', reducers: 'show', org: 'ООО ПМ «Тандем»', dev: '', chk: '', nk: '', gip: ''},
   review: [],   // замечания ГИП: к полю или элементу схемы, статусы open / fixed / accepted
   log: [],      // журнал правок версии
   versions: []  // утверждённые версии: данные на момент утверждения — для сравнения
@@ -59,13 +59,14 @@ const ROWS = {auto: 'Авто по формату', compact: 'Компактна
 // оформление линий схемы: ключ модели → заголовок и варианты
 const LINE_STYLES = {
   signals: ['Линии автоматики', {numbers: 'С разрывом, по номерам (ГОСТ 21.408)', lines: 'Сплошные до щита'}],
-  crossings: ['Пересечения труб', {gap: 'Разрыв', arc: 'Дуга', cross: 'Крест, без изменений'}]};
+  crossings: ['Пересечения труб', {gap: 'Разрыв', arc: 'Дуга', cross: 'Крест, без изменений'}],
+  reducers: ['Переходы диаметров', {show: 'Показывать', hide: 'Не показывать'}]};
 const lineStyle = (k, sh = D().sheet) => LINE_STYLES[k][1][sh[k]] ? sh[k] : Object.keys(LINE_STYLES[k][1])[0];
 const rowsKey = r => r === 3 ? 'compact' : String(r || 1);          // раскладка собранного листа → ключ ROWS
 const rowsName = r => ({compact: 'компактная раскладка', 1: 'в один ряд', 2: 'в два ряда'})[rowsKey(r)];
 const FORMATS = ['авто', 'А3', 'А2', 'А1', 'А0', 'А3×3', 'А3×4', 'А2×3', 'А2×4', 'А1×3'];
 /* у каждого шага свой режим окна по умолчанию; выбор инженера запоминается для шага */
-const MODE_DEF = {home: 'data', object: 'split', circuits: 'split', gvs: 'split', check: 'data', scheme: 'split', calc: 'split', regimes: 'data', pick: 'split', room: 'data', pipes: 'data', docs: 'data'};
+const MODE_DEF = {home: 'data', object: 'split', circuits: 'split', gvs: 'split', check: 'data', scheme: 'split', calc: 'split', regimes: 'data', pick: 'split', room: 'data', pipes: 'split', docs: 'data'};
 
 const S = {
   d: EXAMPLE(), step: 'object', role: 'eng', regime: 'P1', path: null, dirty: false, editDec: null,
@@ -80,7 +81,7 @@ const D = () => S.d;
 const approved = () => D().status === 'ok';
 
 const STEPS = [['home', 'Проект'], ['g', 'Исходные данные'], ['object', 'Объект и ТУ'], ['circuits', 'Контуры'], ['gvs', 'ГВС и ХВС'], ['check', 'Проверки'],
-  ['g', 'Решения и расчёт'], ['scheme', 'Схема'], ['calc', 'Расчёт'], ['regimes', 'Режимы'], ['pick', 'Подбор'], ['room', 'Помещение'], ['pipes', 'Трубы'], ['g', 'Выпуск'], ['docs', 'Выпуск']];
+  ['g', 'Решения и расчёт'], ['scheme', 'Схема'], ['calc', 'Расчёт'], ['regimes', 'Режимы'], ['pick', 'Подбор'], ['room', 'Помещение'], ['pipes', 'Гидравлика'], ['g', 'Выпуск'], ['docs', 'Выпуск']];
 
 /* ---------- модель для модуля схемы ---------- */
 const MAP = {
@@ -124,10 +125,10 @@ function toModel() {
       q_kw: c.q, t_supply: c.t1, t_return: c.t2, connection: connOf(c), hx_redundancy: MAP.hx[c.hx], pump_redundancy: MAP.pump[c.pump],
       dp_system_kpa: c.dp, h_top_m: c.h, volume_l: c.v, p_allow_mpa: c.pa || null})),
     gvs: {q_max_kw: d.gvs.qmax, q_avg_kw: d.gvs.qavg, t_hot: d.gvs.th, t_cold_winter: d.gvs.tcw, t_cold_summer: d.gvs.tcs, circ_pump_redundancy: MAP.pump[d.gvs.circPump],
-      q_circ_kw: d.gvs.circ, q_includes_circ: !!d.gvs.inclCirc, h_cold_m: d.gvs.hcw, h_cold_max_m: d.gvs.hcwMax || null, h_required_m: d.gvs.hreq,
+      q_circ_kw: d.gvs.circ, q_includes_circ: !!d.gvs.inclCirc, h_cold_m: d.gvs.hcw, h_cold_max_m: d.gvs.hcwMax || null, h_required_m: d.gvs.hreq, dp_circ_kpa: d.gvs.dpCirc ?? null,
       zone2: d.gvs.zones === 2 ? zone2Model(d.gvs.z2) : null},
     scheme: {template: templateId(), sheet_format: d.sheet.format === 'авто' ? 'auto' : d.sheet.format, rows: d.sheet.rows || 'auto',
-      signals: lineStyle('signals', d.sheet), crossings: lineStyle('crossings', d.sheet), album: d.sheet.album !== false, shifts: d.shifts || {}},
+      signals: lineStyle('signals', d.sheet), crossings: lineStyle('crossings', d.sheet), reducers: lineStyle('reducers', d.sheet), album: d.sheet.album !== false, shifts: d.shifts || {}},
     meters: d.meters || [], room: d.room || null, pipe_len: d.pipeLen || {},
     revisions: (d.revisions || []).map(({no, doc, date, keys, text}) => ({no, doc: doc || '', date: date || '', keys: keys || [], text: text || ''})),
     calc: {v_max: cf.v, dp_valve_kpa: cf.dpValve, dp_hx_kpa: cf.dpHx, dp_itp_kpa: cf.dpItp, auth_min: cf.auth, hx_k: cf.k, hx_reserve_pct: cf.z, hx_port_v: cf.portV,
@@ -139,7 +140,7 @@ function toModel() {
 
 function zone2Model(z) {
   const [hot, circ, cold] = String(z.pipes).split('/').map(x => x.trim());
-  return {name: z.name, q_max_kw: z.qmax, q_avg_kw: z.qavg, q_circ_kw: z.circ, h_required_m: z.hreq, pipes: {hot, circ, cold},
+  return {name: z.name, q_max_kw: z.qmax, q_avg_kw: z.qavg, q_circ_kw: z.circ, h_required_m: z.hreq, dp_circ_kpa: z.dpCirc ?? null, pipes: {hot, circ, cold},
     circ_pump_redundancy: MAP.pump[z.circPump], booster: z.booster, booster_redundancy: MAP.pump[z.bstPump],
     ext_p_mpa: z.booster === 'external' ? z.extP : null, ext_g_m3h: z.booster === 'external' ? z.extG : null};
 }
@@ -160,7 +161,7 @@ async function runGen() {
     if (prev?.pick) { const df = diffGen(prev, S.prevGen); showChanges(df, r.ms); S.chg = df.keys; }
     Object.assign(S.gen, {state: 'ok', summary: r.summary, svg: r.svg, msg: '', ms: r.ms, at: Date.now(), checks: r.checks, checksOk: r.checks_ok,
       spec: r.spec, template: r.template, rows: r.rows, warnings: r.warnings, counts: r.counts, pick: r.pick, format: r.format, questionnaires: r.questionnaires, calcWarnings: r.calc_warnings || [],
-      analysis: r.analysis, movable: r.movable || [], room: r.room, pages: r.pages || []});
+      analysis: r.analysis, movable: r.movable || [], room: r.room, press: r.press, pages: r.pages || []});
     const loss = JSON.stringify([r.pipes?.losses || {}, r.analysis?.stage1 || 0]); lossNew = loss !== S.gen.lossKey; S.gen.lossKey = loss; S.gen.pipes = r.pipes;
     afterGen();
   } catch (e) {
@@ -210,6 +211,7 @@ function overlays() {
     const e = pk.elements.find(x => x.key === r.target.key); if (!e) return;
     list.push({rect: [e.rect[2], e.rect[3], e.rect[2], e.rect[3]], cls: `pk-pin rv-${r.status}`, pad: 0, label: String(i + 1), data: {rv: r.id}, title: r.text});
   });
+  hydOverlay(list);
   SchemeView.overlays(view, list);
 }
 view.addEventListener('click', e => { const p = e.target.closest('.pk-pin'); if (p) { S.hlRv = p.dataset.rv; go('check'); } });
@@ -247,6 +249,7 @@ function renderCard() {
   const spec = sel.type === 'el' && sel.e.pos ? S.gen.spec.find(r => String(r.pos) === sel.e.pos) : null;
   el.innerHTML = SchemeView.cardHtml(sel, spec, true) + quickEdit(spec) + cardActions(sel, spec);
   el.querySelector('[data-pk-x]').onclick = () => { view._sel = null; renderCard(); overlays(); };
+  if (sel.type === 'pipe' && S.gen.press) el.querySelector('.kg')?.insertAdjacentHTML('beforebegin', runPressure(sel.run?.id));
   bindQuickEdit(el, spec);
   el.querySelectorAll('[data-act]').forEach(b => { b.onclick = () => cardAct(b.dataset.act, sel, spec); });
   if (!was) { revealSel(sel); updMini(); }
@@ -376,7 +379,7 @@ function calc(rk) {
     const itp = itpLoss(c.id, 'net'), itpS = itpLoss(c.id, 'sec');
     if (rk === 'P3') { out.push({c, off: true}); continue; }
     const p1 = regime(c, d.project.tout, netAt(d.project.tout)), r = rk === 'P1' ? p1 : regime(c, REG[rk].tn(), netAt(REG[rk].tn()));
-    const con = connOf(c), st1 = S.gen.analysis?.stage1 || 0, rest = (con === 'independent' ? cf.dpHx : c.dp || 0) + itp + st1, vv = valve(m3h(p1.G1, p1.tau1), rest), Q1 = m3h(r.G1, r.tau1), dpv = 100 * (Q1 / vv.Kvs) ** 2;
+    const con = connOf(c), st1 = S.gen.analysis?.stage1 || 0, rest = (con === 'independent' ? cf.dpHx : c.dp || 0) + itp + st1, kEq = parseQty(String(d.equipment[`${c.id}.reg_valve`]?.KVS || ''), 'м³/ч'), vv = {...valve(m3h(p1.G1, p1.tau1), rest), ...(kEq ? {Kvs: kEq, kPick: true} : {})}, Q1 = m3h(r.G1, r.tau1), dpv = 100 * (Q1 / vv.Kvs) ** 2;
     const H = con === 'direct' ? NaN : con === 'dependent' ? c.dp / 9.81 + 3 : (c.dp + cf.dpHx + itpS) / 9.81 * (1 + cf.pmarg / 100);
     out.push({c, itp, itpS, st1, ...r, con, rest, H, ...vv, Q1, dpv, a: dpv / (dpv + rest), retBad: Number.isFinite(r.tbl2) && r.tau2 > r.tbl2 + 0.5});
   }
@@ -422,6 +425,7 @@ function calcNotes() {
     const k = `${e.kontur}|${w}`; if (seen.has(k)) continue; seen.add(k);
     out.push(['w', `${e.kontur || e.title}: ${e.title.toLowerCase()}${e.pos ? ', поз. ' + e.pos : ''}`, w, 'calc', warnPath(w, e.module) || '']);
   }
+  for (const [l, t, d] of g.press?.checks || []) if (l === 'e') out.push(['e', `Гидравлика: ${t}`, d, 'pipes', '']);
   for (const w of g.calcWarnings || []) if (!out.some(x => x[2] === w)) {
     const [head, ...rest] = w.split(': ');
     out.push(['w', head, rest.join(': ') || w, /^ГВС|зон/.test(w) ? 'gvs' : /^Контур/.test(w) ? 'circuits' : 'calc', warnPath(w) || '']);
@@ -558,6 +562,7 @@ P.gvs = () => {
   ${fld('Наименование зоны', txt('gvs.z2.name', z.name))}
   ${fld('Нагрузка максимальная / средняя', `<input data-p="gvs.z2.qmax" value="${vv(z.qmax)}"><input data-p="gvs.z2.qavg" value="${vv(z.qavg)}"><span class="u">кВт</span>`, 'in', 'по разделу ВК')}
   ${fld('Теплопотери циркуляции', num('gvs.z2.circ', z.circ, 'кВт'))}
+  ${fld('Потери циркуляции в системе', num('gvs.z2.dpCirc', vv(z.dpCirc), 'кПа'), 'in', 'по разделу ВК — для напора насоса циркуляции')}
   ${fld('Требуемый напор ГВС зоны', num('gvs.z2.hreq', z.hreq, 'м'), 'in', 'на выходе из ИТП, по разделу ВК')}
   ${fld('Трубопроводы: подающий / циркуляционный / ХВС', txt('gvs.z2.pipes', z.pipes), 'in', 'обозначения на схеме')}
   ${fld('Циркуляционные насосы', `<select data-s="gvs.z2.circPump">${opts(PUMPS, z.circPump)}</select>`)}
@@ -574,6 +579,7 @@ P.gvs = () => {
   <div class="grid2"><section class="card"><h2>${two ? 'ГВС, 1-я зона' : 'Нагрузки и температуры'}</h2><div class="cb">
   ${fld('Нагрузка ГВС максимальная', num('gvs.qmax', g.qmax, 'кВт'), 'in', 'по разделу ВК')}${fld('Нагрузка ГВС средняя', num('gvs.qavg', g.qavg, 'кВт'))}
   ${fld('Теплопотери циркуляции', num('gvs.circ', g.circ, 'кВт'))}
+  ${fld('Потери циркуляции в системе', num('gvs.dpCirc', vv(g.dpCirc), 'кПа'), 'in', 'по разделу ВК — для напора насоса циркуляции')}
   ${fld('Нагрузка Qмакс включает теплопотери циркуляции', `<select data-s="gvs.inclCirc"><option value="1"${g.inclCirc ? ' selected' : ''}>Да (СП 30)</option><option value=""${g.inclCirc ? '' : ' selected'}>Нет — добавить к ТО</option></select>`)}
   ${fld('Требуемый напор ГВС', num('gvs.hreq', g.hreq, 'м'), 'in', 'на выходе из ИТП, по разделу ВК')}
   ${fld('Расход горячей воды', calcOut(fmt(gg, 2), 'т/ч'), 'calc', '3,6 · Qмакс / (c · (tг − tх))')}
@@ -628,7 +634,7 @@ P.calc = () => {
     <td class="r bl">${T(x.G1, 2, 'т/ч', {title: 'Расход сетевой воды через ТО', f: 'G = 3,6 · Q / (c · (τ1 − τ2))', s: `G = 3,6 · ${fmt(x.Q, 1)} / (4,19 · (${fmt(x.tau1, 0)} − ${fmt(x.tau2, 1)})) = ${fmt(x.G1, 2)} т/ч`, src: [['τ1 по графику', `${fmt(x.tau1, 0)} °C`, 'ТУ'], ['τ2', `${fmt(x.tau2, 1)} °C`, 'расчёт']]})}</td>
     ${x.dep ? '<td class="r muted" colspan="2">без теплообменника</td>' : `<td class="r">${T(x.L, 1, '°C', {title: 'Среднелогарифмический температурный напор', f: 'Δtср = (Δtб − Δtм) / ln(Δtб / Δtм)', s: `Δtср = (${fmt(x.db, 1)} − ${fmt(x.dm, 1)}) / ln(${fmt(x.db, 1)} / ${fmt(x.dm, 1)}) = ${fmt(x.L, 2)} °C`, src: [['Δtб', `${fmt(x.db, 1)} °C`, 'расчёт'], ['Δtм', `${fmt(x.dm, 1)} °C`, 'расчёт']]})}</td>
     <td class="r">${T(x.F, 1, 'м²', {title: 'Площадь теплообменника (оценка)', f: 'F = Q<sub>ед</sub> / (k · Δtср) · (1 + z)', s: `F = ${fmt(x.Qu * 1000, 0)} / (${cf.k} · ${fmt(x.L, 2)}) · (1 + ${fmt(cf.z / 100, 2)}) = ${fmt(x.F, 2)} м²`, note: 'Окончательная площадь — по расчёту производителя (опросный лист).', src: [['k', `${cf.k} Вт/(м²·К)`, 'настройка'], ['z', `${cf.z} %`, 'настройка']]})}<span class="pre">предв.</span></td>`}
-    <td class="r bl">${T(x.Kvs, 1, 'м³/ч', {title: 'Kvs регулирующего клапана (подбор в Р1)', f: 'Kv ≤ Q / √(Δp/100), Q = G/ρ; Δp ≥ max(Δpкл.мин, a/(1 − a) · Δpпрочие); Kvs — ближайший меньший из ряда. В других режимах — тот же Kvs', s: `Kv ≤ ${fmt(x.kvMax, 2)} → Kvs ${fmt(x.Kvs, 1)}; в режиме Q = ${fmt(x.Q1, 2)} м³/ч, Δp = 100 · (Q/Kvs)² = ${fmt(x.dpv, 1)} кПа`, src: [['Потери на клапане, не менее', `${cf.dpValve} кПа`, 'настройка'], ['Авторитет, не менее', fmt(cf.auth, 2), 'настройка']]})}</td>
+    <td class="r bl">${T(x.Kvs, 1, 'м³/ч', {title: 'Kvs регулирующего клапана (подбор в Р1)', f: 'Kv ≤ Q / √(Δp/100), Q = G/ρ; Δp ≥ max(Δpкл.мин, a/(1 − a) · Δpпрочие); Kvs — ближайший меньший из ряда. В других режимах — тот же Kvs', s: `Kv ≤ ${fmt(x.kvMax, 2)} → Kvs ${fmt(x.Kvs, 1)}${x.kPick ? ' (принят в подборе)' : ''}; в режиме Q = ${fmt(x.Q1, 2)} м³/ч, Δp = 100 · (Q/Kvs)² = ${fmt(x.dpv, 1)} кПа`, src: [['Потери на клапане, не менее', `${cf.dpValve} кПа`, 'настройка'], ['Авторитет, не менее', fmt(cf.auth, 2), 'настройка']]})}</td>
     <td class="r ${bad ? 'bad' : ''}">${T(x.a, 2, '', {title: 'Авторитет регулирующего клапана', f: x.dep ? `a = Δpкл / (Δpкл + Δpсист + ΔpИТП${x.st1 ? ' + ΔpI ст.' : ''})` : `a = Δpкл / (Δpкл + ΔpТО + ΔpИТП${x.st1 ? ' + ΔpI ст.' : ''})`, s: `a = ${fmt(x.dpv, 1)} / (${fmt(x.dpv, 1)} + ${fmt(x.rest - x.itp - x.st1, 0)} + ${fmt(x.itp, 1)}${x.st1 ? ` + ${fmt(x.st1, 1)}` : ''}) = ${fmt(x.a, 2)}`, note: bad ? `Меньше ${fmt(cf.auth, 2)}: уменьшите Kvs или увеличьте потери на клапане.` : '', src: [x.dep ? ['Δpсист', `${fmt(c.dp, 0)} кПа`, 'ОВ'] : ['ΔpТО', `${cf.dpHx} кПа`, 'настройка'], ['ΔpИТП', `${fmt(x.itp, 1)} кПа`, itpSrc(c.id, 'net')], ...(x.st1 ? [['I ступень ГВС на обратной воде', `${fmt(x.st1, 1)} кПа`, 'расчёт']] : [])]})}</td>
     <td class="r bl">${x.con === 'direct' ? '<span class="muted">без насоса</span></td></tr>' : `${T(x.H, 1, 'м', {title: x.dep ? 'Напор насоса смешения' : 'Напор циркуляционного насоса', f: x.dep ? 'H = Δpсист / 9,81 + 3 м (СП 510.1325800, п. 8.3.4)' : 'H = (Δpсист + ΔpТО + ΔpИТП) / 9,81 · (1 + запас)', s: x.dep ? `H = ${c.dp} / 9,81 + 3 = ${fmt(x.H, 2)} м` : `H = (${c.dp} + ${cf.dpHx} + ${fmt(x.itpS, 1)}) / 9,81 · (1 + ${fmt(cf.pmarg / 100, 2)}) = ${fmt(x.H, 2)} м`, src: [['Сопротивление системы', `${c.dp} кПа`, 'ОВ'], ...(x.dep ? [] : [['ΔpИТП', `${fmt(x.itpS, 1)} кПа`, itpSrc(c.id, 'sec')]])]})}<span class="pre">предв.</span></td></tr>`}`;
   };
@@ -1717,6 +1723,7 @@ const HINTS = {
   'gvs.qmax': 'раздел ВК: максимальный часовой расход теплоты на ГВС',
   'gvs.qavg': 'раздел ВК: средний часовой расход теплоты на ГВС',
   'gvs.circ': 'раздел ВК: теплопотери циркуляционных трубопроводов',
+  'gvs.dpCirc': 'раздел ВК: потери давления в циркуляционном кольце', 'gvs.z2.dpCirc': 'раздел ВК, вторая зона: потери в циркуляционном кольце',
   'gvs.hreq': 'раздел ВК: требуемый напор на выходе из ИТП',
   'gvs.hcw': 'ТУ водоканала: гарантированный напор в точке подключения',
   'gvs.z2.qmax': 'раздел ВК, вторая зона',
@@ -1897,7 +1904,7 @@ function blankProject() {
   Object.assign(d.tu, {p1: [null, null, null], p2: [null, null, null], pst: null, sumP1: null, sumP2: null, tau1: null, tau2: null, cut: null, brk: null,
     sumTau1: null, table: [], qHeat: null, qGvs: null});
   d.circuits = [{id: 'C1', type: 'Отопление', name: 'Отопление', pipes: 'Т11/Т21', q: null, t1: 80, t2: 60, conn: 'авто', dp: null, h: null, v: null, pa: null, hx: '1×100 %', pump: '1 раб. + 1 рез.'}];
-  Object.assign(d.gvs, {qmax: null, qavg: null, circ: null, hreq: null, hcw: null, hcwMax: null});
+  Object.assign(d.gvs, {qmax: null, qavg: null, circ: null, hreq: null, hcw: null, hcwMax: null, dpCirc: null});
   return applyShop(d);
 }
 function versionData() { const {log, review, versions, tasks, calcSnap, revisions, ...rest} = structuredClone(D()); return rest; }
@@ -2424,27 +2431,142 @@ function bindVlv(pg) {
   pg.querySelectorAll('[data-vlvrev]').forEach(b => { b.onclick = () => TAURI.opener.revealItemInDir(S.vlvRes.path).catch(e => toast(String(e))); });
 }
 
-/* ---------- трубы: длины участков, потери, изоляция ---------- */
+/* ---------- гидравлика: давления, участки, переходы, увязка ветвей, проверки ---------- */
 const PIPE_CFG = ['ke', 'pipeRes', 'isoL', 'isoK', 'fillH'];
+const HY_REG = {P1: 'Р1', P2: 'Излом', S: 'Лето'};
+const HY_NAME = {valve: 'Регулирующий клапан', rdd: 'РДД'};
+const HY_KIND = {valve: 'клапан', rdd: 'РДД', pump: 'насос', sys: 'система'};
+const hy = () => S.hy ||= {r: 'P1', net: 'nom', tab: 'p', way: '', el: null, red: null};
+/** Состояние сети для выбранных режима и давления; летом в ТУ одно значение. */
+function hyState() { const p = S.gen.press, h = hy(); return p?.states[`${h.r}_${h.net}`] || p?.states[`${h.r}_nom`] || null; }
+function hyWay() {
+  const p = S.gen.press, st = hyState(), h = hy(); if (!p) return null;
+  const w = h.way.startsWith('2:') ? p.second[h.way.slice(2)] : st?.ways[h.way];
+  return w || Object.values(st?.ways || {})[0] || Object.values(p.second)[0] || null;
+}
+/** Давление в начале и конце участка, кПа, и что на нём гасит или добавляет напор. */
+function hyEnds(id) {
+  const p = S.gen.press, st = hyState(); if (!p) return null;
+  for (const w of [...Object.values(st?.ways || {}), ...Object.values(p.second)]) {
+    const L = w.pts.filter(x => x[7] === id && x[2] !== 'src'); if (!L.length) continue;
+    const own = L.find(x => ['valve', 'rdd', 'pump'].includes(x[2]) && Math.abs(x[5]) > .05);
+    return {a: L[0][6] + L[0][5], b: L.at(-1)[6], own: own && {kind: own[2], dp: own[5]}, pts: L};
+  }
+  return null;
+}
+const mpaS = k => fmt(k / 1000 * PK[punit], punit === 'МПа' ? 3 : 1);
+function runPressure(id) {
+  const e = hyEnds(id); if (!e) return '';
+  const row = (n, v, u, c = '') => `<div class="kr ${c}"><span class="nm">${n}</span><span class="v">${v}<small class="un">${esc(u)}</small></span><span class="src-empty"></span></div>`;
+  return `<div class="kg">Давление, ${HY_REG[hyState()?.regime || 'P1']}</div>${row('В начале', mpaS(e.a), punit, 'c')}${row('В конце', mpaS(e.b), punit, 'c')}
+    ${row('Потери на участке', fmt(e.a - e.b - (e.own?.dp || 0), 2), 'кПа')}${e.own ? row(e.own.dp < 0 ? 'Насос добавляет' : `Гасит ${HY_KIND[e.own.kind]}`, fmt(Math.abs(e.own.dp), 1), 'кПа') : ''}`;
+}
+/** Путь воды и выбранный элемент — на схеме. */
+function hydOverlay(list) {
+  view._ways = [];
+  const pk = S.gen.pick, h = hy(); if (S.step !== 'pipes' || !pk || !S.gen.press) return;
+  const runs = pk.pipes.flatMap(p => p.runs), near = (key, id) => {
+    const L = pk.elements.filter(e => e.key === key), segs = runs.find(x => x.id === id)?.segs;
+    if (L.length < 2 || !segs) return L;
+    const d = e => Math.min(...segs.map(g => Math.abs((e.rect[0] + e.rect[2]) / 2 - (g[0] + g[2]) / 2) + Math.abs((e.rect[1] + e.rect[3]) / 2 - (g[1] + g[3]) / 2)));
+    return [...L].sort((a, b) => d(a) - d(b)).slice(0, 1);
+  };
+  const mark = L => L.forEach(e => list.push({rect: e.rect, cls: 'pk-chg still', pad: 1.6}));
+  if (h.tab === 'p') {
+    const w = hyWay(); if (!w) return;
+    const ids = new Set(w.pts.map(x => x[7])); view._ways = runs.filter(x => ids.has(x.id)).map(x => x.segs);
+    const x = w.pts[h.el]; if (x?.[1]) mark(near(x[1], x[7]));
+  }
+  if (h.tab === 't' && h.red !== null) for (const [, x, y] of S.gen.press.reducers[h.red]?.at || []) list.push({rect: [x - 2.5, y - 2.5, x + 2.5, y + 2.5], cls: 'pk-chg still', pad: 1});
+}
+function hyShow() {   // показать выбранное место на схеме
+  if (S.mode === 'data' && !schemeWin) setMode('split');
+  requestAnimationFrame(() => { overlays(); const b = view.querySelector('.pk-chg.still'); if (!b) return;
+    view.scrollTo({left: b.offsetLeft - view.clientWidth / 2, top: b.offsetTop - view.clientHeight / 2, behavior: 'smooth'}); });
+}
+function hyChart(w) {
+  const L = w.pts, W = 810, H = 250, l = 56, R = 14, t = 32, b = 40, p0 = L[0][6] + L[0][5], ys = [p0, ...L.map(x => x[6])], mx = Math.max(...ys), mn = Math.min(...ys);
+  const pad = (mx - mn) * .08 || 10, Y = y => t + (H - t - b) * (1 - (y - mn + pad) / (mx - mn + 2 * pad)), X = i => l + (W - l - R) * i / L.length;
+  const step = [1, 2, 5, 10, 20, 50, 100, 200].find(z => (mx - mn + 2 * pad) / z <= 6) || 500, grid = [];
+  for (let y = Math.ceil((mn - pad) / step) * step; y <= mx + pad; y += step) grid.push(y);
+  const lx = []; let low = 0;
+  const labs = L.map((x, i) => [x, i]).filter(([x]) => ['valve', 'rdd', 'hx', 'pump', 'sys'].includes(x[2]) && Math.abs(x[5]) > .05).map(([x, i]) => {
+    const cx = (X(i) + X(i + 1)) / 2, n = HY_KIND[x[2]] || (/II ступень/.test(x[0]) ? 'ТО II ст.' : /I ступень/.test(x[0]) ? 'ТО I ст.' : 'ТО'), end = cx > W - 90;
+    const ya = Y(x[6] + x[5]), yb = Y(x[6]), small = Math.abs(ya - yb) < 22; low = lx.length && cx - lx.at(-1) < 56 && !low ? 1 : 0; lx.push(cx);
+    return `<line x1="${cx}" x2="${cx}" y1="${t - 4}" y2="${H - b}" class="g d"/><text x="${cx}" y="${low ? t + 4 : t - 10}" text-anchor="${cx > W - 40 ? 'end' : 'middle'}">${n}</text>
+      <text class="v" x="${small ? cx : cx + (end ? -8 : 8)}" y="${small ? Math.max(ya, yb) + 17 : Math.min(H - b - 6, Math.max(t + 14, (ya + yb) / 2 + 4))}" text-anchor="${small ? 'middle' : end ? 'end' : 'start'}">${x[5] < 0 ? '+' : '−'}${fmt(Math.abs(x[5]), Math.abs(x[5]) < 10 ? 1 : 0)}</text>`;
+  }).join('');
+  const e = hy().el, mk = punit === 'МПа' ? (step < 10 ? 3 : 2) : 1;
+  return `<svg class="hch" viewBox="0 0 ${W} ${H}" role="img" aria-label="Давление по пути воды, ${esc(punit)}">${grid.map(y => `<line x1="${l}" x2="${W - R}" y1="${Y(y)}" y2="${Y(y)}" class="g"/><text x="${l - 8}" y="${Y(y) + 4}" text-anchor="end">${fmt(y / 1000 * PK[punit], mk)}</text>`).join('')}
+    ${e !== null && L[e] ? `<rect x="${X(e) - 2}" y="${t}" width="${X(e + 1) - X(e) + 4}" height="${H - t - b}" class="s"/>` : ''}${labs}
+    <path d="M${X(0)} ${Y(p0)}${L.map((x, i) => `L${X(i + 1).toFixed(1)} ${Y(x[6]).toFixed(1)}`).join('')}"/>
+    ${L.map((x, i) => `<rect data-hyel="${i}" x="${X(i)}" y="${t}" width="${X(i + 1) - X(i)}" height="${H - t - b}" fill="transparent"><title>${esc(x[0])}${x[3] ? `, DN ${x[3]}` : ''}: ${fmt(x[5], 2)} кПа, после ${mpaS(x[6])} ${esc(punit)}</title></rect>`).join('')}
+    <text x="${l}" y="${H - 10}">${mpaS(p0)} ${esc(punit)}</text><text x="${W - R}" y="${H - 10}" text-anchor="end">${mpaS(L.at(-1)[6])} ${esc(punit)}</text></svg>`;
+}
+const HY_TAB = {
+  p() {
+    const p = S.gen.press, st = hyState(), h = hy(), w = hyWay();
+    if (!w) return `<div class="banner w"><b>Давлений пока нет</b><span>${D().tu.p1[0] && D().tu.p2[0] ? 'Нужны длины труб: задайте помещение или впишите длины на вкладке «Участки».' : 'Нужны давления P1 и P2 по ТУ — шаг «Объект и ТУ» — и длины труб.'}</span></div>`;
+    const cur = Object.values(p.second).includes(w) ? '2:' + w.id : w.id, seg = (k, n) => `<button data-hyway="${k}" class="${cur === k ? 'on' : ''}">${esc(n)}</button>`;
+    const top = w.pts.map((x, i) => [x, i]).filter(([x]) => !['pipe', 'src'].includes(x[2]) && x[5] > .05).sort((a, b) => b[0][5] - a[0][5]).slice(0, 7), pipe = w.pts.filter(x => x[2] === 'pipe').reduce((a, x) => a + x[5], 0);
+    const nm = id => D().circuits.some(c => c.id === id) ? id : id === 'GVS2' ? 'ГВС 2' : 'ГВС';
+    return `<section class="card"><div class="bar"><b style="font-weight:600">Сетевая вода</b><div class="seg">${Object.keys(st?.ways || {}).map(k => seg(k, nm(k))).join('') || '<span class="sub" style="padding:4px 10px">нет данных</span>'}</div>
+      ${Object.keys(p.second).length ? `<b style="font-weight:600;margin-left:10px">После теплообменников</b><div class="seg">${Object.keys(p.second).map(k => seg('2:' + k, nm(k))).join('')}</div>` : ''}<span class="sub">${esc(w.title)}</span></div>
+      <div class="hy2"><div>${hyChart(w)}</div><div>${top.map(([x, i]) => `<button class="hyr${h.el === i ? ' on' : ''}" data-hyel="${i}"><span>${esc(HY_NAME[x[2]] || x[0])}${x[3] ? ` DN ${x[3]}` : ''}</span><b>${fmt(x[5], x[5] < 10 ? 1 : 0)} кПа</b></button>`).join('')}<div class="hyr muted"><span>Трубы, отводы, тройники</span><b>${fmt(pipe, 1)} кПа</b></div></div></div></section>`;
+  },
+  u() {
+    const t = S.gen.pipes, p = S.gen.press, h = hy(), off = approved() ? ' disabled' : '', own = Object.keys(D().pipeLen || {}).length, total = t.rows.reduce((a, x) => a + (x.len || 0), 0);
+    const row = x => {
+      const g = p?.rows[x.id]?.reg[h.r], e = x.spare ? null : hyEnds(x.id), dead = !g && !x.side;
+      return `<tr data-plr="${esc(x.key)}" class="${dead ? 'muted' : ''}" style="cursor:pointer"><td style="white-space:nowrap">${pipeSw(x.code)} ${esc(x.code)}</td><td>${esc(x.from)} → ${esc(x.to)}${x.spare ? '<div class="sub">резервная ветвь</div>' : x.side ? '<div class="sub">в баланс магистралей не входит</div>' : ''}</td><td class="r">${x.dn ?? '—'}</td>
+        <td class="r"><input inputmode="decimal" class="ci" style="width:58px" data-pl="${esc(x.key)}" value="${x.src === 'in' ? plain(x.len, 2) : ''}" placeholder="${x.src !== 'in' && x.len !== null ? plain(x.len, 1) : 'нет'}" title="${{in: 'Введено вручную', plan: 'По трассе на плане помещения', pre: 'Допущение для резервной ветви', none: 'Длины нет: впишите'}[x.src]}" aria-label="Длина, м: ${esc(x.code)} ${esc(x.from)} → ${esc(x.to)}"${off}></td>
+        <td class="r">${fmt(g ? g[0] : x.side ? x.g : null, 2)}</td><td class="r">${g ? fmt(g[1], 0) : '—'}</td><td class="r">${fmt(g ? g[2] : x.side ? x.v : null, 2)}</td><td class="r">${g ? fmt(g[3], 0) : '—'}</td>
+        <td class="r" title="${esc(x.zeta_note)}"><b>${fmt(g ? g[4] : x.side ? x.dp : null, 2)}</b>${e?.own && g ? `<div class="sub">${HY_KIND[e.own.kind]} ${e.own.dp < 0 ? '+' : ''}${fmt(Math.abs(e.own.dp), 0)}</div>` : ''}</td>
+        <td class="r">${e && g ? mpaS(e.a) : '—'}</td><td class="r">${e && g ? mpaS(e.b) : '—'}</td><td class="r${x.iso_note.includes('НЕ ДОСТИГНУТА') ? ' bad' : ''}" title="${esc(x.iso_note)}">${x.iso ?? '—'}</td></tr>`;
+    };
+    const loss = Object.entries(t.modules).map(([k, n]) => `<tr><td>${esc(n)}</td>${['net', 'sec'].map(q => { const v = t.losses[k]?.[q]; return `<td class="r">${v === undefined ? `${fmt(t.default, 0)} <span class="muted">настройка</span>` : `<b>${fmt(v, 1)}</b> <span class="muted">по участкам</span>`}</td>`; }).join('')}</tr>`).join('');
+    return `<section class="card"><div class="bar"><b style="font-weight:600">Участки, ${HY_REG[h.r]}</b><span class="sub">${t.rows.length} шт., ${fmt(total, 1)} м</span><span style="flex:1"></span><span class="sub">серым — длина по плану</span><button class="btn sm" data-plclr${off}${own ? '' : ' disabled'}>Сбросить введённые длины</button></div>
+      <div class="tw"><table class="itab" style="min-width:1020px"><thead><tr><th>Труба</th><th>Участок</th><th class="r">DN</th><th class="r">Длина, м</th><th class="r">G, т/ч</th><th class="r">t, °C</th><th class="r">v, м/с</th><th class="r">R, Па/м</th><th class="r">Δp, кПа</th><th class="r">P в начале</th><th class="r">P в конце, ${esc(punit)}</th><th class="r">Изоляция, мм</th></tr></thead><tbody>${t.rows.map(row).join('')}</tbody></table></div>
+      <div class="note" style="padding:0 14px 12px">Трассы и длины по плану — предварительные: под потолком, без опор и уклонов. Местные сопротивления — справочные средние, к скорости в самой арматуре; Kvs из подбора их заменяет. Изоляция — по СП 61.13330.2012, пояснение — при наведении.</div></section>
+    <div class="rgrid"><section class="card"><h2>Потери в обвязке, кПа <small>идут в напор насосов, авторитет клапанов и уставку РДД</small></h2><div class="tw"><table class="itab"><thead><tr><th>Контур, зона</th><th class="r">По сетевой воде</th><th class="r">По нагреваемой</th></tr></thead><tbody>${loss}</tbody></table></div></section>
+    <section class="card"><h2>Настройки</h2><div class="cb">${CFG_FIELDS.filter(x => PIPE_CFG.includes(x[0])).map(([k, l, u, q]) => fld(l, num('cfg.' + k, D().cfg[k], u), 'cfg', q || '')).join('')}</div></section></div>`;
+  },
+  t() {
+    const L = S.gen.press?.reducers || [], show = lineStyle('reducers') === 'show', el = k => { const e = S.gen.pick?.elements.find(x => x.key === k); return e ? `${e.title.toLowerCase()}${e.pos ? ` поз. ${e.pos}` : ''}` : ''; };
+    return `<section class="card"><div class="bar"><b style="font-weight:600">Переходы диаметров</b><span style="flex:1"></span><label class="lyr"><input type="checkbox" id="hyRed"${show ? ' checked' : ''}${approved() ? ' disabled' : ''}> Показывать на схеме</label></div>
+      ${L.length ? `<div class="tw"><table class="itab" style="min-width:820px"><thead><tr><th>Переход</th><th>У чего стоит</th><th class="r">Сужений</th><th class="r">Расширений</th><th class="r">Всего, шт.</th><th>Строка спецификации</th></tr></thead><tbody>${L.map((x, i) => `<tr data-hyred="${i}" class="${hy().red === i ? 'on' : ''}" style="cursor:pointer"><td style="white-space:nowrap"><b>DN ${x.big}×${x.small}</b></td><td>${esc([...new Set(x.at.map(a => el(a[0])).filter(Boolean))].join(', '))}</td><td class="r">${x.down}</td><td class="r">${x.up}</td><td class="r"><b>${x.down + x.up}</b></td><td>${esc(x.name)}</td></tr>`).join('')}</tbody></table></div>`
+        : '<p class="muted" style="padding:12px 16px;margin:0">Диаметры труб и арматуры совпадают — переходы не нужны.</p>'}
+      <div class="note" style="padding:0 14px 12px">Находятся сами: где DN трубы не совпадает с DN арматуры. Щелчок по строке показывает места на схеме. Переходов к патрубкам теплообменников и насосов здесь нет: их диаметры даёт изготовитель. Ответвления — тройниками. Приварные — ГОСТ 17378-2001 (от DN 32), до DN 25 и на оцинкованных трубах — муфты по ГОСТ 8957-75.</div></section>`;
+  },
+  b() {
+    const st = hyState(), p = S.gen.press, set = st ? Math.max(1, (st.p1 - st.p2) * 1000 - st.rdd) : 1;
+    const rows = Object.values(st?.ways || {}).map(w => { const ex = w.valve - w.open, k = x => Math.max(0, Math.min(100, x / set * 100)).toFixed(1);
+      return `<tr><td>${esc(w.title)}</td><td><div class="hyb"><i style="width:${k(w.rest)}%"></i><i class="o" style="width:${k(w.open)}%"></i><i class="x" style="width:${k(ex)}%"></i></div></td><td class="r">${fmt(w.rest, 1)}</td><td class="r">${fmt(w.open, 1)}</td><td class="r${ex < -.5 ? ' bad' : ''}"><b>${fmt(ex, 1)}</b></td><td class="r">${ex < 0 ? '—' : fmt(Math.sqrt(w.open / w.valve) * 100, 0) + ' %'}</td></tr>`; }).join('');
+    const circ = (p?.circ || []).map(c => { const z2 = c.id === 'GVS2'; return `<section class="card"><h2>Насос циркуляции <small>${esc(c.name)}</small></h2><div class="cb">
+      ${fld('Потери в системе', num(z2 ? 'gvs.z2.dpCirc' : 'gvs.dpCirc', vv(z2 ? D().gvs.z2.dpCirc : D().gvs.dpCirc), 'кПа'), 'in', 'по разделу ВК')}
+      ${fld('Подача', calcOut(fmt(c.g, 2), 'т/ч'), 'calc')}${fld('Потери внутри ИТП', calcOut(fmt(c.own, 1), 'кПа'), 'calc', 'Т4, теплообменник, Т3')}
+      ${fld('Напор насоса', calcOut(c.h ? fmt(c.h, 1) : '—', 'м'), 'calc', c.h ? 'с запасом из настроек' : 'нужны потери в системе')}</div></section>`; }).join('');
+    return `<section class="card"><div class="bar"><b style="font-weight:600">Ветви сетевой воды, ${HY_REG[hy().r]}</b><span style="flex:1"></span><span class="hyl"><i></i>трубы, арматура, ТО</span><span class="hyl"><i class="o"></i>клапан открыт полностью</span><span class="hyl"><i class="x"></i>лишний напор</span></div>
+      ${rows ? `<div class="tw"><table class="itab" style="min-width:860px"><thead><tr><th>Ветвь</th><th style="width:34%">Перепад на ветвях ${fmt(set, 0)} кПа</th><th class="r">Без клапана, кПа</th><th class="r">Клапан, кПа</th><th class="r">Лишнее, кПа</th><th class="r">Нужная доля Kvs</th></tr></thead><tbody>${rows}</tbody></table></div><div class="note" style="padding:0 14px 12px">Лишний напор гасит регулирующий клапан, прикрываясь. Если лишнее велико во всех трёх режимах, возьмите клапан с меньшим Kvs или поставьте балансировочный.</div>`
+        : '<p class="muted" style="padding:12px 16px;margin:0">Нужны давления P1 и P2 по ТУ и длины труб.</p>'}</section>${circ ? `<div class="rgrid">${circ}</div>` : ''}`;
+  },
+  c() { return `<section class="card">${(S.gen.press?.checks || []).map(([l, t, d]) => `<div class="chk"><span class="lvl ${l}">${{e: 'Ошибка', w: 'Внимание', o: 'Выполнено'}[l]}</span><div><b style="font-weight:500">${esc(t)}</b><p>${esc(d)}</p></div><span></span></div>`).join('')}</section>`; }
+};
 P.pipes = () => {
-  const t = S.gen.state === 'ok' ? S.gen.pipes : null, off = approved() ? ' disabled' : '', own = Object.keys(D().pipeLen || {}).length;
-  const head = `<div class="ph"><div><h1>Трубы</h1><p>Участки — от тройника или аппарата до следующего, как на схеме. По длинам считаются потери, изоляция и строки спецификации. Щелчок по участку покажет его на схеме.</p></div>
-    <button class="btn" data-plclr${off}${own ? '' : ' disabled'}>Сбросить введённые длины</button></div>`;
-  if (!t) return head + waitGen(S.gen.state === 'error' ? 'Схема не собрана — участков нет.' : 'Схема собирается…');
-  const left = t.rows.filter(p => p.len === null).length, total = t.rows.reduce((a, p) => a + (p.len || 0), 0);
-  const hint = !D().room && left ? `<div class="banner w"><b>Длины не заданы</b><span>Задайте помещение — программа проложит трубы на плане и возьмёт длины оттуда. Или впишите длины в таблицу.</span><button class="btn sm" data-plroom>К помещению</button></div>`
-    : left ? `<div class="banner w"><b>Без длины: ${left}</b><span>Эти участки не вошли в спецификацию и потери. Впишите длину: оборудование не поместилось на плане или трасса не построена.</span></div>` : '';
-  const SRC = {in: '<span class="muted">ввод</span>', plan: '<span class="pill p-pre">по плану</span>', pre: '<span class="pill p-pre">допущение</span>', none: '<span class="pill p-none">нет</span>'};
-  const row = p => `<tr data-plr="${esc(p.key)}" style="cursor:pointer"><td style="white-space:nowrap">${pipeSw(p.code)} ${esc(p.code)}</td><td>${esc(p.from)} → ${esc(p.to)}${p.spare ? '<div class="sub">резервная ветвь</div>' : p.side ? '<div class="sub">в баланс магистралей не входит</div>' : ''}</td><td class="r">${p.dn ?? '—'}</td>
-    <td class="r"><input inputmode="decimal" class="ci" style="width:58px" data-pl="${esc(p.key)}" value="${p.src === 'in' ? plain(p.len, 2) : ''}" placeholder="${p.src !== 'in' && p.len !== null ? plain(p.len, 1) : ''}" aria-label="Длина, м: ${esc(p.code)} ${esc(p.from)} → ${esc(p.to)}"${off}></td><td>${SRC[p.src]}</td>
-    <td class="r">${fmt(p.g, 2)}</td><td class="r">${fmt(p.v, 2)}</td><td class="r" title="${esc(p.zeta_note)}">${p.dp === null ? '—' : fmt(p.zeta, 1)}</td><td class="r">${fmt(p.dp, 2)}</td><td class="r${p.iso_note.includes('НЕ ДОСТИГНУТА') ? ' bad' : ''}" title="${esc(p.iso_note)}">${p.iso ?? '—'}</td></tr>`;
-  const loss = Object.entries(t.modules).map(([k, n]) => `<tr><td>${esc(n)}</td>${['net', 'sec'].map(s => { const v = t.losses[k]?.[s]; return `<td class="r">${v === undefined ? `${fmt(t.default, 0)} <span class="muted">настройка</span>` : `<b>${fmt(v, 1)}</b> <span class="muted">по участкам</span>`}</td>`; }).join('')}</tr>`).join('');
-  return `${head}${hint}
-  <section class="card"><div class="bar"><b style="font-weight:600">Участки</b><span class="sub">${t.rows.length} шт., ${fmt(total, 1)} м</span><span style="flex:1"></span><span class="sub">пустое поле — длина по плану (серым)</span></div>
-    <div class="tw"><table class="itab" style="min-width:900px"><thead><tr><th>Труба</th><th>Участок</th><th class="r">DN</th><th class="r">Длина, м</th><th>Источник</th><th class="r">G, т/ч</th><th class="r">v, м/с</th><th class="r">Σζ</th><th class="r">Δp, кПа</th><th class="r">Изоляция, мм</th></tr></thead><tbody>${t.rows.map(row).join('')}</tbody></table></div>
-    <div class="note" style="padding:0 14px 12px">Трассы и длины по плану — предварительные: под потолком, без опор и уклонов. Местные сопротивления — справочные средние; Kvs фильтра или счётчика из подбора их заменяет. Изоляция — по нормам теплового потока (СП 61.13330.2012); пояснение — при наведении.</div></section>
-  <div class="rgrid"><section class="card"><h2>Потери в обвязке, кПа <small>идут в напор насосов, авторитет клапанов и уставку РДД</small></h2><div class="tw"><table class="itab"><thead><tr><th>Контур, зона</th><th class="r">По сетевой воде</th><th class="r">По нагреваемой</th></tr></thead><tbody>${loss}</tbody></table></div></section>
-  <section class="card"><h2>Настройки</h2><div class="cb">${CFG_FIELDS.filter(x => PIPE_CFG.includes(x[0])).map(([k, l, u, h]) => fld(l, num('cfg.' + k, D().cfg[k], u), 'cfg', h || '')).join('')}</div></section></div>`;
+  const ok = S.gen.state === 'ok', t = ok ? S.gen.pipes : null, p = ok ? S.gen.press : null, h = hy(), st = p && hyState();
+  const title = '<h1>Гидравлика</h1><p>Только сам ИТП: от ввода теплосети до выходов к системам. Потери считаются по длинам участков — из плана помещения или введённым вручную. Сопротивление систем берётся от ОВ и ВК.</p>';
+  if (!t) return `<div class="ph"><div>${title}</div></div>` + waitGen(S.gen.state === 'error' ? 'Схема не собрана — участков нет.' : 'Схема собирается…');
+  const has = k => !!p?.states[`${k}_nom`], left = t.rows.filter(x => x.len === null).length, tu = D().tu;
+  const seg = (a, on, dis, txt, tip = '') => `<button ${a} class="${on ? 'on' : ''}"${dis ? ' disabled' : ''}${tip ? ` title="${tip}"` : ''}>${txt}</button>`;
+  const hint = !D().room && left ? `<div class="banner w"><b>Длины не заданы</b><span>Задайте помещение — программа проложит трубы на плане и возьмёт длины оттуда. Или впишите длины на вкладке «Участки».</span><button class="btn sm" data-plroom>К помещению</button></div>`
+    : left ? `<div class="banner w"><b>Без длины: ${left}</b><span>Эти участки не вошли в спецификацию и потери. Впишите длину на вкладке «Участки»: оборудование не поместилось на плане или трасса не построена.</span></div>` : '';
+  const need = st ? Object.values(st.ways).sort((a, b) => b.rest + b.open - a.rest - a.open)[0] : null, two = (a, b) => `${fmt(a, 2)} / ${fmt(b, 2)}`;
+  const nets = st ? `<div class="seg" role="group" aria-label="Давление сети, МПа">${seg('data-hynet="nom"', h.net === 'nom' || h.r === 'S', false, `Расчётное ${two(p.states[`${h.r}_nom`].p1, p.states[`${h.r}_nom`].p2)}`)}${seg('data-hynet="min"', h.net === 'min' && h.r !== 'S', h.r === 'S', `Худшее ${two(tu.p1[1] ?? tu.p1[0], tu.p2[2] ?? tu.p2[0])}`, 'Наименьшее P1 и наибольшее P2 по ТУ')}</div>` : '';
+  const kp = st && need ? `<div class="hyk"><div><span>Напор на вводе</span><b>${fmt((st.p1 - st.p2) * 1000, 0)} <small>кПа</small></b><em>P1 − P2 = ${fmt(st.p1, 2)} − ${fmt(st.p2, 2)} МПа</em></div><div><span>Нужно ИТП в этом режиме</span><b>${fmt(need.rest + need.open, 1)} <small>кПа</small></b><em title="${esc(need.title)}">диктует ${esc(D().circuits.some(c => c.id === need.id) ? need.id : need.title)}</em></div>
+    <div><span>Уставка РДД</span><b>${p.set ? fmt(p.set, 0) : '—'} <small>${p.set ? 'кПа' : ''}</small></b><em>${p.set ? 'по худшему из режимов' : 'регулятора нет'}</em></div><div><span>Расход из сети</span><b>${fmt(st.g, 2)} <small>т/ч</small></b><em>${{P1: 'расчётная зима', P2: 'точка излома', S: 'только ГВС'}[h.r]}</em></div></div>` : '';
+  const bad = (p?.checks || []).filter(x => x[0] !== 'o').length, tabs = [['p', 'Давления', ''], ['u', 'Участки', t.rows.length], ['t', 'Переходы', (p?.reducers || []).reduce((a, x) => a + x.down + x.up, 0)], ['b', 'Увязка', ''], ['c', 'Проверки', bad]];
+  return `<div class="ph" style="align-items:center"><div>${title}</div><span style="flex:1"></span><div class="seg" role="group" aria-label="Режим">${Object.entries(HY_REG).map(([k, n]) => seg(`data-hyreg="${k}"`, h.r === k, p && Object.keys(p.states).length && !has(k), n)).join('')}</div>${nets}</div>
+  ${hint}${kp}<div class="tabs hyt" role="tablist">${tabs.map(([k, n, c]) => `<button role="tab" aria-selected="${h.tab === k}" class="${h.tab === k ? 'on' : ''}" data-hytab="${k}">${n}${c ? ` <small>${c}</small>` : ''}</button>`).join('')}</div>${HY_TAB[h.tab]()}`;
 };
 function showRun(key) {
   const p = S.gen.pipes?.rows.find(x => x.key === key), pp = S.gen.pick?.pipes.find(x => x.code === p?.code), run = pp?.runs.find(r => r.id === p.id);
@@ -2454,6 +2576,12 @@ function showRun(key) {
   requestAnimationFrame(() => { view._sel = {type: 'pipe', code: p.code, id: run.id, x: (s[0] + s[2]) / 2, y: (s[1] + s[3]) / 2, p: pp, run}; renderCard(); overlays(); });
 }
 function bindPipes(pg) {
+  const h = hy(), on = (k, f) => pg.querySelectorAll(`[data-hy${k}]`).forEach(b => { b.onclick = () => { f(b.dataset['hy' + k]); renderPage(); overlays(); }; });
+  on('reg', v => { h.r = v; h.el = null; if (view._sel) renderCard(); }); on('net', v => { h.net = v; if (view._sel) renderCard(); });
+  on('tab', v => { h.tab = v; h.el = h.red = null; }); on('way', v => { h.way = v; h.el = null; });
+  pg.querySelectorAll('[data-hyel]').forEach(b => { b.onclick = () => { h.el = +b.dataset.hyel; renderPage(); hyShow(); }; });
+  pg.querySelectorAll('[data-hyred]').forEach(b => { b.onclick = () => { h.red = +b.dataset.hyred; renderPage(); hyShow(); }; });
+  const rd = pg.querySelector('#hyRed'); if (rd) rd.onchange = () => { D().sheet.reducers = rd.checked ? 'show' : 'hide'; touch(true); };
   pg.querySelectorAll('[data-pl]').forEach(e => { e.onclick = ev => ev.stopPropagation(); e.onchange = () => {
     const L = (D().pipeLen ||= {}), k = e.dataset.pl;
     if (!e.value.trim()) { delete L[k]; touch(true, 'Длина трубы — по плану'); return; }
@@ -2538,6 +2666,7 @@ P.regimes = () => {
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm pri" data-metset="${md.dn}"${off}${cur === md.dn ? ' disabled' : ''}>Принять DN ${md.dn} на Т1 и Т2</button>${md.src === 'pick' ? `<button class="btn sm" data-metclr="${md.dn}"${off}>Убрать паспортные</button>` : ''}</div></div>
     <div class="rch">${m.svg}</div></div>
     <div class="banner ${m.ok ? 'o' : 'w'}" style="margin:0 16px 12px"><span>${esc(m.text)}</span></div>${m.notes.map(n => `<p class="note" style="padding:0 16px 8px;margin:0">${esc(n)}</p>`).join('')}</section>`;
+  if (Object.keys(S.gen.press?.states || {}).length) return `${head}<div class="banner n"><b>Давление по элементам</b><span>Теперь на шаге «Гидравлика»: по каждому участку и во всех режимах.</span><button class="btn sm" data-go="pipes">Открыть</button></div>${gvs}${met}${cav}`;
   return `${head}<section class="card"><div class="bar"><b style="font-weight:600">Давление от ввода до выхода</b><span style="flex:1"></span>
       ${ids.length ? `<select class="inp" id="pzId" style="width:auto">${opt2(ids, S.pzId)}</select><div class="tabs">${regs.map(x => `<button class="${x.regime === S.pzReg ? 'on' : ''}" data-pzr="${x.regime}">${esc(x.regime_name)}</button>`).join('')}</div>` : ''}</div>${pz}</section>
     ${gvs}${met}${cav}`;
@@ -2839,12 +2968,12 @@ const PN_LIST = {16: '16 бар', 25: '25 бар', 40: '40 бар'};
 const ACCENTS = {'': ['Оранжевый', '#e8731a'], blue: ['Синий', '#2f6fb5'], green: ['Зелёный', '#2f7d4f'], graphite: ['Графит', '#55524c']};
 const ZOOMS = [0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6];
 const THEMES = {'': 'Как в Windows', light: 'Светлая', dark: 'Тёмная'};
-const lineItem = k => ({g: 'sheet', k, n: LINE_STYLES[k][0], t: LINE_STYLES[k][1], h: k === 'signals' ? 'ГОСТ 21.408-2013, п. 5.3.6' : ''});
+const lineItem = k => ({g: 'sheet', k, n: LINE_STYLES[k][0], t: LINE_STYLES[k][1], h: {signals: 'ГОСТ 21.408-2013, п. 5.3.6', reducers: 'В спецификации они есть всегда'}[k] || ''});
 const SETTINGS = [
   ['Оформление схемы', [['', [
     {g: 'sheet', k: 'rows', n: 'Раскладка', t: {auto: ROWS.auto, compact: ROWS.compact, 1: ROWS[1], 2: ROWS[2]}, order: ['auto', 'compact', '1', '2']},
     {g: 'sheet', k: 'format', n: 'Формат листа', t: Object.fromEntries(FORMATS.map(f => [f, f])), h: 'Авто: сначала А3, А2, А1, А2×3'},
-    lineItem('signals'), lineItem('crossings'),
+    lineItem('signals'), lineItem('crossings'), lineItem('reducers'),
     {g: 'sheet', k: 'album', n: 'Комплект листов в одном DXF', t: 'b', h: 'Общие данные, схема, спецификация, план'}]]]],
   ['Основная надпись', [['', [['org', 'Организация'], ['dev', 'Разработал'], ['chk', 'Проверил'], ['nk', 'Нормоконтроль'], ['gip', 'ГИП']].map(([k, n]) => ({g: 'sheet', k, n, t: 's'}))]]],
   ['Расчёт', [

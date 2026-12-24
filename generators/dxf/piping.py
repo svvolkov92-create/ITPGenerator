@@ -13,10 +13,11 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import routing
+from . import reducers, routing
 from .calcparams import PIPE_ID, dn_for, f, interp, num, rho, velocity
 from .drawing import InsertP
 from .network import MAIN, SIDE, SPARE, STUB, Network, Node, Run
+from .reducers import Reducer
 from .spec import SpecRow
 
 # наружный диаметр × стенка, мм: до DN 40 — ГОСТ 3262-75, далее — ГОСТ 10704-91 (внутренние — calcparams.PIPE_ID)
@@ -28,9 +29,10 @@ ZINC_OD = {50: (60.0, 3.5), 65: (75.5, 4.0), 80: (88.5, 4.0), 100: (114.0, 4.5),
 # местные сопротивления арматуры — справочные средние значения; Kvs из подбора их заменяет
 ZETA = {"ITP_KRAN_SHAR": 0.15, "ITP_ZADVIZHKA": 0.5, "ITP_ZATVOR": 0.8, "ITP_KLAPAN_ZAP": 6.0, "ITP_KLAPAN_OBR": 3.0,
         "ITP_KLAPAN_BAL": 5.0, "ITP_KLAPAN_EM": 6.0, "ITP_FILTR": 4.0, "ITP_GRYAZEVIK": 4.0, "ITP_VSTAVKA": 0.2,
-        "ITP_PEREHOD": 0.3, "ITP_RASHODOMER": 1.0, "ITP_VODOSCHETCHIK": 4.0}
+        "ITP_RASHODOMER": 1.0, "ITP_VODOSCHETCHIK": 4.0}
 ZETA_BEND, ZETA_TEE = 0.5, 1.5
-OWN_LOSS = {"ITP_KLAPAN_REG_M", "ITP_KLAPAN_3H_M", "ITP_RDD", "ITP_NASOS", "ITP_TO_PLAST"}   # считаются отдельно
+# перепад считается отдельно: клапан и РДД гасят излишек напора, насос его создаёт
+OWN_LOSS = {"ITP_KLAPAN_REG_M": "valve", "ITP_KLAPAN_3H_M": "valve", "ITP_RDD": "rdd", "ITP_NASOS": "pump"}
 SPARE_LEN = 1.0                        # длина резервной ветви у насосов и теплообменников, м (допущение)
 BEND_EACH = 1.5                        # без трассы на плане — один отвод на столько метров (допущение)
 
@@ -45,6 +47,29 @@ HEAT_FLUX = {"4": {15: (6, 14, 23), 20: (7, 16, 26), 25: (8, 18, 28), 40: (9, 21
              "5": {15: (6, 16, 25), 20: (7, 18, 28), 25: (8, 20, 31), 40: (10, 23, 36), 50: (11, 25, 40),
                    65: (13, 29, 45), 80: (14, 32, 49), 100: (16, 35, 54), 125: (18, 39, 60), 150: (21, 44, 66),
                    200: (26, 53, 80)}}
+
+
+@dataclass
+class El:
+    """Элемент на трубе по ходу воды."""
+    name: str
+    key: str | None
+    kind: str                          # el — арматура, tr — переход, valve, rdd, pump
+    dn: int
+    zeta: float = 0.0
+    kvs: float | None = None
+    block: str = ""
+
+
+@dataclass
+class Step:
+    """Потери на элементе (или на трубе между элементами) при заданном расходе."""
+    name: str
+    key: str | None
+    kind: str                          # el, tr, valve, rdd, pump, pipe
+    dn: int
+    v: float
+    dp: float                          # кПа; у клапана, РДД и насоса — 0
 
 
 @dataclass
@@ -70,6 +95,36 @@ class Pipe:
     iso_note: str = ""
     surf: float | None = None          # температура поверхности изоляции, °C
     flux: float | None = None          # потери тепла, Вт/м
+    ke: float = 0.5                    # шероховатость, мм
+    els: list[El] = field(default_factory=list)
+    reducers: list[Reducer] = field(default_factory=list)
+    flows: dict[str, tuple[float, float]] = field(default_factory=dict)     # режим P1, P2, S → т/ч, °C
+
+    def steps(self, regime: str) -> list[Step]:
+        """Потери по ходу воды в режиме. Трение и отводы распределены поровну между элементами."""
+        if regime not in self.flows or self.length is None:
+            return []
+        g, t = self.flows[regime]
+        return self.at(g, t)
+
+    def at(self, g: float, t: float) -> list[Step]:
+        assert self.dn is not None and self.length is not None
+        per_m, dyn = friction(g, self.dn, t, self.ke)
+        part = (per_m * self.length + self.pipe_zeta * dyn) / 1000 / (len(self.els) + 1)
+        v, r = velocity(g, self.dn, t), rho(t)
+        out = [Step("Труба", None, "pipe", self.dn, v, part)]
+        for e in self.els:
+            w = velocity(g, e.dn, t)
+            dp = 0.0 if e.kind in ("valve", "rdd", "pump") else \
+                100 * (g * 1000 / r / e.kvs) ** 2 if e.kvs else e.zeta * r * w * w / 2000
+            out += [Step(e.name, e.key, e.kind, e.dn, w, dp), Step("Труба", None, "pipe", self.dn, v, part)]
+        return out
+
+    @property
+    def pipe_zeta(self) -> float:
+        """Отводы и тройник в начале участка, к скорости в трубе."""
+        bends = self.bends if self.src == "plan" else round((self.length or 0) / BEND_EACH)
+        return bends * ZETA_BEND + (ZETA_TEE if self.run.start.startswith("тройник") else 0.0)
 
     @property
     def mass(self) -> float:
@@ -80,10 +135,17 @@ class Pipe:
 @dataclass
 class Piping:
     pipes: list[Pipe]
-    losses: dict[str, dict[str, float]]          # модуль → {net, sec, sum — по сети летом}, кПа
+    losses: dict[str, dict[str, float]]          # модуль → кПа: P1, P2, S — по сети в режимах, net — в расчётном,
+    #                                              sec — после теплообменника, circ — циркуляция ГВС внутри ИТП
     paths: dict[str, dict[str, list[str]]]       # модуль → ключи участков пути
     missing: dict[str, list[str]]                # модуль → участки без длины
     routed: bool = False
+    # модуль → путь воды по порядку: участки (id) и аппараты («C1.hx», «C1.sys»); net — по сети, sec — после ТО
+    legs: dict[str, dict[str, list[int | str]]] = field(default_factory=dict)
+
+    @property
+    def reducers(self) -> list[Reducer]:
+        return [r for p in self.pipes for r in p.reducers]
 
     def by_run(self, rid: int) -> Pipe | None:
         return next((p for p in self.pipes if p.run.id == rid), None)
@@ -123,35 +185,47 @@ def _is_zinc(sheet: Any, run: Run) -> bool:
     return any(run.code in z.pipes.values() for z in sheet.hydro.zones.values())
 
 
-def _local(p: Pipe, planned: bool) -> tuple[float, float, str]:
-    """Сумма ζ участка, потери на арматуре с известным Kvs, кПа, и расшифровка."""
-    total, dp = 0.0, 0.0
-    local, n = 0.0, 0
+def _elements(p: Pipe, man: Any, dn_calc: dict[int, int]) -> None:
+    """Арматура участка по ходу воды и переходы там, где её DN не совпадает с трубой."""
+    assert p.dn is not None
+    cur, last = p.dn, None
+
+    def step(to: int, ins: InsertP, port: str, outward: bool) -> None:
+        nonlocal cur
+        if to != cur:
+            big, small = max(cur, to), min(cur, to)
+            rd = Reducer(big, small, to < cur, p.zinc, p.run.id, ins.meta.get("key"), port,
+                         {"ins": ins, "wide_out": (to if outward else cur) == big})
+            p.reducers.append(rd)
+            p.els.append(El(f"Переход {rd.name}", None, "tr", small, rd.zeta))
+        cur = to
     for ins in p.run.inserts:
-        if ins.block in OWN_LOSS:
+        kind = OWN_LOSS.get(ins.block, "el")
+        if not _in_line(ins) or (kind == "el" and ins.block not in ZETA):
             continue
+        dn = int(num(ins.attrs.get("DN")) or dn_calc.get(id(ins)) or p.dn)
+        dn = dn if dn in PIPE_ID else p.dn
+        way = ins.meta.get("way") or ("", "")
+        step(dn, ins, way[0], False)
         kvs = num(ins.attrs.get("KVS")) or num(ins.meta.get("extra", {}).get("KVS"))
-        if kvs and p.g:
-            dp += 100 * (p.g * 1000 / rho(p.t or 60) / kvs) ** 2
-            continue
-        z = ZETA.get(ins.block)
-        if z and _in_line(ins):
-            z *= _narrow(p.dn, num(ins.attrs.get("DN")))
-            total += z
-            local += z
-            n += 1
-    bends = p.bends if planned else round((p.length or 0) / BEND_EACH)
-    tee = ZETA_TEE if p.run.start.startswith("тройник") else 0.0
-    total += bends * ZETA_BEND + tee
-    note = (f"арматура {n} шт. — ζ {f(local, 2)} к скорости в трубе; отводы {bends} × "
-            f"{f(ZETA_BEND, 1)}" + (f"; тройник {f(ZETA_TEE, 1)}" if tee else ""))
-    return total, dp, note
+        p.els.append(El(man.block(ins.block).title, ins.meta.get("key"), kind, dn, ZETA.get(ins.block, 0.0), kvs,
+                        ins.block))
+        last = (ins, way[1])
+    if last:
+        step(p.dn, *last, True)
 
 
-def _narrow(pipe: int | None, dn: float | None) -> float:
-    """Пересчёт ζ арматуры к скорости в трубе: в расходомере DN 50 на трубе DN 100 вода идёт быстрее, чем в трубе."""
-    a, b = PIPE_ID.get(pipe or 0), PIPE_ID.get(int(dn)) if dn else None
-    return (a / b) ** 4 if a and b else 1.0
+def _zeta(p: Pipe) -> None:
+    """Σζ участка, приведённая к скорости в трубе, и расшифровка — для таблицы."""
+    a = PIPE_ID[p.dn or 0]
+    own = [(e, e.zeta * (a / PIPE_ID[e.dn]) ** 4) for e in p.els if e.kind in ("el", "tr") and not e.kvs]
+    arm, tr = (sum(z for e, z in own if e.kind == k) for k in ("el", "tr"))
+    p.zeta = arm + tr + p.pipe_zeta
+    n, m = (sum(1 for e, _ in own if e.kind == k) for k in ("el", "tr"))
+    tee = p.run.start.startswith("тройник")
+    p.zeta_note = (f"арматура {n} шт. — ζ {f(arm, 2)} к скорости в трубе"
+                   + (f"; переходы {m} шт. — {f(tr, 2)}" if m else "")
+                   + f"; отводы{' и тройник' if tee else ''} — {f(p.pipe_zeta, 1)}")
 
 
 def _in_line(ins: InsertP) -> bool:
@@ -167,7 +241,8 @@ def friction(g: float, dn: int, t: float, ke_mm: float) -> tuple[float, float]:
     return lam / d * dyn, dyn
 
 
-def build(sheet: Any, plan: Any = None) -> Piping:
+def build(sheet: Any, plan: Any = None, dn_calc: dict[int, int] | None = None) -> Piping:
+    """dn_calc — DN арматуры со своим расчётом (клапаны, расходомеры), пока он не задан подбором."""
     net: Network = sheet.net
     hy, s = sheet.hydro, sheet.model.calc
     keys, given = _keys(net), sheet.model.pipe_len
@@ -177,7 +252,7 @@ def build(sheet: Any, plan: Any = None) -> Piping:
         if not run.segs:
             continue
         dn = run_size(sheet, run) or (run_size(sheet, net.runs[run.twin]) if run.twin is not None else None)
-        p = Pipe(run, keys[run.id], dn, zinc=_is_zinc(sheet, run))
+        p = Pipe(run, keys[run.id], dn, zinc=_is_zinc(sheet, run), ke=s.pipe_ke)
         p.g, p.t, _ = run.design()
         way = routes.get(run.id)
         if way:
@@ -190,12 +265,17 @@ def build(sheet: Any, plan: Any = None) -> Piping:
             p.length, p.src = SPARE_LEN, "pre"
         if dn:
             p.od, p.wall = (ZINC_OD.get(dn) if p.zinc else None) or PIPE_OD[dn]
+            _elements(p, sheet.man, dn_calc or {})
             if p.g:
-                p.v = velocity(p.g, dn, p.t if p.t is not None else 60)
+                t = p.t if p.t is not None else 60
+                p.v = velocity(p.g, dn, t)
                 if p.length is not None:
-                    per_m, dyn = friction(p.g, dn, p.t if p.t is not None else 60, s.pipe_ke)
-                    p.zeta, extra, p.zeta_note = _local(p, p.src == "plan")
-                    p.dp = (per_m * p.length + p.zeta * dyn) / 1000 + extra
+                    _zeta(p)
+                    p.dp = sum(x.dp for x in p.at(p.g, t))
+                for rid in ("P1", "P2"):
+                    g, tr = run.flow.get(rid, (None, None))
+                    if g:
+                        p.flows[rid] = (g, tr if tr is not None else t)
             _insulate(p, sheet)
         pipes.append(p)
     out = Piping(pipes, {}, {}, {}, bool(routes))
@@ -204,29 +284,29 @@ def build(sheet: Any, plan: Any = None) -> Piping:
 
 
 # ---------------------------------------------------------------------- путь воды
-def _walk(net: Network, start: Node, goals: set[Node]) -> list[int] | None:
-    """Участки от start до ближайшей цели по ходу воды; через I ступень ГВС проходим насквозь."""
-    jump: dict[Node, Node] = {}
+def _walk(net: Network, start: Node, goals: set[Node]) -> list[int | str] | None:
+    """Участки от start до ближайшей цели по ходу воды; через I ступень ГВС проходим насквозь (в пути — её ключ)."""
+    jump: dict[Node, tuple[Node, str]] = {}
     for n, src in net.sources.items():
         if src.key.endswith(".p_in"):
             out = src.key.removesuffix("p_in") + "p_out"
             for m, x in net.sources.items():
                 if x.key == out and "hx_stage1" in x.key:
-                    jump[n] = m
-    todo: list[tuple[Node, list[int]]] = [(start, [])]
+                    jump[n] = (m, x.key.split("#")[0])
+    todo: list[tuple[Node, list[int | str]]] = [(start, [])]
     seen = {start}
     while todo:
         n, runs = todo.pop(0)
         if n in goals:
             return runs
-        near = [(e.other(n), e.run) for e in net.at[n] if e.kind == MAIN
+        near: list[tuple[Node, int | str]] = [(e.other(n), e.run) for e in net.at[n] if e.kind == MAIN
                 and any((e.flow[r] or 0) * (1 if e.a == n else -1) > 1e-6 for r in ("P1", "P2"))]
         if n in jump:
-            near.append((jump[n], -1))
+            near.append(jump[n])
         for m, rid in near:
             if m not in seen:
                 seen.add(m)
-                todo.append((m, runs if rid < 0 or rid in runs else [*runs, rid]))
+                todo.append((m, runs if rid in runs else [*runs, rid]))
     return None
 
 
@@ -234,51 +314,86 @@ def _paths(net: Network, hy: Any, out: Piping) -> None:
     node = {s.key: n for n, s in net.sources.items()}
     inlet, outlet = node.get("INLET.Т1"), node.get("INLET.Т2")
 
-    def add(module: str, side: str, legs: list[tuple[Node | None, Node | None]]) -> None:
-        runs: list[int] = []
-        for a, b in legs:
-            way = _walk(net, a, {b}) if a and b else None
-            if way is None:
+    def add(module: str, side: str, legs: list[tuple[Node | None, Node | None] | str]) -> None:
+        """legs — отрезки пути и аппараты между ними."""
+        way: list[int | str] = []
+        for x in legs:
+            if isinstance(x, str):
+                way.append(x)
+                continue
+            part = _walk(net, x[0], {x[1]}) if x[0] and x[1] else None
+            if part is None:
                 return
-            runs += [r for r in way if r not in runs]
-        pipes = [p for r in runs for p in [out.by_run(r)] if p is not None]
+            way += [r for r in part if r not in way]
+        pipes = [p for r in way if isinstance(r, int) for p in [out.by_run(r)] if p is not None]
         out.paths.setdefault(module, {})[side] = [p.key for p in pipes]
         lost = [p.key for p in pipes if p.dp is None and p.g]
         if lost:
             out.missing.setdefault(module, []).extend(k for k in lost if k not in out.missing.get(module, []))
         elif pipes:
-            out.losses.setdefault(module, {})[side] = sum(p.dp or 0 for p in pipes)
+            out.legs.setdefault(module, {})[side] = way
     for cid, cc in hy.circ.items():
         sup, ret = (node.get(f"{cid}.{c}") for c in cc.c.pipes)
         if cc.hx:
             hx = {k: node.get(f"{cid}.hx#1.{k}") for k in ("p_in", "p_out", "s_in", "s_out")}
-            add(cid, "net", [(inlet, hx["p_in"]), (hx["p_out"], outlet)])
-            add(cid, "sec", [(ret, hx["s_in"]), (hx["s_out"], sup)])
+            add(cid, "net", [(inlet, hx["p_in"]), f"{cid}.hx", (hx["p_out"], outlet)])
+            add(cid, "sec", [(ret, hx["s_in"]), f"{cid}.hx", (hx["s_out"], sup)])
         else:
-            add(cid, "net", [(inlet, sup), (ret, outlet)])
+            add(cid, "net", [(inlet, sup), f"{cid}.sys", (ret, outlet)])
     for zid, z in hy.zones.items():
         last = "hx" if "hx" in z.hx else "hx_stage2"
         first = "hx" if "hx" in z.hx else "hx_stage1"
-        add(zid, "net", [(inlet, node.get(f"{zid}.{last}#1.p_in")), (node.get(f"{zid}.{last}#1.p_out"), outlet)])
-        legs = [(node.get(f"{zid}.{z.pipes['cold']}"), node.get(f"{zid}.{first}#1.s_in")),
-                (node.get(f"{zid}.{last}#1.s_out"), node.get(f"{zid}.{z.pipes['hot']}"))]
+        add(zid, "net", [(inlet, node.get(f"{zid}.{last}#1.p_in")), f"{zid}.{last}",
+                         (node.get(f"{zid}.{last}#1.p_out"), outlet)])
+        cold: list[tuple[Node | None, Node | None] | str] = [
+            (node.get(f"{zid}.{z.pipes['cold']}"), node.get(f"{zid}.{first}#1.s_in")), f"{zid}.{first}"]
         if first != last:
-            legs.append((node.get(f"{zid}.{first}#1.s_out"), node.get(f"{zid}.{last}#1.s_in")))
-        add(zid, "sec", legs)
-    _summer(hy, out)
+            cold += [(node.get(f"{zid}.{first}#1.s_out"), node.get(f"{zid}.{last}#1.s_in")), f"{zid}.{last}"]
+        add(zid, "sec", [*cold, (node.get(f"{zid}.{last}#1.s_out"), node.get(f"{zid}.{z.pipes['hot']}"))])
+    _summer_flows(hy, out)
+    for module, sides in out.legs.items():
+        _losses(module, sides, hy, out)
 
 
-def _summer(hy: Any, out: Piping) -> None:
-    """Потери по сети летом: по участкам идёт только вода зон ГВС, которым участок принадлежит."""
-    ways = {z: set(out.paths.get(z, {}).get("net", [])) for z in hy.zones if "net" in out.losses.get(z, {})}
-    for zid, way in ways.items():
-        total = 0.0
-        for p in out.pipes:
-            if p.key in way and p.g and p.dp:
-                g = sum(hy.zone_flow(hy.zones[z], "S") for z, w in ways.items() if p.key in w)
-                total += p.dp * (g / p.g) ** 2          # квадратичная область: шероховатые трубы и арматура
-        if total:
-            out.losses[zid]["sum"] = total
+def _summer_flows(hy: Any, out: Piping) -> None:
+    """Лето: по сети идёт только вода зон ГВС, которым принадлежит участок; водоразбор тот же."""
+    ways = {z: out.legs.get(z, {}).get("net", []) for z in hy.zones}
+    for p in out.pipes:
+        mine = [z for z, w in ways.items() if p.run.id in w]
+        g = sum(hy.zone_flow(hy.zones[z], "S") for z in mine)
+        if g > 0:
+            t1, t2 = hy.summer()[0], next(r.tau2 for r in hy.zones[mine[0]].regimes if r.id == "summer")
+            after = [x for x in ways[mine[0]] if isinstance(x, str)]
+            done = ways[mine[0]].index(p.run.id) > ways[mine[0]].index(after[-1]) if after else False
+            p.flows["S"] = (g, t1 if p.run.code == "Т1" else t2 if done else (t1 + t2) / 2)
+        elif any(p.run.id in out.legs.get(z, {}).get("sec", []) for z in hy.zones) and "P2" in p.flows:
+            p.flows["S"] = p.flows["P2"]
+
+
+def _losses(module: str, sides: dict[str, list[int | str]], hy: Any, out: Piping) -> None:
+    """Потери в трубах и арматуре пути (без аппаратов, клапана и РДД) по режимам."""
+    def total(way: list[int | str], regime: str) -> float | None:
+        pipes = [p for r in way if isinstance(r, int) for p in [out.by_run(r)] if p is not None]
+        sums = [sum(x.dp for x in p.steps(regime)) for p in pipes]
+        return sum(sums) if sums and all(regime in p.flows for p in pipes) else None
+    res = out.losses.setdefault(module, {})
+    for rid in ("P1", "P2", "S"):
+        v = total(sides["net"], rid) if "net" in sides else None
+        if v is not None:
+            res[rid] = v
+    z = hy.zones.get(module)
+    main = hy.valve_regime(z) if z else "P1"
+    if main in res:
+        res["net"] = res[main]
+    if "sec" in sides:
+        res["sec"] = total(sides["sec"], "P2" if z else "P1") or total(sides["sec"], "P1") or 0.0
+    if z and z.g_circ:                    # циркуляция: Т4 до врезки, затем теплообменник (II ступень) и Т3
+        way = next((p for p in out.pipes if p.run.code == z.pipes["circ"] and p.run.kind == SIDE), None)
+        hot = [p for r in sides.get("sec", [])[-1:] if isinstance(r, int) for p in [out.by_run(r)] if p is not None]
+        if way is not None and way.dn and way.length is not None and all(p.length is not None for p in hot):
+            res["circ"] = sum(x.dp for p in (way, *hot) for x in p.at(z.g_circ, 55))
+    if not res:
+        del out.losses[module]
 
 
 # ---------------------------------------------------------------------- изоляция
@@ -350,6 +465,9 @@ def spec_rows(piping: Piping, model: Any, pos: int) -> list[SpecRow]:
                 f"Труба стальная электросварная {mm(od)}×{mm(wall)} ГОСТ 10704-91")
         out.append(SpecRow(0, "Трубопроводы и детали", name, "", "", "", "м", meters(ps), f(ps[0].mass, 2),
                            ", ".join(dict.fromkeys(p.run.code for p in ps)), summary=f"DN {dn}"))
+    for (zinc, big, less), n in reducers.spec_count(piping.reducers).items():
+        out.append(SpecRow(0, "Трубопроводы и детали", reducers.spec_name(big, less, zinc, PIPE_OD), "", "", "",
+                           "шт.", n, "", "", summary=f"DN {big}×{less}"))
     for (od, th), ps in sorted(iso.items()):
         out.append(SpecRow(0, "Изоляция", f"Цилиндр теплоизоляционный минераловатный, кашированный фольгой, группа "
                            f"горючести НГ, для трубы {mm(od)} мм, толщина {th} мм", "", "", "", "м", meters(ps), "",

@@ -273,6 +273,9 @@ class ZoneCalc:
     g_net_p1: float = 0.0      # из сети, Р1
     tg2_net: float = 0.0       # греющая после ТО, берущего воду из сети
     h_required: float | None = None
+    dp_circ: float | None = None   # потери циркуляции в системе, кПа (раздел ВК)
+    circ_own: float | None = None  # то же внутри ИТП: Т4, теплообменник, Т3
+    circ_h: float | None = None    # напор насоса циркуляции, м
     losses_m: float = 0.0      # потери по нагреваемой стороне ИТП, м
     booster: str = ""          # "" — без повысительных насосов (1-я зона), itp, external
     booster_redundancy: str = "1+1"
@@ -371,17 +374,30 @@ class Hydro:
                 cc.valve = self._valve(f"{k}.reg_valve", v.g, v.t, v.rest + dp,
                                        f"{v.rest_note} + I ступень ГВС {f(dp, 0)}")
         for z in self.zones.values():
+            self._circulation(z)
             if z.valve:
-                summer = self.zone_flow(z, "S") > self.zone_flow(z, "P2")
-                r = "S" if summer else "P2"
+                r = self.valve_regime(z)
+                summer = r == "S"
                 t = self.summer()[0] if summer else self.net_break()[0]
                 st1 = self.stage1_dp(r)
                 note = (f"режим «{'лето' if summer else 'излом'}»: ТО {f(self.zone_hx_dp(z, r), 0)} + ИТП "
                         f"{f(self.zone_itp(z, r), 0)}" + (f" + I ступень ГВС {f(st1, 0)}" if st1 else ""))
                 z.valve = self._valve(f"{z.id}.reg_valve", self.zone_flow(z, r), t, self._zone_rest(z, r), note)
 
+    def valve_regime(self, z: ZoneCalc) -> str:
+        """Режим, по которому подбирается клапан зоны ГВС: с наибольшим расходом."""
+        return "S" if self.zone_flow(z, "S") > self.zone_flow(z, "P2") else "P2"
+
+    def _circulation(self, z: ZoneCalc) -> None:
+        """Насос циркуляции: потери в системе (от ВК) и внутри ИТП, с запасом."""
+        if not z.g_circ or not z.g_hot:
+            return
+        z.circ_own = self.itp(z.id, "circ") + self.s.dp_hx_kpa * (z.g_circ / z.g_hot) ** 2
+        if z.dp_circ is not None:
+            z.circ_h = (z.dp_circ + z.circ_own) / G_ACC * (1 + self.s.pump_margin_pct / 100)
+
     def zone_itp(self, z: ZoneCalc, regime: str) -> float:
-        return self.itp(z.id, "sum" if regime == "S" else "net")
+        return self.itp(z.id, regime)
 
     def _zone_rest(self, z: ZoneCalc, regime: str) -> float:
         return self.zone_hx_dp(z, regime) + self.stage1_dp(regime) + self.zone_itp(z, regime)
@@ -396,7 +412,7 @@ class Hydro:
 
     def itp(self, module: str, side: str = "net") -> float:
         """Потери в трубопроводах и арматуре ИТП, кПа: по участкам, если длины известны, иначе из настроек.
-        side: net — по сети, sum — по сети летом, sec — после теплообменника."""
+        side: P1, P2, S — по сети в режиме, net — в расчётном, sec — после теплообменника, circ — циркуляция."""
         return self.losses.get(module, {}).get(side, self.s.dp_itp_kpa)
 
     def hx_of(self, key: str) -> HxCalc | None:
@@ -625,7 +641,7 @@ class Hydro:
             q_hx = q_max + ((q_circ or 0) if not g.q_includes_circ else 0)
             zones[zid] = ZoneCalc(zid, name, dict(pipes), q_max, q_hx, q_circ, hx_red, circ_red,
                                   K_FLOW * q_max / (th - tc), K_FLOW * q_circ / DT_CIRC if q_circ else None,
-                                  h_required=h_req, booster=z2.booster if z2 else "",
+                                  h_required=h_req, dp_circ=(z2 or g).dp_circ_kpa, booster=z2.booster if z2 else "",
                                   booster_redundancy=z2.booster_redundancy if z2 else "1+1")
         tb1, tb2 = self.net_break()
         tau1_p1, _ = self.net_design()
@@ -1245,7 +1261,11 @@ def element_calc(ins, h: Hydro, title: str) -> ElementCalc:
             g = m3h(zone.g_circ, h.m.gvs.t_hot - DT_CIRC) if zone.g_circ and h.m.gvs else None
             rows.append(Row("Подача Q", f"{f(g, 2)} м³/ч", "calc", f"G = 3,6·Qц / (c·{f(DT_CIRC, 0)} °C)") if g
                         else Row("Подача Q", "—", "none", "нет теплопотерь циркуляции"))
-            rows.append(Row("Напор H", "—", "none", "по гидравлике циркуляции (раздел ВК)"))
+            head = zone.circ_h
+            rows.append(Row("Напор H", f"{f(head, 1)} м", "calc",
+                            f"H = (потери в системе {f(zone.dp_circ, 0)} + в ИТП {f(zone.circ_own, 1)}) кПа / 9,81 · "
+                            f"{f(1 + s.pump_margin_pct / 100, 2)}") if head
+                        else Row("Напор H", "—", "none", "нужны потери циркуляции в системе (раздел ВК)"))
         elif module == "MU":
             g, head = h.g_fill, h.h_makeup
             if h.g_makeup:

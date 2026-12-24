@@ -10,7 +10,7 @@ from typing import Any
 
 import numpy as np
 
-from . import album, fontmetrics, piping, roomplan, signals
+from . import album, fontmetrics, piping, pressures, reducers, roomplan, signals
 from .analysis import Analysis, analyse
 from .calcparams import Hydro, element_calc, f
 from .drawing import Drawing, InsertP, PolyP, TextP
@@ -74,6 +74,7 @@ class Sheet:
     net: Network | None = None                                 # участки труб с расходом и температурой (network.py)
     run_dn: dict[int, str] = field(default_factory=dict)        # участок → «DN …» по подобранной арматуре
     plan: roomplan.Plan | None = None                          # план помещения (roomplan.py)
+    press: pressures.Pressures | None = None                  # давления по элементам (pressures.py)
     pipes: piping.Piping | None = None                        # длины, потери, изоляция труб (piping.py)
     rows: int = 1                                              # раскладка: 1, 2 (ГВС — вторым рядом) или COMPACT
     side: Rect | None = None                                   # место для таблиц слева от рядов (компактная)
@@ -584,10 +585,31 @@ def _build_network(sheet: Sheet) -> None:
 def _pipes(sheet: Sheet) -> None:
     """Длины, потери и изоляция участков; потери с известными длинами заменяют в расчёте настройку."""
     sheet.plan = roomplan.make_plan(sheet)
-    sheet.pipes = piping.build(sheet, sheet.plan)
-    if sheet.pipes.losses:
-        sheet.hydro = Hydro(sheet.model, sheet.pipes.losses)
-        sheet.analysis = analyse(sheet.hydro)
+    dns: dict[int, int] = {}
+    for _ in range(4):                    # DN клапанов и расходомеров зависит от потерь, потери — от этих DN
+        sheet.pipes = piping.build(sheet, sheet.plan, dns)
+        if sheet.pipes.losses:
+            sheet.hydro = Hydro(sheet.model, sheet.pipes.losses)
+        new = _calc_dns(sheet)
+        if new == dns:
+            break
+        dns = new
+    assert sheet.hydro is not None and sheet.pipes is not None
+    reducers.mark(sheet.pipes.reducers, sheet.d.inserts)
+    sheet.press = pressures.solve(sheet.pipes, sheet.hydro)
+    sheet.analysis = analyse(sheet.hydro, pressures.piezo(sheet.press, sheet.hydro))
+
+
+def _calc_dns(sheet: Sheet) -> dict[int, int]:
+    """DN арматуры со своим расчётом, у которой он не задан подбором."""
+    assert sheet.hydro is not None
+    out = {}
+    for ins in sheet.d.inserts:
+        if ins.block in OWN_DN and not ins.attrs.get("DN"):
+            dn = element_calc(ins, sheet.hydro, "").fill.get("DN")
+            if dn:
+                out[id(ins)] = int(dn)
+    return out
 
 
 OWN_DN = {"ITP_KLAPAN_REG_M", "ITP_KLAPAN_3H_M", "ITP_RDD", "ITP_KLAPAN_PRED", "ITP_SPUSKNIK", "ITP_RASHODOMER",

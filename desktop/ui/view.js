@@ -112,7 +112,7 @@ const SchemeView = (() => {
   function trace(host) {
     host.querySelectorAll('.pk-trace').forEach(n => n.remove());
     if (!host._g?.pick || !host.querySelector('svg')) return;
-    const runs = [];
+    const runs = (host._ways || []).map(segs => [segs, 'way']);
     if (host._sel?.type === 'pipe') runs.push([host._sel.run?.segs || host._sel.p.segs, 'on', host._sel.p.color]);
     if (host._hov && !(host._sel?.type === 'pipe' && `${host._sel.code}|${host._sel.id}` === host._hov.k)) runs.push([host._hov.run?.segs || host._hov.p.segs, 'hov', host._hov.p.color]);
     if (!runs.length) return;

@@ -466,6 +466,10 @@ class Network:
                 for x in (n, e.other(n)):
                     order.setdefault((run.id, x), k)
                     k += 1
+                if e.ins is not None:                # каким патрубком арматура встречает воду
+                    ports = next(ps for i, ps in self._ports if i is e.ins)
+                    e.ins.meta["way"] = tuple(next((q for q, at in ports.items() if at == x), "")
+                                              for x in (n, e.other(n)))
                 n = e.other(n)
         found: list[tuple[int, int, InsertP]] = []
         for ins, ports in self._ports:

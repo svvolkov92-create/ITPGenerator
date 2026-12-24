@@ -15,6 +15,8 @@ from xml.sax.saxutils import escape
 from .analysis import dp_allow_text
 from .calcparams import ElementCalc, f
 from .charts import Canvas, chart_font, meter_chart, piezo_chart, pump_chart
+from .piping import PIPE_OD
+from .reducers import spec_count, spec_name
 
 SRC = {"calc": "расчёт", "pre": "оценка", "tu": "ТУ", "cfg": "настройка", "pick": "подбор", "ref": "справочник",
        "none": "нет данных", "in": "исходные данные"}
@@ -219,6 +221,15 @@ def _pipes(doc: Docx, sheet: Any) -> None:
     loss += [[names[k], *(_v(hy.itp(k, side), 1) + ("" if side in tubes.losses.get(k, {}) else " (настройка)")
                           for side in ("net", "sec"))] for k in names]
     doc.table(loss, [4300, 2600, 2600])
+    if tubes.reducers:
+        doc.p("Переходы диаметров у арматуры: " + "; ".join(
+            f"{spec_name(b, s, z, PIPE_OD)} — {n} шт." for (z, b, s), n in spec_count(tubes.reducers).items())
+            + ". Сопротивление — как у плавного перехода с углом 45° (Crane TP-410).")
+    if sheet.press and sheet.press.checks:
+        doc.p("Проверки гидравлики (ИТП от ввода до выходов к системам):")
+        doc.table([["Результат", "Проверка", "Пояснение"], *[
+            [{"e": "Ошибка", "w": "Внимание", "o": "Выполнено"}[k], t, d] for k, t, d in sheet.press.checks]],
+            [1300, 3300, 4900])
     doc.p(f"Изоляция — цилиндры НГ, λ = {_v(s.iso_lambda, 3)} Вт/(м·К), коэффициент района K = {_v(s.iso_k, 2)}. Толщина — "
           "по нормам плотности теплового потока в помещении (СП 61.13330.2012, табл. 4 и 5) и температуре поверхности "
           "не выше 40 °C; на холодной воде — без конденсата.")

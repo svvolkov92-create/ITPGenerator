@@ -96,6 +96,7 @@ class GvsZone(_Open):
     q_avg_kw: float | None = None
     q_circ_kw: float | None = None
     h_required_m: float | None = None   # требуемый напор ГВС зоны на выходе из ИТП
+    dp_circ_kpa: float | None = Field(default=None, ge=0)  # потери циркуляции в системе зоны (раздел ВК)
     pipes: dict[str, str] = Field(default_factory=lambda: {"hot": "Т3.2", "circ": "Т4.2", "cold": "В1.2"})
     hx_redundancy: str = "1x100"
     circ_pump_redundancy: str = "1+1"
@@ -126,6 +127,7 @@ class Gvs(_Open):
     h_cold_m: float | None = None       # гарантированный (минимальный) напор ХВС на вводе
     h_cold_max_m: float | None = None   # наибольший напор ХВС на вводе — для Pнастр и шкал
     h_required_m: float | None = None   # требуемый напор ГВС (1-я зона) на выходе из ИТП
+    dp_circ_kpa: float | None = Field(default=None, ge=0)  # потери циркуляции в системе 1-й зоны (раздел ВК)
     zone2: GvsZone | None = None
 
     @model_validator(mode="after")
@@ -142,6 +144,7 @@ class Scheme(_Open):
     rows: Literal["auto", "1", "2", "compact"] = "auto"   # раскладка листа (assemble.LAYOUTS)
     signals: Literal["numbers", "lines"] = "numbers"      # линии связи: с разрывом под номерами или сплошные
     crossings: Literal["gap", "arc", "cross"] = "gap"     # пересечение труб: разрыв, дуга или без изменений
+    reducers: Literal["show", "hide"] = "show"            # значки переходов диаметров на схеме
     album: bool = False                 # комплект листов в одном DXF: общие данные, схема, спецификация, план
     # ручная правка положения, мм: «leader:ключ#n» — полка относительно острия, «label:…» и «module:…» — сдвиг
     shifts: dict[str, tuple[float, float]] = Field(default_factory=dict)

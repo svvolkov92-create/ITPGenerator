@@ -187,9 +187,12 @@ def pump_checks(h: Hydro) -> list[PumpCheck]:
             h_net = z.bst_h / k if z.bst_h else None
             stat = max(0.0, h_net - z.losses_m) if h_net else 0.0
             add(key, f"{z.name}: повысительный насос", z.bst_g, z.bst_h, h_net, stat)
-    # циркуляция ГВС: подачу и напор задаёт инженер в подборе позиции
+    # циркуляция ГВС: без потерь в системе от ВК подачу и напор задаёт инженер в подборе позиции
     for z in h.zones.values():
         key = f"{z.id}.circ_pump"
+        if z.circ_h and z.g_circ and h.m.gvs:
+            add(key, f"{z.name}: насос циркуляции", m3h(z.g_circ, h.m.gvs.t_hot - DT_CIRC), z.circ_h, z.circ_h / k, 0.0)
+            continue
         q0, h0 = num(eq(key, "G")), num(eq(key, "H"))
         if q0 and h0:
             add(key, f"{z.name}: насос циркуляции", q0, h0, h0, 0.0)
@@ -235,8 +238,7 @@ def _module_piezo(h: Hydro, mid: str, title: str, reg: str, reg_name: str, p1: f
     k = (g / g_design) ** 2 if g_design else 0.0
     avail = (p1 - p2) * 1000
     rdd = h.rdd_drop(p1, p2)
-    summer = reg == "S" and "sum" in h.losses.get(mid, {})
-    inlet = (h.itp(mid, "sum") if summer else h.itp(mid) * k) * INLET_SHARE
+    inlet = (h.itp(mid, reg) if reg in h.losses.get(mid, {}) else h.itp(mid) * k) * INLET_SHARE
     rest = parts
     valve = avail - rdd - 2 * inlet - sum(dp for _, dp in rest)
     pts, p = [PiezoPoint("Ввод", p1, 0.0)], p1
@@ -492,8 +494,9 @@ class Analysis:
         return out
 
 
-def analyse(h: Hydro) -> Analysis:
-    pz = piezo(h)
+def analyse(h: Hydro, exact: list[Piezo] | None = None) -> Analysis:
+    """exact — давления по элементам из pressures.py; без длин труб потери обвязки берутся из настроек."""
+    pz = exact or piezo(h)
     return Analysis(pump_checks(h), pz, cavitation(h, pz), meter_check(h))
 
 

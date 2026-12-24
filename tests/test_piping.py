@@ -125,8 +125,8 @@ def test_insulation_meets_norm(ex):
 
 def test_spec_has_tubes_and_insulation():
     base, s = sheet(room=None), sheet()
-    assert all(r.block for r in base.spec)
-    tubes = [r for r in s.spec if r.section == "Трубопроводы и детали" and not r.block]
+    assert all(r.block or "ереход" in r.name for r in base.spec)      # без длин — только переходы, труб нет
+    tubes = [r for r in s.spec if r.section == "Трубопроводы и детали" and r.unit == "м"]
     iso = [r for r in s.spec if r.section == "Изоляция"]
     total = sum(p.length for p in s.pipes.pipes)
     assert tubes and iso and [r.pos for r in s.spec] == list(range(1, len(s.spec) + 1))

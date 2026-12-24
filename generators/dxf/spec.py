@@ -189,7 +189,7 @@ def write_xlsx(rows: list[SpecRow], path: Path, model: ProjectModel, lib_version
             continue
         ws.append(["", name])
         ws.cell(ws.max_row, 2).font = Font(bold=True, underline="single")
-        ws.append(["", "длины участков не заданы (шаг «Трубы») — заполняет проектировщик"])
+        ws.append(["", "длины участков не заданы (шаг «Гидравлика») — заполняет проектировщик"])
     for row in ws.iter_rows(min_row=2, max_row=ws.max_row, max_col=9):
         for cell in row:
             cell.border = border

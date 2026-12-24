@@ -51,9 +51,9 @@ def test_layers_and_units(built):
 def test_spec_matches_scheme(built):
     sheet, _ = built
     counted = [i for i in sheet.d.inserts if sheet.man.block(i.block).counted]
-    assert sum(r.qty for r in sheet.spec) == len(counted)
+    assert sum(r.qty for r in sheet.spec if r.block) == len(counted)
     assert [r.pos for r in sheet.spec] == list(range(1, len(sheet.spec) + 1))
-    assert {i.attrs["POS"] for i in counted} == {str(r.pos) for r in sheet.spec}
+    assert {i.attrs["POS"] for i in counted} == {str(r.pos) for r in sheet.spec if r.block}
 
 
 def _broken(sheet):
