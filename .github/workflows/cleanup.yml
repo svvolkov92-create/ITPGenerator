@@ -1,0 +1,69 @@
+name: cleanup
+
+# Разовая уборка: старые выпуски и рабочие ветки, уже вошедшие в main. Метки версий остаются.
+# Запускается только вручную. Удаление необратимо, поэтому по умолчанию — просмотр списка без удаления.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Что сделать"
+        type: choice
+        default: "показать список"
+        options: ["показать список", "удалить"]
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    name: Старые выпуски и ветки
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      MODE: ${{ inputs.mode }}
+      RELEASES: >-
+        0.1.0 0.2.0 0.3.0 0.4.0 0.5.0 0.6.0 0.7.0 0.7.1 0.8.0 0.9.0 0.10.0 0.11.0 0.11.1 0.12.0 0.13.0
+        0.14.0 0.15.0 0.16.0 0.17.0 0.17.1 0.18.0 0.18.1 0.19.0
+      BRANCHES: >-
+        audit-0.21.0 calc-0.5 calc-0.10 card-0.17.0 cleanup-0.18.1 compact-0.13.0 design-0.16.0 desktop
+        fittings-0.20.0 fix-rdd-0.17.1 gost-0.2 gost-0.3 hydraulics-0.18.0 pipes-0.12.0 pumps-0.11 release-0.7
+        ridan-0.9 room-3d rows-0.7.1 segments-0.11.1 settings-0.15.0 sheet-0.4 switches-0.14.0 ux-0.8 zones-0.6
+    steps:
+      - name: Уборка
+        run: |
+          failed=0
+          say() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          say "Режим: $MODE"
+          have=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name')
+          for v in $RELEASES; do
+            if ! grep -qxF "v$v" <<<"$have"; then
+              say "- выпуск v$v: уже нет"
+            elif [ "$MODE" != "удалить" ]; then
+              say "- выпуск v$v: будет удалён"
+            elif gh release delete "v$v" --yes; then
+              say "- выпуск v$v: удалён"
+            else
+              say "- выпуск v$v: ОШИБКА"; failed=1
+            fi
+          done
+          have=$(gh api --paginate "repos/$GH_REPO/branches?per_page=100" --jq '.[].name')
+          for b in $BRANCHES; do
+            if ! grep -qxF "$b" <<<"$have"; then
+              say "- ветка $b: уже нет"
+              continue
+            fi
+            ahead=$(gh api "repos/$GH_REPO/compare/main...$b" --jq .ahead_by)
+            if [ "$ahead" != "0" ]; then
+              say "- ветка $b: пропущена, в ней есть изменения не из main"
+            elif [ "$MODE" != "удалить" ]; then
+              say "- ветка $b: будет удалена"
+            elif gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$b"; then
+              say "- ветка $b: удалена"
+            else
+              say "- ветка $b: ОШИБКА"; failed=1
+            fi
+          done
+          exit $failed
