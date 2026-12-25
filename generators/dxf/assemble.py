@@ -595,7 +595,8 @@ def _pipes(sheet: Sheet) -> None:
     """Длины, потери и изоляция участков; потери с известными длинами заменяют в расчёте настройку."""
     sheet.plan = roomplan.make_plan(sheet)
     assert sheet.net is not None
-    routes = routing.trace(sheet.net, sheet.plan, piping.radii(sheet)) if sheet.plan else None
+    routes = routing.trace(sheet.net, sheet.plan, piping.radii(sheet),
+                           piping.run_keys(sheet.net)) if sheet.plan else None
     dns: dict[int, int] = {}
     for _ in range(4):                    # DN клапанов и расходомеров зависит от потерь, потери — от этих DN
         sheet.pipes = piping.build(sheet, routes, dns)

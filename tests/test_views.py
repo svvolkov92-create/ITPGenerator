@@ -82,9 +82,29 @@ def test_support_spacing_and_kind(sheet):
             if a[2] == b[2] and size >= armature.MIN_LEG:
                 on = [s for s in got if s.at[2] == a[2] and abs(math.dist(a, s.at) + math.dist(s.at, b) - size) < 0.01]
                 assert len(on) >= size / span - 1e-6, p.key                 # СП 73.13330.2016, табл. 2
-        assert all((s.kind == "hang") == (s.at[2] >= 2) and s.load > 0 for s in got)
+        assert all(s.kind == "hang" for s in got if s.at[2] >= 2)
+        assert all(s.kind in ("wall", "floor") for s in got if s.at[2] < armature.POST_Z)
+        assert all(s.load > 0 and not s.tight for s in got)
         total += len(armature.supports(p, p.xyz, sheet.plan.room, frames))
     assert total
+
+
+def test_supports_hang_and_stay_clear(sheet, scene):
+    """Под потолком — подвесы; тяги и стойки не проходят сквозь трубы и оборудование."""
+    high = [s for s in scene["supports"] if s["at"][2] >= armature.HANG_Z]
+    assert sum(s["kind"] in ("hang", "yoke") for s in high) >= 0.9 * len(high)
+    assert len(scene["loose"]) <= 2
+    h, tubes = sheet.plan.room.h, [(t["pts"], t["od"] / 2000, t["id"]) for t in scene["tubes"]]
+    for s in scene["supports"]:
+        x, y, z = s["at"]
+        if s["tight"] or s["kind"] not in ("hang", "floor"):
+            continue
+        lo, hi = (z + s["od"] / 2000, h) if s["kind"] == "hang" else (0, z - s["od"] / 2000)
+        for pts, r, rid in tubes:
+            for a, b in pairwise(pts):
+                d = math.hypot(*(max(min(a[k], b[k]) - c, c - max(a[k], b[k]), 0) for k, c in enumerate((x, y))))
+                hit = d < r and max(a[2], b[2]) + r > lo and min(a[2], b[2]) - r < hi
+                assert not hit or rid == s["run"], (s, rid)
 
 
 def test_tanks_are_piped(sheet, scene):

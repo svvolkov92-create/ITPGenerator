@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "itp-constructor"
-version = "0.21.0"
+version = "0.22.0"
 description = "ИТП-Конструктор: генератор принципиальной схемы ИТП в DXF (прототип, ТЗ раздел 7)"
 requires-python = ">=3.10"
 dependencies = ["ezdxf>=1.4", "pydantic>=2", "numpy", "openpyxl", "pillow", "matplotlib", "pypdf>=4"]

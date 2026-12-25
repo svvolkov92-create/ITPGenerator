@@ -103,7 +103,7 @@ P.room = () => {
     g = S.gen,
     plan = r && g.state === 'ok' ? g.room : null,
     off = approved() ? ' disabled' : '';
-  const head = `<div class="ph"><div><h1>Помещение ИТП</h1><p>Размеры, двери и ввод задаёте вы — программа расставляет оборудование схемы внутри и проверяет проходы (СП 510.1325800.2022, табл. Е.2). Оборудование на плане можно двигать мышью.</p></div>
+  const head = `<div class="ph"><div><h1>Помещение ИТП</h1><p>Размеры, двери и ввод задаёте вы — программа расставляет оборудование схемы внутри и проверяет проходы (СП 510.1325800.2022, табл. Е.2). Оборудование и трубы можно двигать мышью — на плане и в 3D; опоры встанут заново.</p></div>
     ${r ? `<button class="btn" data-rmauto${off}${Object.values(r.items || {}).some(x => x.x != null) ? '' : ' disabled'}>Расставить автоматически</button><button class="btn" data-rmdel${off}>Убрать помещение</button>` : ''}</div>`;
   if (!r)
     return `${head}<section class="card"><div class="cb"><p style="margin:4px 0 12px">Помещение ещё не задано. Без него в комплекте не будет плана, а в задании АР/КР — размеров и проходов.</p>
@@ -125,7 +125,7 @@ P.room = () => {
         : ''
     }
       <div class="bar"><button class="btn sm" data-rmadd="col"${off}>Колонна</button><button class="btn sm" data-rmadd="pit"${off}>Приямок</button></div></section></div>
-   <div><section class="card"><div class="bar"><div class="seg" role="group" aria-label="Вид помещения"><button data-rv3="0" class="${S.room3d ? '' : 'on'}">План</button><button data-rv3="1" class="${S.room3d ? 'on' : ''}">3D</button></div><span class="pill ${!plan ? '' : plan.ok ? 'p-ok' : 'p-none'}">${!plan ? 'строится…' : plan.ok ? 'проходы соблюдены' : `нарушений: ${bad.length}`}</span><span style="flex:1"></span>${S.room3d ? '' : `<label class="sub"><input type="checkbox" id="rmPipes"${S.roomPipes === false ? '' : ' checked'}> трубы</label><span class="sub">двойной щелчок по предмету — повернуть</span>`}</div>
+   <div><section class="card"><div class="bar"><div class="seg" role="group" aria-label="Вид помещения"><button data-rv3="0" class="${S.room3d ? '' : 'on'}">План</button><button data-rv3="1" class="${S.room3d ? 'on' : ''}">3D</button></div><span class="pill ${!plan ? '' : plan.ok ? 'p-ok' : 'p-none'}">${!plan ? 'строится…' : plan.ok ? 'проходы соблюдены' : `нарушений: ${bad.length}`}</span><span style="flex:1"></span>${S.room3d ? '' : `<label class="sub"><input type="checkbox" id="rmPipes"${S.roomPipes === false ? '' : ' checked'}> трубы</label><span class="sub">трубу тяните поперёк; двойной щелчок по предмету — повернуть</span>${mvCount() ? `<button class="btn sm" data-mvall${off}>Трубы автоматически</button>` : ''}`}</div>
       ${S.room3d && plan ? v3Html() : `<div class="rplan" id="rplan">${plan ? roomSvg(plan) : ''}</div>`}
       ${bad.map(p => `<div class="chk"><span class="lvl e">Нарушение</span><div>${esc(p.text)}</div><span></span></div>`).join('')}</section>
     <section class="card"><h2>Оборудование <small>размеры — по каталогу; без подбора — по подходящей модели. Можно вписать свои</small></h2><div class="tw"><table class="itab" style="min-width:560px"><thead><tr><th class="r">№</th><th>Наименование</th><th class="r">Поз.</th><th class="r">Длина</th><th class="r">Глубина</th><th class="r">Высота</th><th>Источник</th><th></th></tr></thead><tbody>
@@ -211,7 +211,7 @@ function roomSvg(pl) {
           })(),
     )
     .join('');
-  return `<svg viewBox="${-m} ${-m} ${W} ${H}" class="rsvg" role="img" aria-label="План помещения ИТП"><rect x="-.2" y="-.2" width="${r.l + 0.4}" height="${r.b + 0.4}" class="rwall"/><rect width="${r.l}" height="${r.b}" class="rfloor"/>${pl.doors.map(z => `<rect x="${z[0]}" y="${Y(z[3])}" width="${z[2] - z[0]}" height="${z[3] - z[1]}" class="rzone"/>`).join('')}${r.doors.map(door).join('')}${inl}${obs}${items}${S.roomPipes === false ? '' : roomPipes(Y)}${gaps}${dim}</svg>`;
+  return `<svg viewBox="${-m} ${-m} ${W} ${H}" class="rsvg" role="img" aria-label="План помещения ИТП"><rect x="-.2" y="-.2" width="${r.l + 0.4}" height="${r.b + 0.4}" class="rwall"/><rect width="${r.l}" height="${r.b}" class="rfloor"/>${pl.doors.map(z => `<rect x="${z[0]}" y="${Y(z[3])}" width="${z[2] - z[0]}" height="${z[3] - z[1]}" class="rzone"/>`).join('')}${r.doors.map(door).join('')}${inl}${obs}${S.roomPipes === false || approved() ? '' : mvPlan(Y)}${items}${S.roomPipes === false ? '' : roomPipes(Y) + mvHolds(Y)}${gaps}${dim}</svg>`;
 }
 /** Перед ручной правкой остальные предметы закрепляются там, где стоят: иначе автоматика переставит их заново. */
 function pinRoom() {
@@ -235,6 +235,8 @@ function bindRoom(pg) {
       S.roomPipes = rp.checked;
       renderPage();
     };
+  const ma = pg.querySelector('.bar [data-mvall]');
+  if (ma) ma.onclick = mvAutoAll;
   const nm = $('[data-rmnew]');
   if (nm)
     nm.onclick = () => {
@@ -321,22 +323,14 @@ function bindRoom(pg) {
   });
   const svg = pg.querySelector('.rsvg');
   if (!svg || approved()) return;
+  mvBindPlan(svg);
   const plan = S.gen.room,
     r = plan.room;
   svg.querySelectorAll('[data-rk]').forEach(g => {
     const it = plan.items.find(x => x.key === g.dataset.rk),
       w = it.rot ? it.b : it.l,
       h = it.rot ? it.l : it.b;
-    g.ondblclick = () => {
-      const cx = it.x + w / 2,
-        cy = it.y + h / 2;
-      pinRoom();
-      const i = roomItem(it.key);
-      i.rot = !it.rot;
-      i.x = +(cx - h / 2).toFixed(2);
-      i.y = +(cy - w / 2).toFixed(2);
-      touch(false, `Повёрнуто на плане: ${it.name}`);
-    };
+    g.ondblclick = () => mvTurn(it);
     g.onpointerdown = e => {
       if (e.button) return;
       e.preventDefault();
@@ -361,9 +355,7 @@ function bindRoom(pg) {
         g.onpointermove = g.onpointerup = null;
         g.classList.remove('drag');
         if (!mv) return;
-        pinRoom();
-        Object.assign(roomItem(it.key), {x: +x.toFixed(3), y: +y.toFixed(3), rot: it.rot});
-        touch(false, `Сдвинуто на плане: ${it.name}`);
+        mvItem(it, x, y);
       };
     };
   });

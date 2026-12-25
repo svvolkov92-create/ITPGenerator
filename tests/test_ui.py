@@ -231,6 +231,103 @@ def test_room_in_3d(app):
     assert app.p.locator(".rsvg").is_visible()
 
 
+def _pixel(app, point: str) -> list[float]:
+    return app.js("""([x, y, z]) => {
+      const p = v3p(x, y, z).project(V3.cam), r = V3.r.domElement.getBoundingClientRect();
+      return [r.x + (p.x + 1) / 2 * r.width, r.y + (1 - p.y) / 2 * r.height];
+    }""", point)
+
+
+def _drag(app, a, b) -> None:
+    app.p.mouse.move(*a)
+    app.p.mouse.down()
+    app.p.mouse.move(*b, steps=8)
+    app.p.mouse.up()
+
+
+def test_equipment_and_pipes_move_in_3d(app):
+    app.change(ROOM)
+    app.step("room")
+    app.p.click("[data-rv3='1']")
+    app.p.wait_for_function("() => V3.data === S.gen.scene")
+    app.p.click("[data-mvon]")
+    app.js("() => v3Look('top')")
+    before = app.js("() => V3.cam.position.toArray()")
+    # бак — на метр вправо
+    tank = "S.gen.scene.items.find(i => i.key === 'C1.exp_tank')"
+    x, y, z = app.js(f"() => {{ const i = {tank}; return [i.x + i.l * 0.8, i.y + i.b * 0.8, i.h * 0.6] }}")
+    was = app.js(f"() => {tank}.x")
+    holds = app.js("() => JSON.stringify(S.gen.scene.supports)")
+    _drag(app, _pixel(app, [x, y, z]), _pixel(app, [x + 1, y, z]))
+    app.settle()
+    assert app.js(f"() => {tank}.x") == pytest.approx(was + 1, abs=0.06)
+    assert app.js("() => V3.cam.position.toArray()") == pytest.approx(before)            # вид не повернулся
+    # самая длинная верхняя труба — вбок
+    app.p.wait_for_function("() => V3.data === S.gen.scene")
+    seg = app.js("""() => {
+      const L = S.gen.scene.tubes.filter(t => t.secs).flatMap(t => t.secs.flatMap(s => s.pts.slice(1).map((p, i) =>
+        ({key: t.move, a: s.pts[i], b: p, top: p[2], len: Math.hypot(p[0] - s.pts[i][0], p[1] - s.pts[i][1])}))));
+      const top = Math.max(...L.map(x => x.top));
+      return L.filter(x => x.top === top && x.a[2] === x.b[2]).sort((p, q) => q.len - p.len)[0];
+    }""")
+    ax = 1 if seg["a"][0] != seg["b"][0] else 0
+    mid = [p * 0.55 + q * 0.45 for p, q in zip(seg["a"], seg["b"], strict=True)]
+    to = [*mid]
+    to[ax] += 0.3 if mid[ax] < 3 else -0.3
+    _drag(app, _pixel(app, mid), _pixel(app, to))
+    app.settle()
+    key = seg["key"]
+    assert app.js("k => S.gen.scene.tubes.find(t => t.move === k).manual", key)
+    assert app.js("k => k in D().room.pipes", key)
+    assert app.js("() => JSON.stringify(S.gen.scene.supports)") != holds
+    assert "undefined" not in app.js("() => $('#v3').innerText")
+    # отмена и возврат к автоматической трассе
+    app.p.click("[data-mvall]")
+    app.settle()
+    assert app.js("() => S.gen.scene.tubes.every(t => !t.manual)")
+
+
+def test_pipe_card_sets_height_by_number(app):
+    app.change(ROOM)
+    app.step("room")
+    app.p.click("[data-rv3='1']")
+    app.p.wait_for_function("() => V3.data === S.gen.scene")
+    app.js("""() => {
+      const t = S.gen.scene.tubes.find(t => t.move === 'Т1|INLET.Т1|C1.Т1+MAINS.Т1'), s = t.secs.at(-1).pts;
+      const i = s.findIndex((p, k) => k && p[2] === s[k - 1][2] && p[2] > 2 &&
+        Math.hypot(p[0] - s[k - 1][0], p[1] - s[k - 1][1]) > 1);
+      v3Select({tube: t, seg: mvFind(t, s[i].map((v, k) => (v + s[i - 1][k]) / 2))});
+    }""")
+    app.p.fill("#v3card [data-mv='2']", "2,1")
+    app.p.keyboard.press("Tab")
+    app.settle()
+    zs = app.js("() => S.gen.scene.tubes.find(t => t.move === 'Т1|INLET.Т1|C1.Т1+MAINS.Т1').pts.map(p => p[2])")
+    assert 2.1 in zs
+    assert app.p.input_value("#v3card [data-mv='2']") == "2,1"                          # выбор сохранился
+
+
+def test_pipe_moves_on_the_plan(app):
+    app.change(ROOM)
+    app.step("room")
+    n = app.js("""() => {
+      const L = [...document.querySelectorAll('.rseg')].map((e, i) => [i, e.getBoundingClientRect(), e])
+        .filter(([, r, e]) => { const x = r.x + r.width / 2, y = r.y + r.height / 2;
+          return document.elementFromPoint(x, y) === e; })
+        .sort((a, b) => b[1].width + b[1].height - a[1].width - a[1].height);
+      return L[0][0];
+    }""")
+    r = app.p.locator(".rseg").nth(n).bounding_box()
+    flat = r["width"] > r["height"]
+    x, y = r["x"] + r["width"] / 2, r["y"] + r["height"] / 2
+    _drag(app, (x, y), (x, y + 30) if flat else (x + 30, y))
+    app.settle()
+    assert app.js("() => S.gen.scene.tubes.filter(t => t.manual).length") == 1
+    assert app.p.locator(".rghost").count() == 0
+    app.p.keyboard.press("Control+z")
+    app.settle()
+    assert app.js("() => S.gen.scene.tubes.filter(t => t.manual).length") == 0
+
+
 def test_hydraulics_offers_and_applies_a_fix(app):
     app.change(ROOM + "; D().tu.p1 = [0.32, 0.25, 0.4]; D().tu.p2 = [0.1, 0.1, 0.1]")
     app.step("pipes")

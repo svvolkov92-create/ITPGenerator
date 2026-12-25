@@ -27,7 +27,8 @@ FLEX = {32: 95, 40: 95, 50: 105, 65: 115, 80: 130, 100: 135, 125: 170, 150: 180}
 # наибольший шаг опор на горизонтальных участках, м: неизолированные, изолированные (СП 73.13330.2016, табл. 2)
 SPAN = {15: (2.5, 1.5), 20: (3.0, 2.0), 25: (3.5, 2.0), 32: (4.0, 2.5), 40: (4.5, 3.0), 50: (5.0, 3.0), 65: (6.0, 4.0),
         80: (6.0, 4.0), 100: (6.0, 4.5), 125: (7.0, 5.0), 150: (8.0, 6.0)}
-HANG_Z = 2.0                   # выше — подвес к перекрытию, ниже — стойка или кронштейн
+HANG_Z = 2.0                   # выше — подвес к перекрытию, ниже — кронштейн, подвес или стойка
+POST_Z = 1.2                   # выше вместо стойки — подвес: высокая стойка мешает проходу, м (допущение)
 WALL_NEAR = 0.45               # ближе к стене — кронштейн, м
 MIN_LEG = 0.4                  # на отрезке короче опора не нужна
 RHO_ISO = 100.0                # минеральная вата, кг/м³ (допущение)
@@ -48,9 +49,10 @@ class Fit:
 class Support:
     at: XYZ
     axis: int
-    kind: str                  # hang — подвес, wall — кронштейн, floor — стойка
+    kind: str                  # hang — подвес, yoke — подвес с траверсой, wall — кронштейн, floor — стойка
     od: float                  # с изоляцией, мм
     load: float                # кг
+    tight: bool = False        # свободного места не нашлось: показана условно
 
 
 @dataclass
@@ -190,27 +192,142 @@ def place(root: Path, p: Pipe, way: list[XYZ], plan: Any, equipment: dict[str, d
 
 
 # ---------------------------------------------------------------------- опоры
-def supports(p: Pipe, way: list[XYZ], room: Any, skip: list[tuple[float, float, float, float]]) -> list[Support]:
-    """Опоры горизонтальных отрезков с шагом не больше нормы; skip — рамы, в которых труба уже закреплена."""
+Box = tuple[XYZ, XYZ]
+ROD, POST, ARM = 0.012, 0.03, 0.02       # полуразмеры тяги, стойки и кронштейна с зазором, м (допущение)
+YOKE = 0.04                    # от изоляции до тяги траверсы, м (допущение)
+SHIFT = 0.05                   # шаг, которым опора ищет свободное место вдоль трубы, м
+
+
+@dataclass
+class Site:
+    """Что в помещении мешает опорам: предметы, проходы, двери и трубы (с номером участка)."""
+    room: Any
+    items: list[Box] = field(default_factory=list)
+    keep: list[Box] = field(default_factory=list)          # проходы и место у двери: стойку сюда не ставим
+    tubes: list[tuple[Box, int]] = field(default_factory=list)
+
+    def free(self, box: Box, own: int, floor: bool = False) -> bool:
+        return not any(_meet(box, b) for b in (*self.items, *(self.keep if floor else ()),
+                                               *(b for b, i in self.tubes if i != own)))
+
+
+def _meet(a: Box, b: Box) -> bool:
+    return all(a[0][k] < b[1][k] - 1e-6 and b[0][k] < a[1][k] - 1e-6 for k in range(3))
+
+
+def _box(a: XYZ, b: XYZ, r: float) -> Box:
+    return ((min(a[0], b[0]) - r, min(a[1], b[1]) - r, min(a[2], b[2]) - r),
+            (max(a[0], b[0]) + r, max(a[1], b[1]) + r, max(a[2], b[2]) + r))
+
+
+def site(plan: Any, tubes: list[tuple[int, list[XYZ], float]], doors: list[tuple[float, float, float, float]]) -> Site:
+    """tubes — участок, точки, радиус с изоляцией в метрах."""
+    r = plan.room
+    out = Site(r)
+    for i in plan.items:
+        if i.x is not None:
+            z = 0.8 if i.kind == "panel" else 0.0
+            out.items.append(((i.rect[0], i.rect[1], z), (i.rect[2], i.rect[3], z + i.h)))
+    for o in r.obstacles:
+        out.items.append(((o.x, o.y, 0.0), (o.x + o.l, o.y + o.b, 0.05 if o.pit else r.h)))
+    out.keep = [((z[0], z[1], 0.0), (z[2], z[3], PASS_H)) for z in (*(z.rect for z in plan.zones), *doors)]
+    for rid, way, rad in tubes:
+        out.tubes += [(_box(a, b, rad), rid) for a, b in pairwise(way)]
+    return out
+
+
+# порядок выбора: под потолком — подвес, если и сдвиг не помог — кронштейн, стойка; ниже — сначала кронштейн у стены
+HIGH = ("hang", "wall", "floor", "pass")
+MID = ("wall", "hang", "floor", "pass")
+LOW = ("wall", "floor", "hang", "pass")
+
+
+def _stand(at: XYZ, axis: int, r: float, st: Site, own: int, want: str) -> str | None:
+    """Можно ли закрепить трубу в точке способом want; подвес — на одной тяге или на траверсе с двумя.
+    floor — стойка вне проходов, pass — где придётся."""
+    x, y, z = at
+    room = st.room
+    gaps = {"W": x, "S": y, "E": room.l - x, "N": room.b - y}
+    wall = min(gaps, key=lambda k: gaps[k])
+
+    def rod(px: float, py: float, low: float) -> bool:
+        return 0 < px < room.l and 0 < py < room.b and st.free(
+            ((px - ROD, py - ROD, low), (px + ROD, py + ROD, room.h)), own)
+
+    def hang() -> str | None:
+        if rod(x, y, z + r):
+            return "hang"
+        k = r + YOKE
+        dx, dy = (0.0, k) if axis == 0 else (k, 0.0)
+        return "yoke" if rod(x - dx, y - dy, z - r) and rod(x + dx, y + dy, z - r) else None
+
+    def arm() -> str | None:
+        end = {"W": (0.0, y), "S": (x, 0.0), "E": (room.l, y), "N": (x, room.b)}[wall]
+        low = z - r - ARM
+        return "wall" if gaps[wall] <= WALL_NEAR and st.free(_box((x, y, low), (*end, low), ARM * 0.9), own) else None
+
+    def post() -> str | None:
+        leg = ((x - POST, y - POST, 0.0), (x + POST, y + POST, z - r))
+        return "floor" if st.free(leg, own, want == "floor") else None
+    return hang() if want == "hang" else arm() if want == "wall" else post()
+
+
+def _spots(size: float, n: int, span: float) -> list[tuple[float, list[float]]]:
+    """Середины n равных пролётов и сдвиги от них, при которых шаг не больше нормы."""
+    slot = size / n
+    room = max(0.0, min((span - slot) / 2, slot / 2 - 0.03))
+    k = int(room / SHIFT + 1e-9)
+    moves = [0.0] + [s * i * SHIFT for i in range(1, k + 1) for s in (1, -1)]
+    return [(slot * (j + 0.5), moves) for j in range(n)]
+
+
+def supports(p: Pipe, way: list[XYZ], room: Any, skip: list[tuple[float, float, float, float]],
+             st: Site | None = None, fits: list[Fit] | None = None) -> list[Support]:
+    """Опоры горизонтальных отрезков с шагом не больше нормы; skip — рамы, в которых труба уже закреплена.
+    st — что мешает: опора сдвигается вдоль трубы, меняет вид, а если не помогло — их ставится больше."""
     if not p.dn:
         return []
+    st = st or Site(room)
     iso = p.iso or 0
     span = SPAN.get(p.dn, SPAN[150])[1 if iso else 0]
     od = p.od + 2 * iso
     water = 1000 * math.pi * (PIPE_ID[p.dn] / 1000) ** 2 / 4
     wool = RHO_ISO * math.pi * ((od / 1000) ** 2 - (p.od / 1000) ** 2) / 4
-    out = []
+    out: list[Support] = []
     for a, b, size in _legs(way):
         if a[2] != b[2] or size < MIN_LEG:
             continue
-        n = math.ceil(size / span - 1e-9)
-        for k in range(n):
-            at = _at(a, b, size * (k + 0.5) / n)
-            if any(x0 <= at[0] <= x1 and y0 <= at[1] <= y1 for x0, y0, x1, y1 in skip):
-                continue
-            near = min(at[0], at[1], room.l - at[0], room.b - at[1])
-            kind = "hang" if at[2] >= HANG_Z else "wall" if near <= WALL_NEAR else "floor"
-            out.append(Support(at, _axis(a, b), kind, od, (p.mass + water + wool) * size / n))
+        axis, best = _axis(a, b), None
+        order = HIGH if a[2] >= HANG_Z else MID if a[2] >= POST_Z else LOW
+        near = [(math.dist(a, x.at), x.len / 2 + 0.03) for x in fits or [] if x.axis == axis
+                and sum(abs(x.at[k] - a[k]) for k in range(3) if k != axis) < 0.02]
+        least = math.ceil(size / span - 1e-9)
+        for n in range(least, least + 3):
+            got: list[Support] = []
+            lost = 0                       # опор без места и не на подвесе
+            for mid, moves in _spots(size, n, span):
+                at, kind = _at(a, b, mid), None
+                if any(x0 <= at[0] <= x1 and y0 <= at[1] <= y1 for x0, y0, x1, y1 in skip):
+                    continue
+                for want in order:
+                    for d in moves:
+                        if any(abs(mid + d - s) < half for s, half in near):
+                            continue                         # здесь арматура
+                        q = _at(a, b, mid + d)
+                        kind = _stand(q, axis, od / 2000, st, p.run.id, want)
+                        if kind:
+                            at = q
+                            break
+                    if kind:
+                        break
+                lost += 10 if kind is None else order is HIGH and kind not in ("hang", "yoke")
+                got.append(Support(at, axis, kind or ("hang" if at[2] >= HANG_Z else "floor"), od,
+                                   (p.mass + water + wool) * size / n, kind is None))
+            if best is None or lost < best[0]:
+                best = (lost, got)
+            if not lost:
+                break
+        out += best[1] if best else []
     return out
 
 
@@ -237,3 +354,46 @@ def crossing(plan: Any, tubes: list[tuple[Pipe, list[XYZ]]]) -> list[dict]:
                               "text": f"{p.run.code} DN {p.dn} в проходе у «{z.name}»: низ {f(low, 2)} м, нужно "
                                       f"не ниже {f(PASS_H, 1)} м (СП 510.1325800.2022, п. 7.10)"}
     return list(out.values())
+
+
+def clashes(plan: Any, tubes: list[tuple[Pipe, list[XYZ]]], moved: set[int]) -> list[dict]:
+    """Сдвинутые инженером трубы, которые задели оборудование, колонну или чужую трубу."""
+    out: dict[tuple[int, str], dict] = {}
+    boxes = [(i.key, i.name, i.rect, i.h) for i in plan.items
+             if i.x is not None and i.kind not in ("inlet", "makeup", "panel")]
+    boxes += [("", o.name, (o.x, o.y, o.x + o.l, o.y + o.b), plan.room.h) for o in plan.room.obstacles if not o.pit]
+
+    def add(p: Pipe, what: str) -> None:
+        out.setdefault((p.run.id, what), {"run": p.run.id, "text": f"{p.run.code} DN {p.dn}, {p.run.start} → "
+                                          f"{p.run.end}: труба задевает {what}"})
+    for p, way in tubes:
+        if p.run.id not in moved:
+            continue
+        r = (p.od / 2 + (p.iso or 0)) / 1000
+        pumps = {i.meta.get("key") for i in p.run.inserts if i.block == "ITP_NASOS"}
+        for key, name, (x0, y0, x1, y1), h in boxes:
+            body = ((x0 + 0.02, y0 + 0.02, 0.0), (x1 - 0.02, y1 - 0.02, h))
+            own = key in pumps or any(x0 - 0.01 <= q[0] <= x1 + 0.01 and y0 - 0.01 <= q[1] <= y1 + 0.01
+                                      and q[2] <= h for q in (way[0], way[-1]))
+            if not own and any(_meet(_box(a, b, r), body) for a, b in pairwise(way)):
+                add(p, f"«{name}»")
+        for q, other in tubes:
+            if q.run.id == p.run.id or {p.run.twin, q.run.twin} & {p.run.id, q.run.id}:
+                continue
+            if _cross(way, other, (p.od + q.od) / 2000):
+                add(p, f"{q.run.code} DN {q.dn}, {q.run.start} → {q.run.end}")
+    return list(out.values())
+
+
+def _cross(p: list[XYZ], q: list[XYZ], need: float) -> bool:
+    """Трубы сходятся ближе need не у своих концов: у концов — тройники и патрубки одного аппарата."""
+    ends = (p[0], p[-1], q[0], q[-1])
+    for a, b in pairwise(p):
+        for c, d in pairwise(q):
+            gap = [max(min(c[k], d[k]) - max(a[k], b[k]), min(a[k], b[k]) - max(c[k], d[k]), 0.0) for k in range(3)]
+            if math.hypot(*gap) >= need:
+                continue
+            at = [min(max(min(a[k], b[k]), min(c[k], d[k])), max(a[k], b[k])) for k in range(3)]
+            if min(math.dist(at, e) for e in ends) > 0.4:
+                return True
+    return False

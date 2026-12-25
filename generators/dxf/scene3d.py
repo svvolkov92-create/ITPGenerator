@@ -14,7 +14,7 @@ from . import armature
 from .calcparams import PIPE_ID, f
 from .network import SPARE
 from .piping import PIPE_OD, Pipe, Piping
-from .roomplan import Item, Plan
+from .roomplan import Item, Plan, door_zone
 from .routing import PLINTH, PORTS, front_end
 
 PANEL_Z = 0.8                  # низ щита над полом, м (допущение)
@@ -76,7 +76,8 @@ def scene(plan: Plan | None, piping: Piping | None, root: Path | None = None,
     shown = [p for p in pipes if len(p.xyz) > 1 and p.dn]
     tight: list[dict[str, Any]] = []
     frames = [i.rect for i in plan.items if i.kind in ("inlet", "makeup") and i.x is not None]
-    held: list[armature.Support] = []
+    ways: list[tuple[Pipe, Any, armature.Placed]] = []          # опоры ставятся, когда известны все трубы
+    moved = {i for i, r in plan.routes.items() if r.manual}
 
     def tube(p: Pipe, way: list[tuple[float, float, float]], spare: bool = False) -> dict[str, Any]:
         done = armature.place(root, p, way, plan, eq)
@@ -84,20 +85,42 @@ def scene(plan: Plan | None, piping: Piping | None, root: Path | None = None,
             tight.append({"run": p.run.id, "need": round(done.need, 2),
                           "text": f"{p.run.code} DN {p.dn}, {p.run.start} → {p.run.end}: арматуре не хватает "
                                   f"{f(done.need, 2)} м прямой трубы"})
-        held.extend(armature.supports(p, way, plan.room, frames))
+        ways.append((p, way, done))
         return {"id": p.run.id, "key": p.key, "code": p.run.code, "dn": p.dn, "od": p.od, "iso": p.iso or 0,
-                "pts": way, "spare": spare, "fit": _fits(done, p, spare)}
+                "pts": way, "spare": spare, "fit": _fits(done, p, spare),
+                **({} if spare else _moves(plan.routes.get(p.run.id)))}
     tubes = [tube(p, p.xyz) for p in shown]
     spare = {p.run.twin: p for p in pipes if p.run.kind == SPARE and p.run.twin is not None}
     for x in _spares(plan, pipes):
         twin = spare.get(x["id"])
         tubes.append(tube(twin, x["pts"], True) | {"id": x["id"]} if twin and twin.dn else x)
+    shows = {q.run.id: i for i, q in spare.items()}                   # перемычка на экране — часть рабочей трубы
+    taps = _taps(plan, pipes)
+    st = armature.site(plan, [*((p.run.id, way, (p.od / 2 + (p.iso or 0)) / 1000) for p, way, _ in ways),
+                              *((-1, t["pts"], t["od"] / 2000) for t in taps)],
+                       [door_zone(plan.room, d) for d in plan.room.doors])
+    held = [(p, s) for p, way, done in ways for s in armature.supports(p, way, plan.room, frames, st, done.fits)]
+    loose = {p.run.id: {"run": p.run.id, "text": f"{p.run.code} DN {p.dn}, {p.run.start} → {p.run.end}: опоре нет "
+                        "свободного места, показана условно"} for p, s in held if s.tight}
     return {"items": [_item(i, plan) for i in plan.items if i.x is not None],
-            "tubes": [*tubes, *_taps(plan, pipes)], "ports": {k: [a, u] for k, (a, u, _) in PORTS.items()},
-            "supports": [{"at": s.at, "axis": s.axis, "kind": s.kind, "od": round(s.od), "load": round(s.load, 1)}
-                         for s in held],
+            "tubes": [*tubes, *taps], "ports": {k: [a, u] for k, (a, u, _) in PORTS.items()},
+            "supports": [{"at": s.at, "axis": s.axis, "kind": s.kind, "od": round(s.od), "pipe": p.od,
+                          "load": round(s.load, 1), "tight": s.tight,
+                          "run": shows.get(p.run.id, p.run.id)} for p, s in held],
             "zones": [{"key": z.key, "rect": z.rect} for z in plan.zones],
-            "tight": tight, "low": armature.crossing(plan, [(p, p.xyz) for p in shown])}
+            "tight": tight, "loose": list(loose.values()),
+            "clash": armature.clashes(plan, [(p, p.xyz) for p in shown], moved),
+            "low": armature.crossing(plan, [(p, p.xyz) for p in shown])}
+
+
+def _moves(route: Any) -> dict:
+    """Что на экране можно двигать: отрезки трассы между аппаратами и чем закреплены их концы."""
+    if route is None:
+        return {}
+    return {"move": route.key, "manual": route.manual,
+            "secs": [{"n": s.n, "pts": s.points, "manual": s.manual,
+                      "ends": [{"kind": e.kind, "key": e.key, "axis": e.axis} for e in (s.a, s.b)]}
+                     for s in route.sections]}
 
 
 def _taps(plan: Plan, pipes: list[Pipe]) -> list[dict]:
@@ -109,7 +132,7 @@ def _taps(plan: Plan, pipes: list[Pipe]) -> list[dict]:
         a, b = way.xyz[-2], way.xyz[-1]
         mid = tuple(round((a[k] + b[k]) / 2, 3) for k in range(3))
         out.append({"id": None, "key": key, "code": code, "dn": TANK_DN, "od": PIPE_OD[TANK_DN][0], "iso": 0,
-                    "pts": way.xyz, "spare": False, "tank": key, "len": way.length,
+                    "pts": way.xyz, "spare": False, "tank": key, "len": way.length, **_moves(way),
                     "fit": [{"key": key, "name": "Кран перед баком, пломба в открытом положении", "kind": "el",
                              "block": "ITP_KRAN_SHAR", "dn": TANK_DN, "at": mid, "axis": 2, "od": PIPE_OD[TANK_DN][0],
                              "len": 0.1, "cat": False, "tight": False}]})

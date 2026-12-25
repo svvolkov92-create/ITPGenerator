@@ -511,6 +511,10 @@ aside.card2[hidden],.pane:not(.carded) .cres{display:none}.taph{flex:1 1 0;min-w
 .v3card[hidden]{display:none}.v3card h3{font-size:14px;margin:0 28px 8px 0}.v3card .x{position:absolute;right:8px;top:6px}
 .v3card div{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:2px 0}.v3card div span{color:var(--mut)}.v3card div b{font-weight:500;text-align:right}
 .v3card p{margin:8px 0;font-size:12.5px;color:var(--mut)}
+.v3host.moving canvas{cursor:move}.v3card .mvf{display:block;padding:0}.v3card .mvf div{align-items:center}.v3card .mvf label{color:var(--mut)}.v3card .mvf input{width:76px;border:1px solid var(--ln);border-radius:6px;padding:3px 6px;text-align:right}.v3card .btn{margin:6px 6px 0 0}
+.rseg{stroke:transparent;stroke-width:.17;stroke-linecap:round;pointer-events:stroke}.rseg.ax0{cursor:ns-resize}.rseg.ax1{cursor:ew-resize}.rseg:hover{stroke:color-mix(in srgb,var(--acc) 35%,transparent)}
+.rghost{fill:none;stroke:var(--acc);stroke-width:.08;stroke-linejoin:round;pointer-events:none}
+.rhold{fill:var(--sf);stroke:var(--ink);stroke-width:.015;pointer-events:none}.rhold .bad{stroke:var(--err);fill:var(--err-bg)}
 .v3.full{position:fixed;inset:0;z-index:40;background:var(--sf);display:flex;flex-direction:column;padding-top:10px}
 .v3.full .v3host{flex:1;height:auto}
 /* подбор арматуры: изготовитель у каждой группы */

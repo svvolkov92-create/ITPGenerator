@@ -83,6 +83,7 @@ class Plan:
     problems: list[dict] = field(default_factory=list)      # {text, a, b, need, have}
     unplaced: list[str] = field(default_factory=list)
     taps: dict[str, Any] = field(default_factory=dict)      # подводки к бакам: ключ → routing.Route
+    routes: dict[int, Any] = field(default_factory=dict)    # трассы участков: id → routing.Route
 
     @property
     def ok(self) -> bool:
@@ -193,7 +194,7 @@ def _need(a: str, b: str) -> float:
     return PASS_PANEL if {a, b} == {"pump", "panel"} else PASS
 
 
-def _door_zone(room: Room, d: Any) -> tuple[float, float, float, float]:
+def door_zone(room: Room, d: Any) -> tuple[float, float, float, float]:
     a, w, k = d.at, d.width, DOOR_DEPTH
     return {"S": (a, 0.0, a + w, k), "N": (a, room.b - k, a + w, room.b), "W": (0.0, a, k, a + w),
             "E": (room.l - k, a, room.l, a + w)}[d.wall]
@@ -232,7 +233,7 @@ def check(plan: Plan) -> None:
         if w:
             bad(f"{it.name}: {w[0]}" + (f" — {m(w[2])}, нужно {m(w[1])}" if w[1] else ""), it.key, "", w[1], w[2])
         for d in room.doors:
-            if _gap(it.rect, _door_zone(room, d)) < -1e-6:
+            if _gap(it.rect, door_zone(room, d)) < -1e-6:
                 bad(f"{it.name} загораживает дверь", it.key)
         for o in room.obstacles:
             g = _gap(it.rect, (o.x, o.y, o.x + o.l, o.y + o.b))
@@ -291,7 +292,7 @@ def _fits(plan: Plan, it: Item, others: list[Item]) -> bool:
     room = plan.room
     if _wall_problem(room, it):
         return False
-    if any(_gap(it.rect, _door_zone(room, d)) < -1e-6 for d in room.doors):
+    if any(_gap(it.rect, door_zone(room, d)) < -1e-6 for d in room.doors):
         return False
     if any(_gap(it.rect, (o.x, o.y, o.x + o.l, o.y + o.b)) < (0.0 if o.pit else WALL_EQ) - 1e-6
            for o in room.obstacles):
@@ -322,7 +323,7 @@ def make_plan(sheet: Any) -> Plan | None:
 
 def as_dict(plan: Plan) -> dict:
     return {"room": plan.room.model_dump(), "ok": plan.ok, "problems": plan.problems, "unplaced": plan.unplaced,
-            "doors": [_door_zone(plan.room, d) for d in plan.room.doors],
+            "doors": [door_zone(plan.room, d) for d in plan.room.doors],
             "items": [{"key": i.key, "name": i.name, "kind": i.kind, "pos": i.pos, "l": i.l, "b": i.b, "h": i.h,
                        "src": i.src, "x": i.x, "y": i.y, "rot": i.rot, "manual": i.manual, "mass": i.mass,
                        "model": i.gab.model if i.gab else "", "exact": bool(i.gab and i.gab.exact),

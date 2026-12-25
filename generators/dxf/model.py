@@ -5,7 +5,7 @@
 """
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -215,6 +215,11 @@ class RoomItem(_Open):
     rot: bool = False
 
 
+Metre = Annotated[float, Field(ge=-1, le=101, allow_inf_nan=False)]
+Point3 = tuple[Metre, Metre, Metre]
+Way = Annotated[list[Point3], Field(min_length=2, max_length=60)]
+
+
 class Room(_Open):
     """Помещение ИТП, заданное инженером: план строится внутри него."""
     l: float = Field(gt=0, le=100)           # noqa: E741 — длина по X, м
@@ -224,6 +229,9 @@ class Room(_Open):
     inlet: Opening = Field(default_factory=lambda: Opening(wall="W", at=1.6, width=0.6))   # ввод тепловой сети
     obstacles: list[Obstacle] = Field(default_factory=list)
     items: dict[str, RoomItem] = Field(default_factory=dict)
+    # трубы, сдвинутые инженером: ключ участка → номер отрезка между аппаратами → точки; концы подтягивает routing.py
+    pipes: dict[str, dict[str, Way]] = Field(default_factory=dict)
+    nodes: dict[str, Point3] = Field(default_factory=dict)     # сдвинутые тройники, врезки и выходы к системам
 
 
 class Revision(_Open):

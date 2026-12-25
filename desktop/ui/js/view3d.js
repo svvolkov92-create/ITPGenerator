@@ -5,7 +5,7 @@
 const V3 = {T: null, r: null, cam: null, ctl: null, scene: null, root: null, box: null, data: null, sel: null, labels: [], fail: ''};
 const V3_VIEW = {iso: 'Общий вид', top: 'Сверху', front: 'Спереди', side: 'Сбоку'};
 const V3_OPT = {iso: 'Изоляция', dim: 'Размеры', wall: 'Стены', fit: 'Арматура', hold: 'Опоры', zone: 'Зоны обслуживания'};
-const v3opt = () => (S.v3 ||= {iso: false, dim: false, wall: true, fit: true, hold: true, zone: false, full: false});
+const v3opt = () => (S.v3 ||= {iso: false, dim: false, wall: true, fit: true, hold: true, zone: false, full: false, move: false});
 const V3_KIND = {hx: 0x6f8fa8, pump: 0x3f7d5a, tank: 0xb5473a, panel: 0x8a8f96, inlet: 0x8c7a5b, makeup: 0x8c7a5b};
 
 function v3Html() {
@@ -14,18 +14,20 @@ function v3Html() {
     .map(([k, n]) => `<button data-v3v="${k}">${n}</button>`)
     .join('')}</div>${Object.entries(V3_OPT)
     .map(([k, n]) => `<label class="lyr"><input type="checkbox" data-v3o="${k}"${o[k] ? ' checked' : ''}> ${n}</label>`)
-    .join('')}<span style="flex:1"></span><button class="btn sm" data-v3full>${o.full ? 'Свернуть' : 'На весь экран'}</button></div>
+    .join(
+      '',
+    )}<span style="flex:1"></span>${mvCount() ? `<button class="btn sm" data-mvall${approved() ? ' disabled' : ''}>Трубы автоматически</button>` : ''}<button class="btn sm${o.move ? ' pri' : ''}" data-mvon aria-pressed="${o.move}"${approved() ? ' disabled' : ''}>Двигать</button><button class="btn sm" data-v3full>${o.full ? 'Свернуть' : 'На весь экран'}</button></div>
     <div class="v3host" id="v3host"><div class="v3lab" id="v3lab"></div><div class="v3card" id="v3card" hidden></div></div>
-    <div class="note v3note">Левая кнопка — вращать, правая — сдвинуть, колесо — ближе. Щелчок по предмету или трубе — параметры и размеры. Двигать оборудование — на плане. Трассы предварительные. Арматура — в каталожной длине; красная не помещается на прямой трубе. Полупрозрачное оборудование — без модели, размеры приняты.</div>${v3Notes()}</div>`;
+    <div class="note v3note">Левая кнопка — вращать, правая — сдвинуть, колесо — ближе. Щелчок по предмету, трубе или опоре — параметры и размеры. «Двигать» — тяните оборудование по полу, а трубу поперёк неё: вбок или по высоте; точное место — числом в карточке. Опоры, длины и потери пересчитаются. Трассы предварительные. Арматура — в каталожной длине; красная не помещается на прямой трубе. Полупрозрачное оборудование — без модели, размеры приняты.</div>${v3Notes()}</div>`;
 }
 
 /** Что в помещении не сходится: трубы в проходах и участки, где арматуре мало места. */
 function v3Notes() {
   const s = S.gen.scene,
-    list = [...(s?.low || []), ...(s?.tight || [])];
+    list = [...(s?.clash || []), ...(s?.low || []), ...(s?.tight || []), ...(s?.loose || [])];
   if (!list.length) return '';
   const rows = list.map(x => `<li><button class="lnk" data-v3tube="${x.run}">${esc(x.text)}</button></li>`).join('');
-  return `<details class="v3todo"${list.length < 6 ? ' open' : ''}><summary>Проверить при компоновке: ${list.length}</summary><ul>${rows}</ul><p class="note">Трассы и места опор — предварительные. Раздвиньте оборудование на плане или задайте помещение больше.</p></details>`;
+  return `<details class="v3todo"${list.length < 6 ? ' open' : ''}><summary>Проверить при компоновке: ${list.length}</summary><ul>${rows}</ul><p class="note">Трассы и места опор — предварительные. Сдвиньте трубу или оборудование либо задайте помещение больше.</p></details>`;
 }
 
 async function v3Mount() {
@@ -57,19 +59,28 @@ async function v3Mount() {
 function v3Init(T, OrbitControls) {
   V3.r = new T.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
   V3.r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  V3.r.shadowMap.enabled = true;
+  V3.r.shadowMap.type = T.PCFShadowMap;
   V3.T = T;
   V3.cam = new T.PerspectiveCamera(42, 1.5, 0.05, 200);
   V3.scene = new T.Scene();
-  V3.scene.add(new T.HemisphereLight(0xffffff, 0x9a948a, 2.1));
-  const sun = new T.DirectionalLight(0xffffff, 1.9);
-  sun.position.set(4, 9, 6);
-  V3.scene.add(sun);
+  V3.scene.add(new T.HemisphereLight(0xffffff, 0x9a948a, 1.0));
+  const sun = new T.DirectionalLight(0xffffff, 1.6);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.01;
+  V3.sun = sun;
+  V3.scene.add(sun, sun.target);
+  V3.scene.environment = v3Sky();
+  V3.scene.environmentIntensity = 0.55;
   V3.ctl = new OrbitControls(V3.cam, V3.r.domElement);
   V3.ctl.maxPolarAngle = Math.PI * 0.55;
   V3.ctl.addEventListener('change', v3Draw);
   V3.obs = new ResizeObserver(v3Resize);
   let down = null;
   const el = V3.r.domElement;
+  el.addEventListener('pointerdown', mvStart, true); // раньше, чем вид начнёт вращаться
   el.addEventListener('pointerdown', e => {
     down = [e.clientX, e.clientY];
   });
@@ -77,6 +88,19 @@ function v3Init(T, OrbitControls) {
     if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 4 && !e.button) v3Pick(e);
     down = null;
   });
+}
+
+/** Отражения для металла: светлый потолок, тёмный пол. */
+function v3Sky() {
+  const T = V3.T,
+    sky = new T.Scene(),
+    gen = new T.PMREMGenerator(V3.r),
+    side = c => new T.MeshBasicMaterial({color: c, side: T.BackSide}),
+    [w, top, low] = [side(0xb9bcc0), side(0xffffff), side(0x6f6a61)];
+  sky.add(new T.Mesh(new T.BoxGeometry(10, 4, 10), [w, w, top, low, w, w]));
+  const map = gen.fromScene(sky, 0.03).texture;
+  gen.dispose();
+  return map;
 }
 
 /* ---------- построение ---------- */
@@ -122,13 +146,22 @@ function v3Build() {
     v3Free(V3.root);
   }
   V3.root = new T.Group();
+  V3.mats = new Map();
+  V3.doors = [];
+  V3.ghost = V3.mark = null;
+  V3.tip = [];
   V3.scene.add(V3.root);
   V3.data = s;
   V3.labels = [];
   V3.pick = [];
   if (!s || !plan) return v3Draw();
   const r = plan.room,
-    key = `${r.l}×${r.b}×${r.h}`;
+    key = `${r.l}×${r.b}×${r.h}`,
+    far = Math.hypot(r.l, r.b) / 2 + 0.5;
+  V3.sun.position.set(r.l / 2 + 3, 12, -r.b / 2 + 4);
+  V3.sun.target.position.set(r.l / 2, 0, -r.b / 2);
+  Object.assign(V3.sun.shadow.camera, {left: -far, right: far, top: far, bottom: -far, near: 1, far: 20});
+  V3.sun.shadow.camera.updateProjectionMatrix();
   v3Room(r);
   const bad = new Set(plan.problems.flatMap(p => [p.a, p.b]));
   s.items.forEach((it, i) => v3Item(it, i + 1, bad.has(it.key)));
@@ -143,6 +176,20 @@ function v3Build() {
   }
   v3Options();
   v3Resize();
+  v3Reselect();
+}
+/** После пересчёта выбранное остаётся выбранным. */
+function v3Reselect() {
+  const {item, tube, seg} = V3.sel || {};
+  let next = null;
+  if (item) next = V3.data.items.find(i => i.key === item.key);
+  if (next) return v3Select({item: next});
+  if (tube) next = V3.data.tubes.find(t => t.move && t.move === tube.move);
+  if (next && seg) {
+    const p = seg.a.map((v, k) => (v + seg.b[k]) / 2);
+    return v3Select({tube: next, seg: mvFind(next, p)});
+  }
+  if (V3.sel) v3Select(next ? {tube: next, seg: null} : null);
 }
 
 function v3Room(r) {
@@ -153,6 +200,7 @@ function v3Room(r) {
   V3.root.add(walls);
   const floor = v3Mesh(new T.PlaneGeometry(r.l, r.b), v3Mat(0xd9d5cc), v3p(r.l / 2, r.b / 2, 0));
   floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
   const grid = [];
   for (let x = 1; x < r.l; x++) grid.push(v3p(x, 0, 0.003), v3p(x, r.b, 0.003));
   for (let y = 1; y < r.b; y++) grid.push(v3p(0, y, 0.003), v3p(r.l, y, 0.003));
@@ -186,6 +234,7 @@ function v3Room(r) {
     for (const [a, b] of holes) {
       piece(c, a, 0, r.h);
       piece(a, b, DOOR, r.h);
+      v3Door(walls, v3p(x0 + (dx * (a + b)) / 2, y0 + (dy * (a + b)) / 2, 0), b - a, DOOR, turn);
       c = Math.max(c, b);
     }
     piece(c, len, 0, r.h);
@@ -200,6 +249,25 @@ function v3Room(r) {
   }
 }
 
+/** Дверь: полотно, коробка, ручка. */
+function v3Door(to, at, w, h, turn) {
+  const T = V3.T,
+    g = new T.Group(),
+    k = v3Kit(g),
+    P = (x, y, z) => new T.Vector3(x, y, z),
+    leaf = v3Paint(0x8d949b);
+  g.position.copy(at);
+  g.rotation.y = turn;
+  k.box(w - 0.06, h - 0.04, 0.05, P(0, h / 2, 0.03), leaf);
+  for (const s of [-1, 1]) k.box(0.05, h, 0.09, P(s * (w / 2 - 0.02), h / 2, 0), v3Paint('dark'));
+  k.box(w, 0.05, 0.09, P(0, h - 0.02, 0), v3Paint('dark'));
+  for (const s of [-1, 1]) k.box(0.12, 0.02, 0.02, P(w / 2 - 0.14, h * 0.5, 0.03 + s * 0.05), v3Paint('zinc'));
+  k.done();
+  g.userData = {look: P(0, 0, 1).applyAxisAngle(P(0, 1, 0), turn)};
+  V3.doors.push(g);
+  to.add(g);
+}
+
 /** Предмет: группа в своих осях — X вдоль длины, Z поперёк, Y вверх; начало — середина основания. */
 function v3Item(it, n, bad) {
   const T = V3.T,
@@ -212,80 +280,20 @@ function v3Item(it, n, bad) {
   V3.root.add(g);
   V3.pick.push(g);
   const col = bad ? 0xc0392b : V3_KIND[it.kind],
-    see = it.src === 'pre' && it.kind !== 'panel' ? {opacity: 0.45} : {}, // размеры — допущение: предмет полупрозрачный
-    m = v3Mat(col, see),
-    steel = v3Mat(0xb9bcc0, {metal: 0.5, ...see});
-  const box = (l, h, b, x, y, z, mat = m) => v3Mesh(new T.BoxGeometry(l, h, b), mat, new T.Vector3(x, y, z), g);
-  const P = (x, y, z) => new T.Vector3(x, y, z);
-  const {l, b, h} = it;
-  if (it.kind === 'hx') {
-    const f = it.front ? 1 : -1,
-      t = Math.min(0.03, l * 0.08),
-      pack = l * 0.55;
-    box(t, h, b, (f * (l - t)) / 2, h / 2, 0); // неподвижная плита с патрубками
-    box(t, h * 0.94, b, f * (l / 2 - t * 1.5 - pack), h * 0.47, 0);
-    const step = Math.max(0.012, pack / 28);
-    for (let x = step / 2; x < pack; x += step) box(step * 0.55, h * 0.86, b * 0.86, f * (l / 2 - t - x), h * 0.49, 0, steel);
-    box(l, 0.025, 0.03, 0, h * 0.97, 0, steel);
-    box(l, 0.02, 0.03, 0, 0.03, 0, steel);
-    box(t, h, b * 0.35, (-f * (l - t)) / 2, h / 2, 0, steel);
-    const across = it.rot ? 1 : -1; // доля ширины в сцене 3D отсчитывается по плану
-    for (const [a, up] of Object.values(V3.data.ports))
-      v3Rod(
-        P(f * (l / 2 - 0.01), h * up, across * (a - 0.5) * b),
-        P(f * (l / 2 + 0.03), h * up, across * (a - 0.5) * b),
-        Math.min(0.09, b * 0.13),
-        steel,
-        g,
-      );
-  } else if (it.kind === 'pump') {
+    see = it.src === 'pre' && it.kind !== 'panel' ? 0.45 : 1, // размеры — допущение: предмет полупрозрачный
+    m = v3Paint(col, see),
+    k = v3Kit(g),
+    {l, b, h} = it;
+  if (it.kind === 'hx') v3Hx(k, it, m, see);
+  else if (it.kind === 'pump') {
     const across = it.rot ? 1 : -1;
-    for (let i = 0; i < it.count; i++) {
-      const z = it.count === 2 ? across * (i ? 1 : -1) * (b / 2 - it.one / 2) : 0,
-        ax = it.z + it.axis,
-        top = it.z + h,
-        R = Math.min(it.one / 2, l * 0.42);
-      box(l * 0.7, it.z, it.one * 0.8, 0, it.z / 2, z, v3Mat(0xa7a297));
-      v3Rod(P(-l / 2 + 0.005, ax, z), P(l / 2 - 0.005, ax, z), R * 0.42, m, g);
-      for (const s of [-1, 1]) v3Rod(P((s * l) / 2, ax, z), P((s * l) / 2 - s * 0.02, ax, z), R * 0.72, steel, g);
-      v3Rod(P(0, it.z + 0.005, z), P(0, ax + (top - ax) * 0.18, z), R * 0.85, m, g);
-      v3Rod(P(0, ax + (top - ax) * 0.18, z), P(0, ax + (top - ax) * 0.32, z), R * 0.45, steel, g);
-      v3Rod(P(0, ax + (top - ax) * 0.32, z), P(0, top, z), R * 0.62, v3Mat(bad ? 0xc0392b : 0x2f5fa8, see), g);
-      box(R * 0.7, (top - ax) * 0.22, R * 0.35, 0, ax + (top - ax) * 0.6, z + R * 0.72, steel);
-    }
-  } else if (it.kind === 'tank') {
-    const R = l / 2,
-      foot = h > 0.6 ? 0.1 : 0.03,
-      cap = Math.min(R * 0.5, (h - foot) * 0.25);
-    v3Rod(P(0, foot + cap, 0), P(0, h - cap, 0), R, m, g);
-    for (const [y, k] of [
-      [foot + cap, -1],
-      [h - cap, 1],
-    ]) {
-      const s = v3Mesh(new T.SphereGeometry(R, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), m, P(0, y, 0), g);
-      s.scale.y = (cap / R) * k;
-      s.material = v3Mat(col, {side: T.DoubleSide});
-    }
-    for (let k = 0; k < 3; k++) {
-      const a = (k * 2 * Math.PI) / 3;
-      v3Rod(
-        P(Math.cos(a) * R * 0.7, 0, Math.sin(a) * R * 0.7),
-        P(Math.cos(a) * R * 0.7, foot + cap, Math.sin(a) * R * 0.7),
-        0.015,
-        steel,
-        g,
-      );
-    }
-  } else if (it.kind === 'panel') {
-    box(l, h, b, 0, it.z + h / 2, 0);
-    for (const k of [-1, 1]) box(l * 0.92, h * 0.94, 0.006, 0, it.z + h / 2, (k * b) / 2, v3Mat(0xd5d8db));
-  } else {
-    // узел ввода и подпитки: рама, трубы и арматура видны сквозь неё
-    box(l, h, b, 0, h / 2, 0, v3Mat(col, {opacity: 0.12}));
-    const e = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(l, h, b)), new T.LineBasicMaterial({color: col}));
-    e.position.set(0, h / 2, 0);
-    g.add(e);
-  }
+    for (let i = 0; i < it.count; i++) v3Pump(k, {...it, bad}, it.count === 2 ? across * (i ? 1 : -1) * (b / 2 - it.one / 2) : 0, m, see);
+  } else if (it.kind === 'tank') v3Tank(k, it, m, see);
+  else if (it.kind === 'panel') {
+    const r = S.gen.room.room; // дверь — в сторону помещения
+    v3Panel(k, it, m, see, it.rot ? (it.x + w / 2 < r.l / 2 ? 1 : -1) : it.y + d / 2 < r.b / 2 ? -1 : 1);
+  } else v3Frame(k, it, m);
+  k.done();
   const top = it.kind === 'inlet' ? h : it.z + h;
   const size = `${[l, b, h].map(x => Math.round(x * 1000)).join('×')}`;
   V3.labels.push({
@@ -299,52 +307,67 @@ function v3Item(it, n, bad) {
 function v3Tube(t) {
   const T = V3.T,
     g = new T.Group(),
-    col = new T.Color(pipeColor(t.code) || '#777'),
-    m = v3Mat(col),
-    r = Math.max(0.008, t.od / 2000);
+    code = pipeColor(t.code) || '#777',
+    r = Math.max(0.008, t.od / 2000),
+    pts = t.pts.map(p => v3p(...p)),
+    room = S.gen.room.room,
+    mid = v3p(room.l / 2, room.b / 2, 1.2),
+    part = name => {
+      const x = new T.Group();
+      x.name = name;
+      g.add(x);
+      return x;
+    };
   g.userData = {tube: t};
   V3.root.add(g);
   V3.pick.push(g);
-  const pts = t.pts.map(p => v3p(...p)),
-    iso = new T.Group();
-  iso.name = 'iso';
-  const im = v3Mat(col.clone().lerp(new T.Color(0xffffff), 0.55), {opacity: 0.38}),
-    ri = r + t.iso / 1000;
-  pts.forEach((p, i) => {
-    if (i) v3Rod(pts[i - 1], p, r, m, g);
-    if (i && i < pts.length - 1) v3Mesh(new T.SphereGeometry(r, 16, 12), m, p, g);
-    if (i && t.iso) v3Rod(pts[i - 1], p, ri, im, iso);
-  });
-  g.add(iso);
-  const fit = new T.Group();
-  fit.name = 'fit';
-  g.add(fit);
-  for (const f of t.fit) v3Fit(f, fit);
+  const k = v3Kit(g),
+    paint = v3Paint(new T.Color(code).getHex());
+  if (v3opt().fit) v3Pipe(k, pts, r, paint, t.fit, f => v3Cone(f, r));
+  else v3Pipe(k, pts, r, paint);
+  for (const p of [pts[0], pts.at(-1)]) k.ball(p, r, paint); // стык с соседним участком без щели
+  k.done();
+  if (t.iso) {
+    // цилиндры в фольге: у арматуры прерываются, цвет трубы — на бандажах
+    const iso = v3Kit(part('iso')),
+      R = r + t.iso / 1000;
+    v3Pipe(iso, pts, R, v3Paint('plate'), t.fit, f => v3Cone(f, r) + 0.03);
+    pts.forEach((p, i) => {
+      if (!i) return;
+      const u = p.clone().sub(pts[i - 1]),
+        L = u.length();
+      u.normalize();
+      for (let s = 0.3; s < L - 0.2; s += 0.6) {
+        const c = pts[i - 1].clone().addScaledVector(u, s);
+        if (t.fit.some(f => v3p(...f.at).distanceTo(c) < f.len / 2 + 0.06)) continue;
+        iso.rod(c.clone().addScaledVector(u, -0.012), c.clone().addScaledVector(u, 0.012), R + 0.002, paint, undefined, 24);
+      }
+    });
+    iso.done();
+  }
+  const fit = part('fit');
+  for (const f of t.fit) {
+    const one = new T.Group();
+    one.userData = {fit: f};
+    fit.add(one);
+    const q = v3Kit(one);
+    v3Fit(q, f, r, mid);
+    q.done();
+  }
 }
-/** Опоры: подвес — тяга к перекрытию, кронштейн — к стене, стойка — на пол. */
+/** Опоры: подвес — тяги к перекрытию, кронштейн — к стене, стойка — на пол. */
 function v3Holds(list, r) {
-  const T = V3.T,
-    g = new T.Group(),
-    m = v3Mat(0x7d8288, {metal: 0.4});
-  g.name = 'hold';
-  V3.root.add(g);
+  const all = new V3.T.Group();
+  all.name = 'hold';
+  V3.root.add(all);
+  V3.holds = all;
   for (const h of list) {
-    const [x, y, z] = h.at,
-      R = h.od / 2000,
-      c = v3p(x, y, z),
-      u = [new T.Vector3(1, 0, 0), new T.Vector3(0, 0, -1), new T.Vector3(0, 1, 0)][h.axis];
-    v3Rod(c.clone().addScaledVector(u, -0.015), c.clone().addScaledVector(u, 0.015), R + 0.006, m, g);
-    if (h.kind === 'hang') v3Rod(v3p(x, y, z + R), v3p(x, y, r.h), 0.005, m, g);
-    else if (h.kind === 'floor') v3Rod(v3p(x, y, 0), v3p(x, y, z - R), 0.02, m, g);
-    else {
-      const to = [
-        [x, [0, y]],
-        [y, [x, 0]],
-        [r.l - x, [r.l, y]],
-        [r.b - y, [x, r.b]],
-      ].sort((a, b) => a[0] - b[0])[0][1];
-      v3Rod(v3p(x, y, z - R - 0.01), v3p(...to, z - R - 0.01), 0.014, m, g);
-    }
+    const g = new V3.T.Group(),
+      k = v3Kit(g);
+    g.userData = {hold: h};
+    v3Hold(k, h, r);
+    k.done();
+    all.add(g);
   }
 }
 function v3Zones(list) {
@@ -358,44 +381,12 @@ function v3Zones(list) {
   } of list)
     v3Mesh(new T.BoxGeometry(x1 - x0, 2, y1 - y0), m, v3p((x0 + x1) / 2, (y0 + y1) / 2, 1), g);
 }
-/** Арматура на трубе: корпус с фланцами, привод у регулирующих, мембрана у РДД, рукоятка у кранов. */
-function v3Fit(f, to) {
-  const T = V3.T,
-    R = f.od / 2000,
-    L = f.len / 2,
-    u = [new T.Vector3(1, 0, 0), new T.Vector3(0, 0, -1), new T.Vector3(0, 1, 0)][f.axis],
-    c = v3p(...f.at),
-    up = f.axis === 2 ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 1, 0);
-  const body = v3Mat(f.tight ? 0xc0392b : {valve: 0xe8731a, rdd: 0x8a5a00}[f.kind] || 0x4a4f55),
-    face = Math.min(0.02, L * 0.3), // толщина фланца
-    g = new T.Group();
-  g.userData = {fit: f};
-  to.add(g);
-  const at = k => c.clone().addScaledVector(u, k);
-  v3Rod(at(-L), at(L), R * 1.15, body, g);
-  if (L > 0.03) v3Rod(at(-L * 0.45), at(L * 0.45), R * 1.5 + 0.004, body, g);
-  for (const s of [-1, 1]) v3Rod(at(s * L), at(s * (L - face)), R * 1.75 + 0.006, body, g);
-  const over = k => c.clone().addScaledVector(up, k);
-  if (f.kind === 'valve') {
-    v3Rod(over(0), over(R + 0.09), 0.012, body, g);
-    v3Rod(over(R + 0.07), over(R + 0.2), 0.04, v3Mat(0xdadcdf), g);
-  } else if (f.kind === 'rdd') {
-    v3Rod(over(0), over(R + 0.12), 0.014, body, g);
-    v3Rod(over(R + 0.08), over(R + 0.12), 0.1, v3Mat(0xdadcdf), g);
-  } else if (f.block === 'ITP_KRAN_SHAR') {
-    v3Rod(over(0), over(R + 0.04), 0.007, body, g);
-    v3Rod(over(R + 0.04), over(R + 0.04).addScaledVector(u, 0.09), 0.007, v3Mat(0xb5473a), g);
-  } else if (f.block === 'ITP_RASHODOMER' || f.block === 'ITP_VODOSCHETCHIK') {
-    v3Rod(over(0), over(R + 0.11), 0.035, v3Mat(0x2f5fa8), g);
-  } else if (f.block === 'ITP_FILTR' || f.block === 'ITP_GRYAZEVIK') {
-    v3Rod(over(0), over(-R - 0.09), R * 0.9, body, g);
-  }
-}
-
 /* ---------- показ ---------- */
 function v3Draw() {
   if (!V3.r || !V3.root) return;
   V3.scene.background = new V3.T.Color(getComputedStyle(document.body).backgroundColor);
+  // дверь, как и стена, снаружи не видна
+  for (const g of V3.doors) g.visible = g.userData.look.dot(V3.cam.position.clone().sub(g.position)) < 0;
   V3.r.render(V3.scene, V3.cam);
   const box = $('#v3lab');
   if (!box) return;
@@ -403,7 +394,7 @@ function v3Draw() {
     W = el.clientWidth,
     H = el.clientHeight,
     full = v3opt().dim;
-  const put = [...V3.labels.map(x => ({...x, html: full ? x.full : x.html})), ...(V3.size || [])];
+  const put = [...V3.labels.map(x => ({...x, html: full ? x.full : x.html})), ...(V3.size || []), ...(V3.tip || [])];
   box.innerHTML = put
     .map(x => {
       const p = x.at.clone().project(V3.cam);
@@ -483,36 +474,50 @@ function v3Size(it) {
   V3.dims.add(box);
 }
 
-function v3Pick(e) {
-  const T = V3.T,
-    b = V3.r.domElement.getBoundingClientRect(),
-    ray = new T.Raycaster();
-  ray.setFromCamera(new T.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2), V3.cam);
+/** Что под указателем: {item | tube, fit | hold, point, group}. */
+function v3Hit(e) {
   const seen = x => {
     for (let o = x; o; o = o.parent) if (!o.visible) return false;
     return true;
   };
   // рама узла ввода прозрачна: сначала то, что за ней
-  const hits = ray.intersectObjects(V3.pick, true).filter(h => h.object.isMesh && seen(h.object)),
+  const hits = mvRay(e)
+      .intersectObjects([...V3.pick, V3.holds], true)
+      .filter(h => h.object.isMesh && seen(h.object)),
     hit = hits.find(h => !h.object.material.transparent) || hits[0];
   let o = hit?.object,
     fit = null;
-  while (o && !o.userData.item && !o.userData.tube) {
+  while (o && !o.userData.item && !o.userData.tube && !o.userData.hold) {
     fit ||= o.userData.fit;
     o = o.parent;
   }
-  v3Select(o ? {...o.userData, fit} : null);
+  return o ? {...o.userData, fit, point: hit.point, group: o} : null;
+}
+function v3Pick(e) {
+  if (!V3.root || !V3.pick.length) return;
+  const h = v3Hit(e);
+  if (h?.tube) h.seg = h.tube.spare ? null : mvFind(h.tube, [h.point.x, -h.point.z, h.point.y]);
+  v3Select(h);
 }
 function v3Select(sel) {
   V3.sel = sel;
   v3Size(sel?.item);
+  mvGhost(sel?.seg ? [sel.seg.a, sel.seg.b] : null, sel?.tube?.od, 'mark');
   const c = $('#v3card');
   if (c) {
     c.hidden = !sel;
-    c.innerHTML = !sel ? '' : sel.item ? v3ItemCard(sel.item) : v3TubeCard(sel.tube, sel.fit);
+    c.innerHTML = !sel ? '' : sel.item ? v3ItemCard(sel.item) : sel.hold ? v3HoldCard(sel.hold) : v3TubeCard(sel.tube, sel.fit);
     v3Bind();
   }
   v3Draw();
+}
+function v3HoldCard(h) {
+  const t = V3.data.tubes.find(x => x.id === h.run);
+  return `<button class="x" data-v3x aria-label="Закрыть">×</button><h3>${V3_HOLD[h.kind]}</h3>${v3Rows([
+    ['Труба', t ? `${esc(t.code)} DN ${t.dn}` : ''],
+    ['Диаметр хомута', `${plain(h.pipe, 1)} мм`],
+    ['Нагрузка', `${fmt(h.load, 1)} кг`],
+  ])}<p>${h.tight ? 'Свободного места не нашлось — показана условно.' : 'Место и вид опоры программа выбирает сама; шаг — по СП 73.13330.2016, табл. 2.'} Нагрузка — труба с водой и изоляцией, без арматуры.</p>`;
 }
 const v3Rows = L =>
   L.filter(x => x[1])
@@ -525,7 +530,7 @@ function v3ItemCard(it) {
     ['Габариты L×B×H', `${mm(it.l)}×${mm(it.b)}×${mm(it.h)} мм`],
     ['Один насос', it.count === 2 ? `${mm(it.l)}×${mm(it.one)}×${mm(it.h)} мм` : ''],
     ['Масса', it.mass ? `${plain(it.mass, 0)} кг${it.count === 2 ? ' (один)' : ''}` : ''],
-  ])}<p>${esc(it.note)}</p><button class="btn sm" data-v3near>Приблизить</button>`;
+  ])}<p>${esc(it.note)}</p>${mvFields(V3.sel)}<button class="btn sm" data-v3near>Приблизить</button>`;
 }
 function v3TubeCard(t, f) {
   const x = S.gen.pipes?.rows.find(r => r.id === t.id);
@@ -539,7 +544,7 @@ function v3TubeCard(t, f) {
     ['Расход', x?.g ? `${fmt(x.g, 2)} т/ч` : ''],
     ['Скорость', x?.v ? `${fmt(x.v, 2)} м/с` : ''],
     ['Потери', x?.dp ? `${fmt(x.dp, 2)} кПа` : ''],
-  ])}<p>${t.tank ? 'Подводка к расширительному баку. DN — допущение: уточните по штуцеру бака. В спецификацию труб не входит.' : t.spare ? 'Ветвь ко второму насосу, место условное.' : 'Отметка — от пола, трасса предварительная.'}</p>${!t.spare && x ? '<button class="btn sm" data-v3run>Показать на схеме</button>' : ''}`;
+  ])}<p>${t.tank ? 'Подводка к расширительному баку. DN — допущение: уточните по штуцеру бака. В спецификацию труб не входит.' : t.spare ? 'Ветвь ко второму насосу, место условное.' : 'Отметка — от пола, трасса предварительная.'}</p>${mvFields(V3.sel)}${!t.spare && x ? '<button class="btn sm" data-v3run>Показать на схеме</button>' : ''}`;
 }
 
 function v3Bind() {
@@ -551,6 +556,7 @@ function v3Bind() {
   b.querySelectorAll('[data-v3o]').forEach(x => {
     x.onchange = () => {
       v3opt()[x.dataset.v3o] = x.checked;
+      if (x.dataset.v3o === 'fit') return v3Build(); // без арматуры труба сплошная
       v3Options();
       v3Draw();
     };
@@ -559,12 +565,23 @@ function v3Bind() {
     c = b.querySelector('[data-v3x]'),
     r = b.querySelector('[data-v3run]');
   f.onclick = () => v3Full(!v3opt().full);
+  const on = b.querySelector('[data-mvon]'),
+    all = b.querySelector('[data-mvall]');
+  on.onclick = () => {
+    const now = (v3opt().move = !v3opt().move);
+    on.classList.toggle('pri', now);
+    on.setAttribute('aria-pressed', now);
+    $('#v3host').classList.toggle('moving', now);
+  };
+  $('#v3host').classList.toggle('moving', !!v3opt().move);
+  if (all) all.onclick = mvAutoAll;
+  if (V3.sel && !$('#v3card').hidden) mvBindCard($('#v3card'));
   const nr = b.querySelector('[data-v3near]');
   if (nr) nr.onclick = () => v3Near(V3.sel.item);
   b.querySelectorAll('[data-v3tube]').forEach(x => {
     x.onclick = () => {
       const tube = S.gen.scene.tubes.find(t => t.id === +x.dataset.v3tube && !t.spare);
-      if (tube) v3Select({tube});
+      if (tube) v3Select({tube, seg: null});
     };
   });
   if (c) c.onclick = () => v3Select(null);
