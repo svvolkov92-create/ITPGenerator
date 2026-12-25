@@ -10,7 +10,7 @@ from typing import Any
 
 import numpy as np
 
-from . import album, fontmetrics, piping, pressures, reducers, roomplan, routing, signals
+from . import album, fontmetrics, holders, piping, pressures, reducers, roomplan, routing, scene3d, signals
 from .analysis import Analysis, analyse
 from .calcparams import Hydro, f
 from .drawing import Drawing, InsertP, PolyP, TextP
@@ -76,6 +76,7 @@ class Sheet:
     net: Network | None = None                                 # участки труб с расходом и температурой (network.py)
     run_dn: dict[int, str] = field(default_factory=dict)        # участок → «DN …» по подобранной арматуре
     plan: roomplan.Plan | None = None                          # план помещения (roomplan.py)
+    scene: dict | None = None                                  # помещение в 3D: трубы, арматура, опоры (scene3d.py)
     press: pressures.Pressures | None = None                  # давления по элементам (pressures.py)
     pipes: piping.Piping | None = None                        # длины, потери, изоляция труб (piping.py)
     rows: int = 1                                              # раскладка: 1, 2 (ГВС — вторым рядом) или COMPACT
@@ -287,6 +288,9 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
             t.text = pos_by_key.get(t.meta["pos_of"], "")
     for it in sheet.plan.items if sheet.plan else []:
         it.pos = pos_by_key.get(it.eq_key, "")
+    if sheet.plan:
+        sheet.scene = scene3d.scene(sheet.plan, sheet.pipes, root, model.equipment)
+        sheet.spec += holders.spec_rows(sheet.scene, sheet.plan.room, len(sheet.spec))
     # шаг 9: выноски
     sheet.leaders = place_leaders(sheet.d, man, _obstacles(sheet), sheet.warnings, model.scheme.shifts)
     # лист: формат ГОСТ 2.301, рамка и основная надпись (ГОСТ Р 21.101, форма 3)

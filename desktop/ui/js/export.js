@@ -380,6 +380,10 @@ function bindPage10(pg) {
   pg.querySelectorAll('[data-exp1]').forEach(b => {
     b.onclick = doExport;
   });
+  pg.querySelectorAll('[data-spf]').forEach(b => {
+    b.onclick = () => doSpec(b.dataset.spf);
+  });
+  if (q('[data-sprev]')) q('[data-sprev]').onclick = () => TAURI.opener.revealItemInDir(S.specRes.path).catch(e => toast(String(e)));
   pg.querySelectorAll('[data-ol1]').forEach(b => {
     b.onclick = doQuestionnaires;
   });

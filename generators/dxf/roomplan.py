@@ -342,9 +342,10 @@ def scale_of(plan: Plan, w: float, h: float) -> int:
 
 
 def draw(plan: Plan, x0: float, y0: float, scale: int,
-         pipes: list[tuple[list[tuple[float, float]], str, str]] | None = None) -> Drawing:
+         pipes: list[tuple[list[tuple[float, float]], str, str]] | None = None,
+         holds: list[dict] | None = None) -> Drawing:
     """План в миллиметрах листа; (x0, y0) — левый нижний внутренний угол помещения.
-    pipes — трассы труб: точки в метрах, слой, подпись."""
+    pipes — трассы труб: точки в метрах, слой, подпись; holds — опоры сцены."""
     d, room, k = Drawing(), plan.room, 1000 / scale
     main, thin, txt = "ITP_FORMAT", "ITP_FORMAT_THIN", "ITP_TEXT"
 
@@ -435,6 +436,13 @@ def draw(plan: Plan, x0: float, y0: float, scale: int,
         if not any(place.overlaps(q, 0.0) for q in boxes):
             boxes.append(place)
             text(label, cx, cy, 2.5, "MC", 90 if vert else 0)
+    for h in holds or []:                                  # знаки опор — одного размера на листе в любом масштабе
+        (ax, ay), mark = P(*h["at"][:2]), 0.8
+        n_ = {"floor": 4, "wall": 3}.get(h["kind"], 12)
+        turn = {4: math.pi / 4, 3: math.pi / 2}.get(n_, 0.0)
+        d.polys.append(PolyP([(round(ax + mark * math.cos(turn + 2 * math.pi * t / n_), 3),
+                               round(ay + mark * math.sin(turn + 2 * math.pi * t / n_), 3)) for t in range(n_ + 1)],
+                             main, "plan"))
     # размеры: габарит помещения
     for horiz in (True, False):
         L = room.l if horiz else room.b

@@ -168,6 +168,7 @@ function touch(redraw = false, why = '') {
   S.dirty = true;
   S.exportRes = null;
   S.olRes = null;
+  S.specRes = null;
   scheduleGen();
   if (redraw) renderPage();
   renderChrome();

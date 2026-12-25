@@ -10,7 +10,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from . import heatgain, roomplan
+from . import heatgain, holders, roomplan
 from .calcparams import G_ACC, MPA_PER_M, dn_for, f, m3h, num
 from .report import Docx
 
@@ -31,6 +31,7 @@ class Table:
     rows: list[tuple[str, list[str]]]                 # (ключ строки, ячейки)
     widths: list[int]
     note: str = ""
+    watch: bool = True                                # сравнивать с прошлой выдачей
 
 
 @dataclass
@@ -42,7 +43,7 @@ class Task:
     def rows(self) -> dict[str, dict]:
         """Плоский снимок для сравнения версий: ключ → название строки и значения."""
         return {k: {"name": cells[0], "table": t.title, "cells": dict(zip(t.head[1:], cells[1:], strict=True))}
-                for t in self.tables for k, cells in t.rows}
+                for t in self.tables if t.watch for k, cells in t.rows}
 
 
 def _groups(sheet: Any, block: str) -> list[tuple[str, list[Any]]]:
@@ -315,6 +316,24 @@ def _ar(sheet: Any) -> Task:
     t.tables.append(Table("Итого", ["Показатель", "Значение"],
                           [("sum.mass", ["Масса оборудования с известной массой, кг", f(total, 0)]),
                            ("sum.unknown", ["Позиций без массы", str(unknown)])], [6500, 3000]))
+    holds = sheet.scene["supports"] if sheet.scene else []
+    if holds:
+        t.tables.append(Table("Крепление трубопроводов: нагрузки", [
+            "Конструкция", "Точек", "Наибольшая на точку, кН", "Всего, кН", "В среднем, кПа"],
+            holders.by_structure(holds, plan.room), [3000, 1200, 2000, 1500, 1800],
+            "Нагрузки нормативные: трубы с водой, изоляция, арматура; стояки отнесены к ближайшей опоре. Коэффициенты "
+            "надёжности принимает раздел КР. У подвеса на двух тягах нагрузка на точку делится пополам. Масса "
+            "арматуры до подбора — наибольшая по каталогам того же вида и DN, чего в каталогах нет — принята. Не "
+            "учтены масса самих креплений, температурные усилия и вибрация. Трубы внутри рам узла ввода и подпитки "
+            "опираются на раму."))
+        t.tables.append(Table("Крепление трубопроводов: места", [
+            "№", "Конструкция", "Крепление", "Труба", "X, м", "Y, м", "Отметка оси, м", "Нагрузка, кН"],
+            holders.points(holds, plan.room), [600, 1800, 1900, 1400, 850, 850, 1200, 1200],
+            "X и Y — от левого нижнего угла помещения на плане ИТП, отметка — от чистого пола. Места предварительные."
+            + (" * — свободного места для опоры не нашлось, показана условно." if any(s["tight"] for s in holds)
+               else ""), watch=False))
+        t.notes.append("Предусмотреть несущую способность перекрытия, стен и пола в местах крепления трубопроводов; "
+                       "перегородки, которые не держат кронштейны, указать в ответе — трубы будут закреплены иначе.")
     heavy = max(((it.mass or 0, it.name) for it in items), default=(0, ""))
     if heavy[0] > 36:
         lift = next(name for lim, name in LIFT if heavy[0] <= lim)

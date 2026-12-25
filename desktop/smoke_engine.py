@@ -39,6 +39,10 @@ with tempfile.TemporaryDirectory() as d:
     for k in ("dxf", "xlsx", "checks"):
         assert Path(out[k]).stat().st_size > 0, k
     print("export ok", out["checks_ok"])
+    for kind in ("docx", "xlsx"):
+        sp = call("spec_file", model=model, path=str(Path(d) / "Спецификация"), kind=kind)
+        assert sp["path"].endswith(kind) and Path(sp["path"]).stat().st_size > 0
+    print("spec_file ok", sp["count"])
     ol = call("questionnaires", model=model, path=str(Path(d) / "Опросные листы.xlsx"))
     assert Path(ol["path"]).stat().st_size > 0 and ol["count"] > 0
     print("questionnaires ok", ol["count"])

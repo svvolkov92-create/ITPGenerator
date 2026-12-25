@@ -328,6 +328,17 @@ def test_pipe_moves_on_the_plan(app):
     assert app.js("() => S.gen.scene.tubes.filter(t => t.manual).length") == 0
 
 
+def test_specification_is_saved_to_word_and_excel(app, tmp_path):
+    app.change(ROOM)
+    app.step("docs")
+    assert "Опоры и крепления" in app.p.inner_text(".tw[data-eng]")
+    for kind in ("docx", "xlsx"):
+        app.js("p => { askPath = async (n, ext) => `${p}/${n}.${ext}` }", str(tmp_path))
+        app.p.locator(f"[data-spf='{kind}']").first.click()
+        app.p.wait_for_function("k => S.specRes && S.specRes.path.endsWith(k)", arg=kind)
+    assert {p.suffix for p in tmp_path.iterdir()} == {".docx", ".xlsx"}
+
+
 def test_hydraulics_offers_and_applies_a_fix(app):
     app.change(ROOM + "; D().tu.p1 = [0.32, 0.25, 0.4]; D().tu.p2 = [0.1, 0.1, 0.1]")
     app.step("pipes")

@@ -23,7 +23,6 @@ from generators.dxf import (
     pumpselect,
     reducers,
     roomplan,
-    scene3d,
     tasks,
     valveselect,
 )
@@ -41,7 +40,7 @@ from generators.dxf.model import ProjectModel
 from generators.dxf.pickmap import movables, pick_map, spec_rows
 from generators.dxf.questionnaire import pending, write_questionnaires
 from generators.dxf.report import write_report
-from generators.dxf.spec import write_xlsx
+from generators.dxf.spec import write_docx, write_xlsx
 from generators.dxf.svgview import LAYER_GROUPS, render_svg
 
 from . import VERSION, update, userlib
@@ -136,7 +135,7 @@ class Engine:
             "pick": pick_map(sheet),
             "movable": movables(sheet),
             "room": roomplan.as_dict(plan) if plan else None,
-            "scene": scene3d.scene(plan, sheet.pipes, sheet.man.path.parent.parent, sheet.model.equipment),
+            "scene": sheet.scene,
             "pipes": piping.as_dict(sheet.pipes, sheet.hydro) if sheet.pipes and sheet.hydro else None,
             "press": pressures.as_dict(sheet.press, sheet.pipes, sheet.hydro, reducers.places(sheet.all, self.manifest))
             if sheet.press and sheet.pipes and sheet.hydro else None,
@@ -220,11 +219,24 @@ class Engine:
         build_doc(sheet, self.lib_dxf, album=True).saveas(dxf)
         stem = dxf.with_suffix("")
         xlsx = Path(f"{stem} спецификация.xlsx")
-        write_xlsx(sheet.spec, xlsx, m, self.manifest.version)
+        write_xlsx(sheet.spec, xlsx, m, VERSION)
         pr = run_checks(sheet, dxf)
         save_protocol(pr, Path(f"{stem} проверки"))
         return {"dxf": str(dxf), "xlsx": str(xlsx), "checks": f"{stem} проверки.checks.txt",
                 "checks_ok": pr.ok, "folder": str(dxf.parent)}
+
+    def spec_file(self, model: dict, path: str, kind: str) -> dict:
+        """Только спецификация: kind — docx (Word) или xlsx (Excel)."""
+        if kind not in ("docx", "xlsx"):
+            raise UserError("Спецификация выгружается в Word или Excel.", "format")
+        m = _model(model)
+        sheet = self._sheet(m)
+        out = Path(path)
+        if out.suffix.lower() != f".{kind}":
+            out = out.with_name(f"{out.name}.{kind}")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        (write_docx if kind == "docx" else write_xlsx)(sheet.spec, out, m, VERSION)
+        return {"path": str(out), "folder": str(out.parent), "count": len(sheet.spec)}
 
     def questionnaires(self, model: dict, path: str) -> dict:
         """Опросные листы производителям по позициям без данных подбора — один файл XLSX."""
@@ -319,8 +331,9 @@ class Engine:
             files.append(str(dxf))
         if "spec" not in off:
             xlsx = base / f"{code} спецификация.xlsx"
-            write_xlsx(sheet.spec, xlsx, m, self.manifest.version)
+            write_xlsx(sheet.spec, xlsx, m, VERSION)
             files.append(str(xlsx))
+            files.append(str(write_docx(sheet.spec, xlsx.with_suffix(".docx"), m, VERSION)))
         pr = run_checks(sheet, dxf if "scheme" not in off else None)
         if "scheme" not in off:
             save_protocol(pr, base / f"{code} проверки")
@@ -478,6 +491,7 @@ class Engine:
         args = req.get("args") or {}
         commands: dict[str, Callable[..., dict]] = {"ping": self.ping, "generate": self.generate,
                                                     "export": self.export, "save": self.save, "open": self.open,
+                                                    "spec_file": self.spec_file,
                                                     "questionnaires": self.questionnaires,
                                                     "import_questionnaires": self.import_questionnaires,
                                                     "render": self.render, "page": self.page,

@@ -219,6 +219,19 @@ async function doExport() {
     toast('Экспорт не выполнен: ' + e.message, 6000);
   }
 }
+/** Только спецификация: Word или Excel. */
+async function doSpec(kind) {
+  if (S.gen.state !== 'ok') return toast('Спецификация строится по собранной схеме — сначала устраните ошибку схемы', 5000);
+  const path = await askPath(baseName('спецификация'), kind, kind === 'docx' ? 'Документ Word' : 'Книга Excel');
+  if (!path) return;
+  try {
+    S.specRes = await call('spec_file', {model: toModel(), path, kind});
+    toast(`Спецификация готова: позиций ${S.specRes.count}`);
+    if (S.step === 'docs') renderPage();
+  } catch (e) {
+    toast('Спецификация не выгружена: ' + e.message, 7000);
+  }
+}
 async function doQuestionnaires() {
   const path = await askPath(baseName('опросные листы'), 'xlsx', 'Книга Excel');
   if (!path) return;

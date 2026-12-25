@@ -155,7 +155,64 @@ def build_spec(d: Drawing, man: Manifest) -> list[SpecRow]:
     return rows
 
 
-def write_xlsx(rows: list[SpecRow], path: Path, model: ProjectModel, lib_version: str) -> None:
+HEAD = ("Поз.", "Наименование и техническая характеристика",
+        "Тип, марка, обозначение документа, опросного листа", "Код продукции", "Поставщик", "Ед. измерения", "Кол.",
+        "Масса 1 ед., кг", "Примечание")                       # ГОСТ 21.110, форма 1
+FOOTNOTE = ("Технические характеристики без марки — по предварительному расчёту, уточняются при подборе оборудования.")
+
+
+def lines(rows: list[SpecRow]) -> list[tuple[str, list[Any]]]:
+    """Строки таблицы для Word и Excel: («section» или «row», девять граф)."""
+    out: list[tuple[str, list[Any]]] = []
+    section = None
+    for r in rows:
+        if r.section != section:
+            section = r.section
+            out.append(("section", ["", section, "", "", "", "", "", "", ""]))
+        note = r.note or {"none": f"нет данных подбора — опросный лист ОЛ-{r.pos}",
+                          "pre": "по предварительному расчёту" if r.block else ""}.get(r.status, "")
+        out.append(("row", [r.pos, r.name, r.marka, r.code, r.vendor, r.unit, r.qty, r.mass, note]))
+    for name, sect in RESERVED:
+        if not any(r.section == sect and not r.block for r in rows):
+            out.append(("section", ["", name, "", "", "", "", "", "", ""]))
+            out.append(("row", ["", "длины участков не заданы (шаг «Гидравлика») — заполняет проектировщик",
+                                "", "", "", "", "", "", ""]))
+    return out
+
+
+def write_docx(rows: list[SpecRow], path: Path, model: ProjectModel, version: str) -> Path:
+    """Спецификация DOCX на листах А3 по форме 1 ГОСТ 21.110; шапка повторяется на каждом листе."""
+    from .report import Docx
+
+    p = model.project
+    d = Docx(landscape_a3=True, footer=f"{p.code} · Спецификация оборудования, изделий и материалов")
+    d.p("Спецификация оборудования, изделий и материалов", bold=True, center=True, size=28)
+    d.p(f"{p.code} · {p.object} · Индивидуальный тепловой пункт", center=True)
+    d.p(f"{p.organization} · стадия {p.stage} · версия проекта {model.version}", center=True, size=18)
+    data = lines(rows)
+    d.table([list(HEAD), *(cells for _, cells in data)], [round(w * 56.69) for w in DOC_WIDTHS], center=(0, 5, 6, 7),
+            bold=frozenset(n for n, (kind, _) in enumerate(data, 1) if kind == "section"))
+    d.p(FOOTNOTE, size=18)
+    sg = p.signatures
+    d.table([[role, sg.get(role, ""), "", ""] for role in ("Разраб.", "Пров.", "ГИП", "Н. контр.")],
+            [1700, 3000, 2000, 1500], header=False)
+    d.p(f"ИТП-Конструктор {version}", size=16, italic=True)
+    d.save(path)
+    return path
+
+
+DOC_WIDTHS = (15, 125, 55, 35, 45, 20, 20, 25, 50)              # графы, мм: примечание шире, чем в форме 1
+
+
+def _number(v: Any) -> Any:
+    """Масса числом, если это число: в Excel по ней считают."""
+    try:
+        return float(str(v).replace(",", "."))
+    except ValueError:
+        return v
+
+
+def write_xlsx(rows: list[SpecRow], path: Path, model: ProjectModel, version: str) -> None:
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Border, Font, Side
 
@@ -164,47 +221,45 @@ def write_xlsx(rows: list[SpecRow], path: Path, model: ProjectModel, lib_version
     ws.title = "Спецификация"
     thin = Side(style="thin")
     border = Border(left=thin, right=thin, top=thin, bottom=thin)
-    head = ["Поз.", "Наименование и техническая характеристика",
-            "Тип, марка оборудования. Обозначение документа, опросного листа",
-            "Код оборудования, изделия, материала", "Завод-изготовитель", "Единица измерения",
-            "Количество", "Масса единицы, кг", "Примечание"]
     widths = [7, 60, 30, 16, 22, 10, 10, 10, 22]
-    ws.append([f"{model.project.code} · {model.project.object} · версия проекта: {model.version} · "
-               f"ITP_UGO {lib_version} · сформировано генератором (прототип)"])
-    ws.append(head)
+    ws.append([f"{model.project.code} · {model.project.object} · ИТП · версия проекта {model.version} · "
+               f"ИТП-Конструктор {version}"])
+    ws["A1"].font = Font(bold=True, size=12)
+    ws.append(HEAD)
     ws.append(list(range(1, 10)))
     for c, w in enumerate(widths, 1):
         ws.column_dimensions[chr(64 + c)].width = w
-    section = None
-    for r in rows:
-        if r.section != section:
-            section = r.section
-            ws.append(["", section])
+    for kind, cells in lines(rows):
+        ws.append([*cells[:7], _number(cells[7]), cells[8]])
+        if kind == "section":
             ws.cell(ws.max_row, 2).font = Font(bold=True, underline="single")
-        note = r.note or {"none": f"нет данных подбора — опросный лист ОЛ-{r.pos}",
-                          "pre": "по предварительному расчёту"}.get(r.status, "")
-        ws.append([r.pos, r.name, r.marka, r.code, r.vendor, r.unit, r.qty, r.mass, note])
-    for name, sect in RESERVED:
-        if any(r.section == sect and not r.block for r in rows):
-            continue
-        ws.append(["", name])
-        ws.cell(ws.max_row, 2).font = Font(bold=True, underline="single")
-        ws.append(["", "длины участков не заданы (шаг «Гидравлика») — заполняет проектировщик"])
     for row in ws.iter_rows(min_row=2, max_row=ws.max_row, max_col=9):
         for cell in row:
             cell.border = border
             cell.alignment = Alignment(wrap_text=True, vertical="top",
                                        horizontal="center" if cell.column in (1, 6, 7, 8) else "left")
-    for cell in ws[2]:
-        cell.font = Font(bold=True)
+    for row in ws.iter_rows(min_row=1, max_row=ws.max_row, max_col=9):
+        for cell in row:
+            cell.font = Font(name="Arial", size=12 if cell.row == 1 else 10, underline=cell.font.underline,
+                             bold=cell.font.bold or cell.row == 2)
+            if cell.row in (2, 3):
+                cell.alignment = Alignment(wrap_text=True, vertical="center", horizontal="center")
     ws.freeze_panes = "A4"
+    _print(ws, "2:3")
     ws.append([])
-    ws.append(["", "Технические характеристики без марки — по предварительному расчёту «ИТП-Конструктор», "
-                   "уточняются при подборе оборудования. Расчётные параметры позиций — на листе "
-                   "«Расчётные параметры»."])
+    ws.append(["", FOOTNOTE + " Расчётные параметры позиций — на листе «Расчётные параметры»."])
     ws.cell(ws.max_row, 2).alignment = Alignment(wrap_text=True, vertical="top")
     _calc_sheet(wb, rows)
     wb.save(path)
+
+
+def _print(ws: Any, head: str) -> None:
+    """Печать на А3 по ширине листа, шапка — на каждой странице."""
+    ws.page_setup.orientation, ws.page_setup.paperSize = "landscape", 8
+    ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.print_title_rows = head
+    ws.oddFooter.right.text = "Лист &P из &N"
 
 
 STATUS_TEXT = {"ok": "подобрано", "pre": "предварительно", "none": "нет данных"}
@@ -251,3 +306,4 @@ def _calc_sheet(wb, rows: list[SpecRow]) -> None:
             ws.append(["", "", "", "", "", "Внимание", w])
             ws.cell(ws.max_row, 7).font = Font(color="C0392B")
     ws.freeze_panes = "A3"
+    _print(ws, "2:2")

@@ -27,7 +27,8 @@ CONNECTION = {"auto": "независимое", "independent": "независи
 
 # ---------------------------------------------------------------------- DOCX
 class Docx:
-    def __init__(self) -> None:
+    def __init__(self, landscape_a3: bool = False, footer: str = "") -> None:
+        self.wide, self.footer = landscape_a3, footer         # footer — подпись внизу листа с его номером
         self.body: list[str] = []
         self.images: list[bytes] = []
 
@@ -63,17 +64,22 @@ class Docx:
     def h(self, text: str, level: int = 1) -> None:
         self.p(text, f"Heading{level}")
 
-    def table(self, rows: list[list[Any]], widths: list[int], header: bool = True) -> None:
+    def table(self, rows: list[list[Any]], widths: list[int], header: bool = True,
+              center: tuple[int, ...] = (), bold: frozenset[int] = frozenset()) -> None:
+        """center — графы по центру, bold — номера строк полужирным."""
         grid = "".join(f'<w:gridCol w:w="{w}"/>' for w in widths)
         shd = '<w:shd w:val="clear" w:color="auto" w:fill="EDEDED"/>'
-        trs = []
+        mid, trs = '<w:jc w:val="center"/>', []
         for i, row in enumerate(rows):
             tcs = "".join(
                 f'<w:tc><w:tcPr><w:tcW w:w="{widths[j]}" w:type="dxa"/>'
                 f'{shd if header and i == 0 else ""}</w:tcPr>'
-                f'<w:p><w:pPr><w:spacing w:after="0"/></w:pPr>{self._run(c, bold=header and i == 0, size=18)}</w:p></w:tc>'
+                f'<w:p><w:pPr>{"<w:keepNext/>" if i in bold else ""}<w:spacing w:after="0"/>'
+                f'{mid if j in center or center and header and i == 0 else ""}</w:pPr>'
+                f'{self._run(c, bold=header and i == 0 or i in bold, size=18)}</w:p></w:tc>'
                 for j, c in enumerate(row))
-            trs.append(f"<w:tr>{'<w:trPr><w:tblHeader/></w:trPr>' if header and i == 0 else ''}{tcs}</w:tr>")
+            head = "<w:tblHeader/>" if header and i == 0 else ""
+            trs.append(f"<w:tr><w:trPr><w:cantSplit/>{head}</w:trPr>{tcs}</w:tr>")
         self.body.append(f'<w:tbl><w:tblPr><w:tblStyle w:val="Grid"/><w:tblW w:w="{sum(widths)}" w:type="dxa"/>'
                          f'</w:tblPr><w:tblGrid>{grid}</w:tblGrid>{"".join(trs)}</w:tbl>')
         self.p()
@@ -82,8 +88,21 @@ class Docx:
         ns = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
               'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
               'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"')
-        sect = ('<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" '
-                'w:left="1701" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr>')
+        page = ('<w:pgSz w:w="23811" w:h="16838" w:orient="landscape"/><w:pgMar w:top="567" w:right="425" '
+                'w:bottom="794" w:left="1134" w:header="284" w:footer="340" w:gutter="0"/>') if self.wide else (
+            '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" '
+            'w:left="1701" w:header="709" w:footer="709" w:gutter="0"/>')
+        ref = '<w:footerReference w:type="default" r:id="rIdFoot"/>' if self.footer else ""
+        sect = f"<w:sectPr>{ref}{page}</w:sectPr>"
+
+        def number(code: str) -> str:
+            return "".join(f'<w:r>{x}</w:r>' for x in ('<w:fldChar w:fldCharType="begin"/>',
+                                                       f'<w:instrText xml:space="preserve"> {code} </w:instrText>',
+                                                       '<w:fldChar w:fldCharType="separate"/>', "<w:t>1</w:t>",
+                                                       '<w:fldChar w:fldCharType="end"/>'))
+        foot = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr {ns}><w:p><w:pPr><w:jc w:val="right"/>'
+                f'</w:pPr>{self._run(self.footer + " · лист ")}{number("PAGE")}{self._run(" из ")}{number("NUMPAGES")}'
+                '</w:p></w:ftr>')
         document = f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document {ns}><w:body>' \
                    f'{"".join(self.body)}{sect}</w:body></w:document>'
         styles = f'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles {ns}>
@@ -108,6 +127,8 @@ class Docx:
                   '<Default Extension="png" ContentType="image/png"/>'
                   '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.'
                   'wordprocessingml.document.main+xml"/>'
+                  + ('<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.'
+                     'wordprocessingml.footer+xml"/>' if self.footer else "") +
                   '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.'
                   'wordprocessingml.styles+xml"/></Types>')
         rels = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -118,6 +139,8 @@ class Docx:
                     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
                     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/'
                     'styles" Target="styles.xml"/>'
+                    + ('<Relationship Id="rIdFoot" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+                       'relationships/footer" Target="footer1.xml"/>' if self.footer else "")
                     + "".join(f'<Relationship Id="rIdImg{n}" Type="http://schemas.openxmlformats.org/officeDocument/'
                               f'2006/relationships/image" Target="media/img{n}.png"/>'
                               for n in range(1, len(self.images) + 1)) + '</Relationships>')
@@ -128,6 +151,8 @@ class Docx:
             z.writestr("word/document.xml", document)
             z.writestr("word/styles.xml", styles)
             z.writestr("word/_rels/document.xml.rels", doc_rels)
+            if self.footer:
+                z.writestr("word/footer1.xml", foot)
             for n, png in enumerate(self.images, 1):
                 z.writestr(f"word/media/img{n}.png", png)
 

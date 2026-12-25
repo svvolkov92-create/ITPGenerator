@@ -100,12 +100,23 @@ def scene(plan: Plan | None, piping: Piping | None, root: Path | None = None,
                               *((-1, t["pts"], t["od"] / 2000) for t in taps)],
                        [door_zone(plan.room, d) for d in plan.room.doors])
     held = [(p, s) for p, way, done in ways for s in armature.supports(p, way, plan.room, frames, st, done.fits)]
+    hung = [(p, q, kg) for p, way, done in ways for q, kg in armature.lumps(p, way, frames, done.fits, root, eq)]
+    for t in taps:                                                    # подводка к баку: труба вне спецификации
+        host = next((p for p in pipes if p.run.code == t["code"]), None)
+        if host is not None:
+            p = Pipe(host.run, t["move"], t["dn"], *PIPE_OD[t["dn"]])
+            held += [(p, s) for s in armature.supports(p, t["pts"], plan.room, frames, st, own=-1)]
+            hung += [(p, q, kg) for q, kg in armature.lumps(p, t["pts"], frames, [], root, eq)]
+    for p, q, kg in hung:                                             # стояки и арматура — на ближайшую опору трубы
+        near = [s for o, s in held if o is p] or [s for o, s in held if o.run.code == p.run.code]
+        if near:
+            min(near, key=lambda s: math.dist(s.at, q)).load += kg
     loose = {p.run.id: {"run": p.run.id, "text": f"{p.run.code} DN {p.dn}, {p.run.start} → {p.run.end}: опоре нет "
                         "свободного места, показана условно"} for p, s in held if s.tight}
     return {"items": [_item(i, plan) for i in plan.items if i.x is not None],
             "tubes": [*tubes, *taps], "ports": {k: [a, u] for k, (a, u, _) in PORTS.items()},
-            "supports": [{"at": s.at, "axis": s.axis, "kind": s.kind, "od": round(s.od), "pipe": p.od,
-                          "load": round(s.load, 1), "tight": s.tight,
+            "supports": [{"at": s.at, "axis": s.axis, "kind": s.kind, "od": round(s.od), "pipe": p.od, "dn": p.dn,
+                          "code": p.run.code, "load": round(s.load, 1), "tight": s.tight,
                           "run": shows.get(p.run.id, p.run.id)} for p, s in held],
             "zones": [{"key": z.key, "rect": z.rect} for z in plan.zones],
             "tight": tight, "loose": list(loose.values()),

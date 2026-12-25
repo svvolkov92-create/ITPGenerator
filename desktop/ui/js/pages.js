@@ -309,6 +309,7 @@ P.docs = () => {
     <div><section class="card"><h2>${left.length ? 'Обратите внимание' : 'Всё готово'} <small>${ready.length} из ${it.length} готово</small></h2>${left.map(rdRow).join('')}
       <details class="dn"${S.doneOpen ? ' open' : ''}><summary>Готово: ${ready.length}</summary>${ready.map(rdRow).join('')}</details></section></div></div>
   ${repBanner()}
+  ${specBanner()}
   ${docs10()}
   ${blk ? `<div class="banner w"><b>Документы пока не собрать</b><span>${g.state !== 'ok' ? 'Схема не собрана — см. панель схемы.' : 'Есть ошибки в исходных данных — см. «Проверки».'}</span></div>` : ''}
   ${
@@ -324,7 +325,8 @@ P.docs = () => {
     <div class="stat"><div class="sub">Нет данных</div><div style="color:var(--err)">${n('none')}</div><div class="sub">нужен подбор производителя</div></div></div>
   <section class="card"><div class="bar">
     <div class="tabs" role="tablist"><button role="tab" data-tab="spec" class="${S.specTab === 'spec' ? 'on' : ''}">Спецификация</button><button role="tab" data-tab="calc" class="${S.specTab === 'calc' ? 'on' : ''}">Расчётные параметры</button></div>
+    <button class="btn sm" data-spf="docx"${blk ? ' disabled' : ''}>Word…</button><button class="btn sm" data-spf="xlsx"${blk ? ' disabled' : ''}>Excel…</button>
     <span style="flex:1"></span><div class="chips">${F.map(([k, l]) => `<button class="chip ${S.specFilter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div></div>
     <div class="tw" data-eng>${body}</div>
-    <div class="note" style="padding:0 14px 12px">Серая строка под наименованием — расчётные параметры позиции; полностью — на вкладке «Расчётные параметры» и в XLSX на одноимённом листе.</div></section>`;
+    <div class="note" style="padding:0 14px 12px">Серая строка под наименованием — расчётные параметры позиции; полностью — на вкладке «Расчётные параметры» и в Excel на одноимённом листе.</div></section>`;
 };

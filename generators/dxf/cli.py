@@ -32,7 +32,7 @@ def generate(project_path: Path, out_dir: Path, pdf: bool = True, root: Path = R
     stem = safe_name(model.project.code)
     dxf = out_dir / f"{stem}_scheme.dxf"
     write_dxf(sheet, root / "library" / "ITP_UGO_library.dxf", dxf)
-    write_xlsx(sheet.spec, out_dir / f"{stem}_spec.xlsx", model, sheet.man.version)
+    write_xlsx(sheet.spec, out_dir / f"{stem}_spec.xlsx", model, "CLI")
     pr = run_checks(sheet, dxf)
     save_protocol(pr, out_dir / f"{stem}_scheme")
     if pdf:

@@ -74,6 +74,31 @@ def _sizes(root: Path) -> tuple[dict[str, float], dict[tuple[str, int], float]]:
     return by_model, typical
 
 
+@lru_cache(maxsize=4)
+def _masses(root: Path) -> tuple[dict[str, float], dict[tuple[str, int], float]]:
+    data = json.loads((root / "library" / "fittings.json").read_text(encoding="utf-8"))
+    own = json.loads((root / "library" / "valves.json").read_text(encoding="utf-8"))
+    ms = [(s["group"], m) for s in data["series"] for m in s["models"] if m.get("mass") and m.get("dn")]
+    ms += [(g, m) for g in ("valve", "rdd") for m in own[g]["models"] if m.get("mass")]
+    typical: dict[tuple[str, int], float] = {}
+    for g, m in ms:                                          # до подбора — самая тяжёлая из каталога того же DN
+        typical[g, m["dn"]] = max(typical.get((g, m["dn"]), 0.0), m["mass"])
+    return {m["model"]: m["mass"] for _, m in ms}, typical
+
+
+def weight(root: Path, el: El, marka: str) -> float:
+    """Масса элемента на трубе, кг: по модели, а без неё — того же вида и DN; чего в каталогах нет — как обратный
+    клапан (допущение)."""
+    by_model, typical = _masses(root)
+    if marka in by_model:
+        return by_model[marka]
+    group = el.kind if el.kind in ("valve", "rdd") else GROUPS.get(el.block, "")
+    if group not in {g for g, _ in typical}:
+        group = "check"
+    near = min((d for g, d in typical if g == group), key=lambda d: (abs(d - el.dn), -d))
+    return typical[group, near] * min(1.0, (el.dn / near) ** 2)
+
+
 def length(root: Path, el: El, marka: str) -> tuple[float, bool]:
     """Строительная длина элемента, м, и точная ли она."""
     by_model, typical = _sizes(root)
@@ -239,7 +264,7 @@ def site(plan: Any, tubes: list[tuple[int, list[XYZ], float]], doors: list[tuple
 # порядок выбора: под потолком — подвес, если и сдвиг не помог — кронштейн, стойка; ниже — сначала кронштейн у стены
 HIGH = ("hang", "wall", "floor", "pass")
 MID = ("wall", "hang", "floor", "pass")
-LOW = ("wall", "floor", "hang", "pass")
+LOW = ("wall", "floor", "pass", "hang")
 
 
 def _stand(at: XYZ, axis: int, r: float, st: Site, own: int, want: str) -> str | None:
@@ -281,8 +306,31 @@ def _spots(size: float, n: int, span: float) -> list[tuple[float, list[float]]]:
     return [(slot * (j + 0.5), moves) for j in range(n)]
 
 
+def metre(p: Pipe) -> float:
+    """Масса метра трубы с водой и изоляцией, кг."""
+    assert p.dn is not None
+    od = p.od + 2 * (p.iso or 0)
+    water = 1000 * math.pi * (PIPE_ID[p.dn] / 1000) ** 2 / 4
+    return p.mass + water + RHO_ISO * math.pi * ((od / 1000) ** 2 - (p.od / 1000) ** 2) / 4
+
+
+def _held(a: XYZ, b: XYZ, size: float) -> bool:
+    return a[2] == b[2] and size >= MIN_LEG
+
+
+def lumps(p: Pipe, way: list[XYZ], skip: list[tuple[float, float, float, float]], fits: list[Fit], root: Path,
+          equipment: dict[str, dict[str, str]]) -> list[tuple[XYZ, float]]:
+    """Что висит на соседних опорах: стояки, короткие отрезки без своих опор, арматура. Точка и масса, кг."""
+    def framed(q: XYZ) -> bool:
+        return any(x0 <= q[0] <= x1 and y0 <= q[1] <= y1 for x0, y0, x1, y1 in skip)
+    per_m = metre(p)
+    out = [(_at(a, b, size / 2), per_m * size) for a, b, size in _legs(way) if not _held(a, b, size)]
+    out += [(x.at, weight(root, x.el, equipment.get(x.el.key or "", {}).get("MARKA", ""))) for x in fits]
+    return [(q, kg) for q, kg in out if not framed(q)]
+
+
 def supports(p: Pipe, way: list[XYZ], room: Any, skip: list[tuple[float, float, float, float]],
-             st: Site | None = None, fits: list[Fit] | None = None) -> list[Support]:
+             st: Site | None = None, fits: list[Fit] | None = None, own: int | None = None) -> list[Support]:
     """Опоры горизонтальных отрезков с шагом не больше нормы; skip — рамы, в которых труба уже закреплена.
     st — что мешает: опора сдвигается вдоль трубы, меняет вид, а если не помогло — их ставится больше."""
     if not p.dn:
@@ -291,11 +339,10 @@ def supports(p: Pipe, way: list[XYZ], room: Any, skip: list[tuple[float, float, 
     iso = p.iso or 0
     span = SPAN.get(p.dn, SPAN[150])[1 if iso else 0]
     od = p.od + 2 * iso
-    water = 1000 * math.pi * (PIPE_ID[p.dn] / 1000) ** 2 / 4
-    wool = RHO_ISO * math.pi * ((od / 1000) ** 2 - (p.od / 1000) ** 2) / 4
+    per_m = metre(p)
     out: list[Support] = []
     for a, b, size in _legs(way):
-        if a[2] != b[2] or size < MIN_LEG:
+        if not _held(a, b, size):
             continue
         axis, best = _axis(a, b), None
         order = HIGH if a[2] >= HANG_Z else MID if a[2] >= POST_Z else LOW
@@ -314,7 +361,7 @@ def supports(p: Pipe, way: list[XYZ], room: Any, skip: list[tuple[float, float, 
                         if any(abs(mid + d - s) < half for s, half in near):
                             continue                         # здесь арматура
                         q = _at(a, b, mid + d)
-                        kind = _stand(q, axis, od / 2000, st, p.run.id, want)
+                        kind = _stand(q, axis, od / 2000, st, p.run.id if own is None else own, want)
                         if kind:
                             at = q
                             break
@@ -322,7 +369,7 @@ def supports(p: Pipe, way: list[XYZ], room: Any, skip: list[tuple[float, float, 
                         break
                 lost += 10 if kind is None else order is HIGH and kind not in ("hang", "yoke")
                 got.append(Support(at, axis, kind or ("hang" if at[2] >= HANG_Z else "floor"), od,
-                                   (p.mass + water + wool) * size / n, kind is None))
+                                   per_m * size / n, kind is None))
             if best is None or lost < best[0]:
                 best = (lost, got)
             if not lost:

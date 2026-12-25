@@ -10,7 +10,7 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-from . import fontmetrics, roomplan, scene3d, views
+from . import fontmetrics, roomplan, views
 from .calcparams import f
 from .drawing import Drawing, PolyP, TextP
 from .geometry import Rect
@@ -158,7 +158,8 @@ def _plan_page(sheet: Any, plan: roomplan.Plan) -> Page:
     y1 = fmt.inner.y1 - 16 - 0.9 * k
     routes = [(p.route, sheet.pipe_layer(p.run.code), f"{p.run.code} DN {p.dn}")
               for p in (sheet.pipes.pipes if sheet.pipes else []) if len(p.route) > 1]
-    d = roomplan.draw(plan, x0, y1 - plan.room.b * k, scale, routes)
+    holds = sheet.scene["supports"] if sheet.scene else []
+    d = roomplan.draw(plan, x0, y1 - plan.room.b * k, scale, routes, holds)
     if routes:                                            # без труб разрезов в комплекте нет
         d.extend(views.cut_marks(plan, x0, y1 - plan.room.b * k, scale))
     pen = _Pen(d)
@@ -175,6 +176,9 @@ def _plan_page(sheet: Any, plan: roomplan.Plan) -> Page:
     if routes:
         notes.append(f"{len(notes) + 1}. Трассы трубопроводов — предварительные, под потолком; выходы к системам — у "
                      "ближайшей стены, уточняются по разделам ОВ и ВК. Линии к бакам, дренаж и воздушники не показаны.")
+    if holds:
+        notes.append(f"{len(notes) + 1}. Опоры труб: кружок — подвес к перекрытию, треугольник — кронштейн к стене, "
+                     "квадрат — стойка на пол. Места предварительные, нагрузки — в задании АР/КР.")
     if not plan.ok:
         notes.append(f"{len(notes) + 1}. ВНИМАНИЕ: нарушений проходов и расстановки — {len(plan.problems)}.")
     y -= 8
@@ -371,7 +375,7 @@ def pages(sheet: Any) -> list[Page]:
     plan = sheet.plan
     if plan:
         tail.append(_plan_page(sheet, plan))
-        scene = scene3d.scene(plan, sheet.pipes, sheet.man.path.parent.parent, sheet.model.equipment)
+        scene = sheet.scene
         if scene and scene["tubes"]:
             tail += [_section_page(sheet, plan, scene), _axon_page(sheet, plan, scene)]
     listing: list[tuple[str, str, str]] = [("1", "Общие данные", ""), ("2", scheme.title, "")]

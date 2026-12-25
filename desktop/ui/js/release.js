@@ -82,6 +82,10 @@ const repBanner = () =>
   !S.repRes
     ? ''
     : `<div class="banner o"><b>Расчётная записка</b><span>${esc(S.repRes.path)}</span>${TAURI ? '<button class="btn sm" data-reveal8="rep">Открыть папку</button>' : ''}</div>`;
+const specBanner = () =>
+  !S.specRes
+    ? ''
+    : `<div class="banner o"><b>Спецификация</b><span>${esc(S.specRes.path)}</span>${TAURI ? '<button class="btn sm" data-sprev>Открыть папку</button>' : ''}</div>`;
 const REL = [
   ['scheme', 'Схема и листы'],
   ['spec', 'Спецификация'],
@@ -104,7 +108,7 @@ function relList(blk) {
     off = blk ? ' disabled' : '';
   const sub = {
     scheme: `DXF${D().sheet.album !== false && g.pages?.length ? `, листов ${g.pages.length}` : ''}, протокол проверок`,
-    spec: `XLSX${g.state === 'ok' ? `, позиций ${g.spec.length}` : ''}`,
+    spec: `XLSX и DOCX${g.state === 'ok' ? `, позиций ${g.spec.length}` : ''}`,
     report: 'DOCX',
     protocols: 'DOCX: теплообменники, насосы, клапаны',
     questionnaires: g.questionnaires ? `XLSX, позиций ${g.questionnaires}` : 'не нужны: данные есть у всех позиций',
@@ -112,7 +116,6 @@ function relList(blk) {
   };
   const one = {
     scheme: ['data-exp1', 'Схема и спецификация — отдельными файлами в выбранную папку'],
-    spec: ['data-exp1', 'Схема и спецификация — отдельными файлами в выбранную папку'],
     report: ['data-report', 'Только записка'],
     questionnaires: ['data-ol1', 'Только опросные листы'],
   };
@@ -127,9 +130,11 @@ function relList(blk) {
         k === 'questionnaires' && !g.questionnaires,
         one[k]
           ? `<button class="link" ${one[k][0]} title="${one[k][1]}"${k === 'questionnaires' && !g.questionnaires ? ' disabled' : off}>Отдельно…</button>`
-          : k === 'protocols'
-            ? '<button class="link" data-go="pick">К подбору</button>'
-            : '<button class="link" data-file="saveas">Отдельно…</button>',
+          : k === 'spec'
+            ? `<span><button class="link" data-spf="docx" title="Только спецификация, документ Word"${off}>Word…</button> <button class="link" data-spf="xlsx" title="Только спецификация, книга Excel"${off}>Excel…</button></span>`
+            : k === 'protocols'
+              ? '<button class="link" data-go="pick">К подбору</button>'
+              : '<button class="link" data-file="saveas">Отдельно…</button>',
       ),
     ).join('') +
     TASK.map(([k, n, t]) => {
