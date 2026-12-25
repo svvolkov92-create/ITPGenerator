@@ -279,7 +279,7 @@ function setAbout() {
     row = (n, v) =>
       `<div class="setr" style="grid-template-columns:230px minmax(0,1fr)"><span class="muted">${n}</span><span>${v}</span></div>`;
   return `<div class="abt"><div class="logo" aria-hidden="true">ИТП</div><div><b>ИТП-Конструктор ${esc(S.appVersion || '')}</b><span class="sub">Принципиальная схема ИТП, расчёт и подбор оборудования. ООО ПМ «Тандем»</span></div></div>
-    ${row('Условные обозначения', `библиотека ITP_UGO ${esc(S.libVersion || '—')}`)}${a.hx ? row('Встроенные каталоги', `теплообменники Ридан НН — ${a.hx}, насосы CNP и Ридан — ${a.pumps}, клапаны Ридан — ${a.valves} моделей`) : ''}
+    ${row('Условные обозначения', `библиотека ITP_UGO ${esc(S.libVersion || '—')}`)}${a.hx ? row('Встроенные каталоги', `теплообменники Ридан НН — ${a.hx}, насосы Ридан и CNP — ${a.pumps}, клапаны Ридан — ${a.valves} моделей`) : ''}
     ${row('Данные мастерской', `<code>${esc(a.folder || '—')}</code><small class="sub" style="display:block">Настройки, каталог и шаблоны. Папку можно скопировать на другой компьютер.</small>`)}
     ${row('Обновления', `<label class="chkl" style="margin:0"><input type="checkbox" id="setUpd"${UI.noUpd ? '' : ' checked'}> Проверять при запуске</label>`)}
     ${row('Страница выпусков', '<code>github.com/svvolkov92-create/ITPGenerator/releases</code>')}

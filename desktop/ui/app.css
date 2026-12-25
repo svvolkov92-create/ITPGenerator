@@ -521,3 +521,9 @@ aside.card2[hidden],.pane:not(.carded) .cres{display:none}.taph{flex:1 1 0;min-w
 /* подбор арматуры: изготовитель у каждой группы */
 .fitg{display:flex;align-items:center;justify-content:space-between;gap:12px}.fitg select{width:auto;max-width:280px;font-weight:400}
 .uut{display:inline}.uut summary{display:inline;cursor:pointer;color:var(--acc-ink)}.uut div{margin:4px 0}
+
+/* сворачиваемые блоки «Подбора» и «Проверки параметров» */
+.foldb{display:flex;align-items:baseline;gap:8px;padding:4px 6px;margin:-4px 0 -4px -6px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.foldb:hover{background:var(--sf2)}.foldb b{font-weight:600}.foldb small{color:var(--mut);font-size:12px;font-weight:400}.foldb .chev{width:12px;color:var(--mut)}
+.p-miss{color:var(--mut);background:var(--sf2)}
+.vft td{vertical-align:top}.vft .ck{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:12px;color:var(--mut);white-space:nowrap;cursor:pointer}

@@ -396,6 +396,7 @@ function bindPage08(pg) {
   bindPmp(pg);
   bindVlv(pg);
   bindFit(pg);
+  bindVerify(pg);
   bindPage10(pg);
   pg.querySelectorAll('[data-tupdf]').forEach(b => {
     b.onclick = () => tuFromPdf();

@@ -294,7 +294,7 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
     # шаг 8: позиции по спецификации
     sheet.spec = build_spec(sheet.d, man)
     if sheet.pipes:
-        sheet.spec += piping.spec_rows(sheet.pipes, model, len(sheet.spec))
+        sheet.spec += piping.spec_rows(sheet.pipes, model, len(sheet.spec), root)
     pos_by_key = {i.meta.get("key"): i.attrs.get("POS", "") for i in sheet.d.inserts if i.meta.get("key")}
     for t in sheet.d.texts:
         if t.meta.get("pos_of"):
@@ -303,7 +303,7 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
         it.pos = pos_by_key.get(it.eq_key, "")
     if sheet.plan:
         sheet.scene = scene3d.scene(sheet.plan, sheet.pipes, root, model.equipment)
-        sheet.spec += holders.spec_rows(sheet.scene, sheet.plan.room, len(sheet.spec))
+        sheet.spec += holders.spec_rows(sheet.scene, sheet.plan.room, len(sheet.spec), root)
     # шаг 9: выноски
     sheet.leaders = place_leaders(sheet.d, man, _obstacles(sheet), sheet.warnings, model.scheme.shifts)
     # лист: формат ГОСТ 2.301, рамка и основная надпись (ГОСТ Р 21.101, форма 3)

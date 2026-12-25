@@ -93,9 +93,32 @@ def test_hot_and_high_pressure_water_excludes_weak_models():
     assert next(m for m in flex if m["dn"] == 50)["verdict"] == "temp"
 
 
-def test_reason_names_available_sizes(nodata):
-    x = next(x for x in fs.items(nodata, ROOT) if x["group"] == "gate")
-    assert not x["models"] and "50, 80" in x["none"]
+def test_reason_names_available_sizes():
+    ms = fs.models(fs.load(ROOT), fs.Need(dn=250, t=110, p=0.7), "gate")
+    assert all(m["verdict"] != "ok" for m in ms) and "50, 65, 80" in fs.reason(ms, "gate")
+
+
+def test_nothing_is_left_without_a_model(nodata):
+    """Все группы, для которых есть данные, закрыты каталогами."""
+    xs = fs.items(nodata, ROOT)
+    assert {"em", "vent", "probe", "outdoor", "cabinet", "gate", "flex"} <= {x["group"] for x in xs}
+    assert not [x["title"] for x in xs if not x["why"] and not x["models"]]
+
+
+def test_automation_cabinet_code(nodata):
+    x = next(x for x in fs.items(nodata, ROOT) if x["group"] == "cabinet")
+    rec = next(m for m in x["models"] if m.get("rec"))
+    assert rec["model"] == "КОНТУР А21-222-200-В00-К00"          # два контура отопления, один ГВС, все насосы парами
+    three = fs.models(fs.load(ROOT), fs.Need(ch=(3, 1, 0)), "cabinet")
+    assert all(m["verdict"] == "few" for m in three) and "задани" in fs.reason(three, "cabinet")
+
+
+def test_recommended_solenoid_and_vent_hold_the_pressure():
+    cat = fs.load(ROOT)
+    vents = {m["model"]: m["verdict"] for m in fs.models(cat, fs.Need(dn=15, t=80, p=1.2), "vent")}
+    assert vents["Гранрег КАТ88 DN 15"] == "pressure" and vents["Гранрег КАТ12 DN 15"] == "ok"
+    em = {m["model"]: m["verdict"] for m in fs.models(cat, fs.Need(dn=20, t=130, p=0.6), "em") if m["dn"] == 20}
+    assert sorted(em.values()) == ["ok", "temp"]
 
 
 @pytest.mark.parametrize("ex", [p.stem for p in EXAMPLES])

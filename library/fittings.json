@@ -253,6 +253,54 @@
    {"model": "СДВ-И-М(1,0)-М20×1,5", "top": 1.0},
    {"model": "СДВ-И-М(1,6)-М20×1,5", "top": 1.6},
    {"model": "СДВ-И-М(2,5)-М20×1,5", "top": 2.5}
+  ]},
+  {"group": "gate", "vendor": "Нефтехимавтоматика", "series": "30с41нж (НХА)", "title": "Задвижка клиновая стальная с выдвижным шпинделем", "t_max": 450, "join": "фланцевая", "ask": "длину и массу DN 65 и 125 подтвердить: в открытых источниках расходятся", "source": "Каталог НПП «Нефтехимавтоматика», 30с41нж PN 16; длина и масса DN 65 — по справочной таблице 30с41нж", "url": "https://nhavtomatika.ru/catalog_self/truboprovodnaya_armatura/zadvizhki/stalnie/30s41nzh/", "models": [
+    {"model": "30с41нж (НХА) DN 65", "dn": 65, "pn": 1.6, "len": 190, "mass": 20},
+    {"model": "30с41нж (НХА) DN 125", "dn": 125, "pn": 1.6, "len": 255, "mass": 61}
+  ]},
+  {"group": "flex", "vendor": "АДЛ", "series": "FC6", "title": "Вставка гибкая резиновая муфтовая", "t_max": 95, "join": "муфтовая", "source": "Техническое описание гибких вставок FC6, FC10", "url": "https://adl.ru/files/f387ee2d-e74f-11e5-b878-001f296a5bc2/gibkie-vstavki-fc6-fc10.pdf", "models": [
+    {"model": "FC6 DN 15", "dn": 15, "pn": 1.0, "len": 200, "mass": 0.48},
+    {"model": "FC6 DN 20", "dn": 20, "pn": 1.0, "len": 200, "mass": 0.73},
+    {"model": "FC6 DN 25", "dn": 25, "pn": 1.0, "len": 200, "mass": 1.06},
+    {"model": "FC6 DN 32", "dn": 32, "pn": 1.0, "len": 200, "mass": 1.51},
+    {"model": "FC6 DN 40", "dn": 40, "pn": 1.0, "len": 200, "mass": 1.94},
+    {"model": "FC6 DN 50", "dn": 50, "pn": 1.0, "len": 200, "mass": 2.79}
+  ]},
+  {"group": "em", "vendor": "Росма", "series": "СК-ВД", "title": "Клапан электромагнитный нормально закрытый, непрямого действия, ~220 В", "t_max": 120, "join": "муфтовый", "ask": "открывается при перепаде от 0,07 МПа (DN 32–50 — от 0,1); уплотнение заказать из витона", "source": "Каталог Росма, клапаны СК-ВД: пропускная способность принята за Kvs", "url": "https://rosma.spb.ru/klapany_ehlektromagnitnye_solenoidnye/nepryamogo_deystviya/", "models": [
+    {"model": "СК-ВД DN 15, НЗ, ~220 В", "dn": 15, "pn": 1.6, "kvs": 4.11, "mass": 0.56},
+    {"model": "СК-ВД DN 20, НЗ, ~220 В", "dn": 20, "pn": 1.6, "kvs": 6.51, "mass": 0.97},
+    {"model": "СК-ВД DN 25, НЗ, ~220 В", "dn": 25, "pn": 1.6, "kvs": 10.28, "mass": 1.14},
+    {"model": "СК-ВД DN 32, НЗ, ~220 В", "dn": 32, "pn": 1.6, "kvs": 20.57, "mass": 2.4},
+    {"model": "СК-ВД DN 40, НЗ, ~220 В", "dn": 40, "pn": 1.6, "kvs": 24.85, "mass": 2.15},
+    {"model": "СК-ВД DN 50, НЗ, ~220 В", "dn": 50, "pn": 1.6, "kvs": 41.13, "mass": 3.25}
+  ]},
+  {"group": "em", "vendor": "Росма", "series": "СК-ВТ", "title": "Клапан электромагнитный нормально закрытый, с поршнем, корпус из нержавеющей стали, ~220 В", "t_max": 180, "join": "муфтовый", "ask": "открывается при перепаде от 0,05 МПа", "source": "Каталог Росма, клапаны СК-ВТ: пропускная способность принята за Kvs", "url": "https://rosma.spb.ru/klapany_ehlektromagnitnye_solenoidnye/nepryamogo_deystviya_s_porshnem/", "models": [
+    {"model": "СК-ВТ DN 15, НЗ, ~220 В", "dn": 15, "pn": 4, "kvs": 4.11, "mass": 0.63},
+    {"model": "СК-ВТ DN 20, НЗ, ~220 В", "dn": 20, "pn": 4, "kvs": 6.51, "mass": 1.04},
+    {"model": "СК-ВТ DN 25, НЗ, ~220 В", "dn": 25, "pn": 4, "kvs": 10.28, "mass": 1.21},
+    {"model": "СК-ВТ DN 32, НЗ, ~220 В", "dn": 32, "pn": 4, "kvs": 20.57, "mass": 2.27},
+    {"model": "СК-ВТ DN 40, НЗ, ~220 В", "dn": 40, "pn": 2.6, "kvs": 24.85, "mass": 2.87},
+    {"model": "СК-ВТ DN 50, НЗ, ~220 В", "dn": 50, "pn": 2.6, "kvs": 41.13, "mass": 3.67}
+  ]},
+  {"group": "vent", "vendor": "АДЛ", "series": "Гранрег КАТ88", "title": "Воздухоотводчик автоматический поплавковый, латунь", "t_max": 110, "join": "наружная резьба", "source": "Карточка изделия АДЛ", "url": "https://adl.ru/truboprovodnaya-armatura/vozdukhootvodchiki-granreg-kat88-poplavkovye.html", "models": [
+    {"model": "Гранрег КАТ88 DN 15", "dn": 15, "pn": 1.0}
+  ]},
+  {"group": "vent", "vendor": "АДЛ", "series": "Гранрег КАТ12", "title": "Воздухоотводчик автоматический, нержавеющая сталь", "t_max": 180, "join": "внутренняя резьба", "source": "Карточка изделия АДЛ (PN 16–25)", "url": "https://adl.ru/truboprovodnaya-armatura/vozdukhootvodchiki-granreg-kat12.html", "models": [
+    {"model": "Гранрег КАТ12 DN 15", "dn": 15, "pn": 1.6},
+    {"model": "Гранрег КАТ12 DN 20", "dn": 20, "pn": 1.6}
+  ]},
+  {"group": "probe", "vendor": "Элхарт", "series": "TRE.H20", "title": "Датчик температуры погружной Pt1000, класс B, трёхпроводный", "t_max": 150, "join": "G1/2", "ask": "гильзу на давление трубопровода заказать отдельно", "source": "Каталог датчиков температуры ELHART", "url": "https://kipservis.ru/catalogue/29957", "models": [
+    {"model": "TRE.H20-Pt1000-B3-G12-D6-L100"},
+    {"model": "TRE.H20-Pt1000-B3-G12-D6-L120"}
+  ]},
+  {"group": "outdoor", "vendor": "Элхарт", "series": "TRE.V52", "title": "Датчик температуры наружного воздуха Pt1000, класс B, трёхпроводный, −40…+80 °C, IP65", "t_max": 80, "join": "настенный", "source": "Карточка изделия ELHART", "url": "https://elhart.ru/sensors_and_measuring_equipment/thermosensors/tre.v52.html", "models": [
+    {"model": "TRE.V52-Pt1000-B3"}
+  ]},
+  {"group": "cabinet", "vendor": "Элхарт", "series": "КОНТУР", "title": "Шкаф управления тепловым пунктом", "t_max": null, "join": "", "ask": "код заказа собран программой по руководству — подтвердить у изготовителя; силовую часть насосов (К01–К53) выбрать по мощности", "source": "Руководство по эксплуатации КД.ЭЛХТ-ШУ01-М.04 РЭ", "url": "https://ftp.totalkip.ru/report.local/re/RE_elhart_32336.pdf", "models": [
+    {"model": "КОНТУР А11", "heat": 1, "gvs": 1, "gab": "400×600", "mass": 35},
+    {"model": "КОНТУР А12", "heat": 1, "gvs": 2, "gab": "600×600", "mass": 38},
+    {"model": "КОНТУР А21", "heat": 2, "gvs": 1, "gab": "600×600", "mass": 38},
+    {"model": "КОНТУР А22", "heat": 2, "gvs": 2, "gab": "600×600", "mass": 39}
   ]}
  ]
 }

@@ -36,7 +36,8 @@ const PICK_F = [
 P.pick = () => {
   const g = S.gen,
     rows = g.state === 'ok' ? g.spec.filter(r => r.block) : [],
-    n = k => rows.filter(r => r.status === k).length;
+    n = k => rows.filter(r => r.status === k).length,
+    wanted = L => !!S.pickOpen && L.some(r => r.keys.includes(S.pickOpen)); // открытая позиция не прячется в свёрнутом блоке
   const list = rows.filter(r => S.pickFilter === 'all' || r.status === S.pickFilter);
   const editor = r => {
     const k0 = r.keys[0],
@@ -57,29 +58,34 @@ P.pick = () => {
   let body = '',
     last = '';
   for (const r of list) {
+    const id = `eq:${r.section}`,
+      sec = rows.filter(x => x.section === r.section);
     if (r.section !== last) {
-      body += `<tr class="sec"><td colspan="7">${esc(r.section)}</td></tr>`;
+      body += `<tr class="sec"><td colspan="7">${foldBtn(id, esc(r.section), pickedOf(sec).text, isOpen(id) || wanted(sec))}</td></tr>`;
       last = r.section;
     }
+    if (!isOpen(id) && !wanted(sec)) continue;
     const st = STATUS[r.status] || STATUS.pre,
       open = S.pickOpen && r.keys.includes(S.pickOpen);
     body += `<tr class="pk${open ? ' on' : ''}" data-pos="${esc(r.pos)}" data-pk="${esc(r.keys[0] || '')}"><td class="r" style="font-weight:600">${r.pos}</td><td><div>${esc(r.name)}</div>${r.summary ? `<div class="sub">${esc(r.summary)}</div>` : ''}</td>
       <td>${esc(r.marka || '—')}</td><td>${esc(r.vendor || '—')}</td><td class="r">${r.qty}</td><td><span class="pill ${st[1]}">${st[0]}</span></td><td class="r"><span class="chev">${open ? '▾' : '▸'}</span></td></tr>${open ? editor(r) : ''}`;
   }
   return `<div class="ph"><div><h1>Подбор оборудования</h1><p>Марка, изготовитель и параметры принятого оборудования. Пустое поле — по расчёту (серым). В поле можно писать с единицами: «6 бар», «DN 25».</p></div>
-    <button class="btn" id="bOl2"${!g.questionnaires ? ' disabled' : ''}>Опросные листы (${g.questionnaires || 0})…</button>
+    ${foldAll()}<button class="btn" id="bOl2"${!g.questionnaires ? ' disabled' : ''}>Опросные листы (${g.questionnaires || 0})…</button>
     <button class="btn pri" data-ans${approved() ? ' disabled' : ''}>Загрузить ответы производителей…</button></div>
   ${rows.length ? `<div class="prog"><div style="width:${((n('ok') / rows.length) * 100).toFixed(1)}%"></div></div><p class="sub" style="margin:-6px 0 12px">Подобрано ${n('ok')} из ${rows.length} позиций</p>` : ''}
   <div id="hxCard">${hxCard()}</div>
   <div id="pmpCard">${pmpCard()}</div>
   <div id="vlvCard">${vlvCard()}</div>
   <div id="fitCard">${fitCard()}</div>
-  <section class="card"><div class="bar"><b style="font-weight:600">Позиции спецификации</b><span style="flex:1"></span>
+  <section class="card fold"><div class="bar">${foldBtn('eq', 'Позиции спецификации', pickedOf(rows).text, isOpen('eq') || wanted(rows))}<span style="flex:1"></span>
     <div class="chips">${PICK_F.map(([k, l]) => `<button class="chip ${S.pickFilter === k ? 'on' : ''}" data-pkf="${k}">${l}${k === 'all' ? '' : ` · ${n(k)}`}</button>`).join('')}</div></div>
     <div class="tw" data-eng>${
-      rows.length
-        ? `<table style="min-width:900px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Наименование и техническая характеристика</th><th>Тип, марка</th><th>Изготовитель</th><th class="r">Кол.</th><th style="width:130px">Подбор</th><th style="width:30px"></th></tr></thead><tbody>${body}</tbody></table>`
-        : '<p class="muted" style="padding:14px">Позиции появятся после сборки схемы.</p>'
+      !(isOpen('eq') || wanted(rows))
+        ? ''
+        : rows.length
+          ? `<table style="min-width:900px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Наименование и техническая характеристика</th><th>Тип, марка</th><th>Изготовитель</th><th class="r">Кол.</th><th style="width:130px">Подбор</th><th style="width:30px"></th></tr></thead><tbody>${body}</tbody></table>`
+          : '<p class="muted" style="padding:14px">Позиции появятся после сборки схемы.</p>'
     }</div>
     <div class="note" style="padding:0 14px 12px">Щелчок по строке — поля подбора. Значение записывается всем элементам позиции. Подобранное оборудование важнее расчёта: схема и спецификация пересобираются по нему.</div></section>`;
 };

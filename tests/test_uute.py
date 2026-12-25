@@ -105,7 +105,7 @@ def test_instruments_are_picked_from_catalogs(full):
     rows = {r.name: r for r in full.spec if r.block in ("ITP_TEPLOVYCH", "ITP_DATCHIK")}
     assert rows["Тепловычислитель"].marka and rows["Термопреобразователь сопротивления"].marka
     outdoor = next(r for n, r in rows.items() if "наружного" in n)
-    assert not outdoor.marka                                   # датчики автоматики узел учёта не трогает
+    assert outdoor.marka != rows["Термопреобразователь сопротивления"].marka        # датчики автоматики — свои
     for s in fs.load(ROOT):
         if s["group"] == "calc":
             assert all(a >= b for a, b in zip(s["arch"], metering.ARCHIVE, strict=True)), s["series"]

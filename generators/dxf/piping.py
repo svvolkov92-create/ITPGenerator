@@ -9,8 +9,11 @@
 """
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from . import reducers, routing
@@ -456,8 +459,15 @@ def _insulate(p: Pipe, sheet: Any) -> None:
 
 
 # ---------------------------------------------------------------------- спецификация
-def spec_rows(piping: Piping, model: Any, pos: int) -> list[SpecRow]:
+@lru_cache(maxsize=2)
+def materials(root: Path) -> dict:
+    """Хомуты и изоляция: library/materials.json."""
+    return json.loads((root / "library" / "materials.json").read_text(encoding="utf-8"))
+
+
+def spec_rows(piping: Piping, model: Any, pos: int, root: Path) -> list[SpecRow]:
     """Трубы и изоляция по размерам, с запасом из настроек, до целого метра вверх."""
+    ready = materials(root)["insulation"]
     k = 1 + model.calc.pipe_reserve_pct / 100
     tubes: dict[tuple, list[Pipe]] = {}
     iso: dict[tuple, list[Pipe]] = {}
@@ -486,7 +496,9 @@ def spec_rows(piping: Piping, model: Any, pos: int) -> list[SpecRow]:
                            "шт.", n, "", "", summary=f"DN {big}×{less}"))
     for (od, th), ps in sorted(iso.items()):
         out.append(SpecRow(0, "Изоляция", f"Цилиндр теплоизоляционный минераловатный, кашированный фольгой, группа "
-                           f"горючести НГ, для трубы {mm(od)} мм, толщина {th} мм", "", "", "", "м", meters(ps), "",
+                           f"горючести НГ, для трубы {mm(od)} мм, толщина {th} мм",
+                           ready["model"] if ready["th"][0] <= th <= ready["th"][1] else "", "", ready["vendor"], "м",
+                           meters(ps), "",
                            ", ".join(dict.fromkeys(p.run.code for p in ps))))
     for n, r in enumerate(out, pos + 1):
         r.pos = n

@@ -23,7 +23,7 @@ def userdir(tmp_path, monkeypatch):
 def test_settings_round_trip(eng):
     first = eng.settings_get()
     assert first["values"] == {"cfg": {}, "sheet": {}, "release": {}, "pick": {}} and not first["error"]
-    assert first["about"]["hx"] == 34 and first["about"]["pumps"] == 161 and first["about"]["valves"] == 19
+    assert first["about"]["hx"] == 34 and first["about"]["pumps"] == 246 and first["about"]["valves"] == 44
     values = {"cfg": {"v": 1.0}, "sheet": {"org": "ООО ПМ «Тандем»", "album": False}, "release": {"dir": "D:\\Выпуск"},
               "pick": {"pump": "CNP"}}
     eng.settings_put(values)

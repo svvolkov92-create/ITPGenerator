@@ -25,6 +25,7 @@ VERDICT = {"ok": "подходит", "small": "мал: велики потери
            "over": "велик: регулирует у закрытия", "cav": "возможна кавитация", "close": "привод не закроет",
            "pressure": "давление выше PN", "temp": "вода горячее допустимой", "range": "настройка вне диапазона",
            "dn": "DN меньше требуемого"}
+SERIES = ("valve", "valve_small", "rdd", "safety")      # разделы каталога
 VALVE_SMALL = 4.0                    # потери больше заданных во столько раз — клапан мал (допущение)
 RDD_LARGE = 6.0                      # Kvs больше требуемого во столько раз — регулятор велик (допущение)
 
@@ -147,6 +148,10 @@ def tasks(sheet: Any, root: Path) -> list[Task]:
             if c:
                 t.params.append(("Перепад в режиме «" + c.regime + "»", f"{f(c.dp, 0)} кПа при P1 = {f(c.p1, 2)} МПа"))
             t.models = valve_models(v, hy, c, cat["valve"])
+            small = valve_models(v, hy, c, cat["valve_small"])            # муфтовые: между размерами основного ряда
+            if any(m["best"] for m in t.models):
+                small = [{**m, "best": False} for m in small]
+            t.models += small
         elif ins.block == "ITP_RDD":
             t = Task(key, "rdd", "Ввод: регулятор перепада давления",
                      [("Расход наибольший", f"{f(hy.g_net, 2)} т/ч"), ("Уставка перепада", f"{f(hy.rdd_set, 0)} кПа")])
@@ -196,7 +201,7 @@ def as_dict(sheet: Any, root: Path) -> dict:
                       "vendor": e.get("ZAVOD", ""), "predv": e.get("PREDV", "")})
     return {"items": items, "sources": [{"name": f"Ридан {cat[k]['series']}", "source": cat[k]["source"],
                                          "url": cat[k]["url"], "count": len(cat[k]["models"])}
-                                        for k in ("valve", "rdd", "safety")]}
+                                        for k in SERIES]}
 
 
 def write_protocol(sheet: Any, root: Path, path: Path, app_version: str) -> tuple[Path, int]:
@@ -219,7 +224,7 @@ def write_protocol(sheet: Any, root: Path, path: Path, app_version: str) -> tupl
     doc.h("2. Каталог и условия подбора")
     doc.table([["Серия", "Источник", "Моделей", "Вода, не выше"]]
               + [[f"Ридан {cat[k]['series']}", cat[k]["source"], len(cat[k]["models"]), f"{cat[k]['t_max']} °C"]
-                 for k in ("valve", "rdd", "safety")], [1900, 4900, 1100, 1500])
+                 for k in SERIES], [1900, 4900, 1100, 1500])
     doc.p("Регулирующий клапан: наибольший Kvs, при котором потери и авторитет не меньше заданных; перепад в режимах "
           "не больше Δp доп = z·(P1 − Pнас) с паспортным z; привод закрывает клапан при наибольшем располагаемом "
           "напоре. Регулятор перепада: наименьший Kvs не менее требуемого Kv; блок — по уставке.")

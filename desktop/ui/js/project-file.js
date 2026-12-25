@@ -53,7 +53,7 @@ function fromFile(p) {
   if (!d.tu.rddPlace) d.tu.rddPlace = 'return';
   d.sheet = {...EXAMPLE().sheet, ...(p.sheet || {})};
   for (const k of ['meters', 'revisions']) d[k] = Array.isArray(p[k]) ? p[k] : [];
-  for (const k of ['shifts', 'tasks', 'pipeLen', 'pipeDn']) d[k] = p[k] && typeof p[k] === 'object' ? p[k] : {};
+  for (const k of ['checked', 'shifts', 'tasks', 'pipeLen', 'pipeDn']) d[k] = p[k] && typeof p[k] === 'object' ? p[k] : {};
   d.room = p.room || null;
   d.uute = {...EXAMPLE().uute, ...(p.uute || {})};
   d.review = Array.isArray(p.review) ? p.review : [];
@@ -63,6 +63,8 @@ function fromFile(p) {
 }
 function resetView() {
   view._sel = null;
+  S.fold = S.foldDef = {};
+  S.vf = null;
   S.circuit = null;
   S.zoom = 1;
   S.cmp = null;

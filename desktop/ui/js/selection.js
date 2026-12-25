@@ -46,13 +46,17 @@ function hxCard() {
       <td>${list.length ? `<select class="inp" data-hxs="${i}"${off} aria-label="Модель, ${esc(x.title)}">${list.map(m => `<option value="${esc(m.model)}"${m === sel ? ' selected' : ''}>${esc(m.model)} · DN ${m.dn} · ${m.n} пл. · ${fmt(m.area, 2)} м² · рама ${Math.round(m.fill * 100)} % · ${fmt(Math.max(m.v_heat, m.v_cold), 1)} м/с${m.best ? ' · наименьшая' : ''}${m.verdict !== 'ok' ? ' · ' + HX_V[m.verdict] : ''}</option>`).join('')}</select>` : '<span class="bad">Подходящих моделей нет</span>'}</td>
       <td><span class="pill ${st[1]}">${st[0]}</span>${x.marka ? `<div class="sub">${esc(x.marka)}</div>` : ''}</td><td class="r"><button class="btn sm" data-hxp="${i}"${list.length ? off : ' disabled'}>Выбрать</button></td></tr>`;
   };
-  return `<section class="card"><div class="bar"><b style="font-weight:600">Теплообменники · каталог Ридан НН</b><span style="flex:1"></span>
+  const c = pickedOf(h.items),
+    open = isOpen('hx', !c.done);
+  return `<section class="card fold"><div class="bar">${foldBtn('hx', 'Теплообменники · каталог Ридан НН', c.text, open)}<span style="flex:1"></span>
       <button class="btn sm" data-hxall${off} title="Наименьшая подходящая модель для каждого теплообменника без принятой марки">Подобрать все</button>
       <button class="btn sm" data-hxprot${fresh ? '' : ' disabled'} title="DOCX: исходные данные, расчёт площади, проверка всех моделей каталога, принятое решение">Протокол подбора…</button></div>
     ${
-      h.err
-        ? `<p class="bad" style="padding:10px 16px;margin:0">${esc(h.err)}</p>`
-        : `<div class="tw"><table style="min-width:820px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
+      !open
+        ? ''
+        : h.err
+          ? `<p class="bad" style="padding:10px 16px;margin:0">${esc(h.err)}</p>`
+          : `<div class="tw"><table style="min-width:820px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
     <div class="note" style="padding:0 14px 12px">Предварительно: k = ${fmt(D().cfg.k, 0)} Вт/(м²·К), скорость в патрубках до ${fmt(D().cfg.portV, 1)} м/с — допущения («Расчёт»). Потери давления не считаются, поэтому опросный лист остаётся до ответа изготовителя. Источник: ${esc(h.source)}.</div>`
     }
     ${S.hxRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.hxRes.path)}</span>${fileBtns(S.hxRes.path)}</div>` : ''}</section>`;
@@ -112,7 +116,7 @@ function bindHx(pg) {
   });
 }
 
-/* ---------- насосы: предварительный подбор по каталогам CNP TD и Ридан ---------- */
+/* ---------- насосы: предварительный подбор по каталогам Ридан и CNP TD ---------- */
 const PMP_V = {
   ok: 'подходит',
   vfd: 'с регулированием',
@@ -123,7 +127,7 @@ const PMP_V = {
   temp: 'вода горячее допустимой',
   pressure: 'давление выше допустимого',
 };
-const PMP_VEND = ['CNP', 'Ридан'];
+const PMP_VEND = ['Ридан', 'CNP']; // российский изготовитель — первым
 function loadPmp() {
   const at = S.gen.at;
   if (loadPmp.at === at) return;
@@ -151,7 +155,7 @@ function pmpCard() {
     fresh = h?.at === S.gen.at,
     off = approved() || !fresh ? ' disabled' : '';
   if (!h)
-    return '<section class="card"><h2>Насосы · каталоги CNP и Ридан</h2><p class="muted" style="padding:10px 16px;margin:0">Подбираю…</p></section>';
+    return '<section class="card"><h2>Насосы · каталоги Ридан и CNP</h2><p class="muted" style="padding:10px 16px;margin:0">Подбираю…</p></section>';
   const opt = (m, sel) =>
     `<option value="${esc(m.model)}"${m === sel ? ' selected' : ''}>${esc(m.model)} · ${plain(m.n, 2)} кВт · DN ${m.dn} · ${m.qw ? `раб. точка ${fmt(m.qw, 1)} м³/ч, ${fmt(m.hw, 1)} м` : `номинал ${plain(m.q, 1)} м³/ч, ${plain(m.h, 1)} м`} · ${PMP_V[m.verdict]}${m.best ? ' · наименьшая мощность' : ''}</option>`;
   const row = (x, i) => {
@@ -175,11 +179,13 @@ function pmpCard() {
             const L = list.filter(m => m.vendor === v);
             return L.length ? `<optgroup label="${v}">${L.map(m => opt(m, sel)).join('')}</optgroup>` : '';
           }).join('')}</select>`
-        : '<span class="bad">В каталогах нет подходящей модели</span><div class="sub">для малых подач с большим напором нужны многоступенчатые насосы</div>'
+        : '<span class="bad">В каталогах нет подходящей модели</span><div class="sub">ни одна модель не даёт нужные подачу и напор</div>'
     }</td>
       <td><span class="pill ${st[1]}">${st[0]}</span>${x.marka ? `<div class="sub">${esc(x.marka)}</div>` : ''}</td><td class="r"><button class="btn sm" data-pmpp="${i}"${list.length ? off : ' disabled'}>Выбрать</button></td></tr>`;
   };
-  return `<section class="card"><div class="bar"><b style="font-weight:600">Насосы · каталоги CNP и Ридан</b><span style="flex:1"></span>
+  const c = pickedOf(h.items),
+    open = isOpen('pump', !c.done);
+  return `<section class="card fold"><div class="bar">${foldBtn('pump', 'Насосы · каталоги Ридан и CNP', c.text, open)}<span style="flex:1"></span>
       ${[...PMP_VEND]
         .sort((a, b) => (b === WS.pick.pump) - (a === WS.pick.pump))
         .map(
@@ -189,10 +195,12 @@ function pmpCard() {
         .join('')}
       <button class="btn sm" data-pmpprot${fresh ? '' : ' disabled'} title="DOCX: требования, подходящие модели, графики, принятое решение">Протокол подбора…</button></div>
     ${
-      h.err
-        ? `<p class="bad" style="padding:10px 16px;margin:0">${esc(h.err)}</p>`
-        : `<div class="tw"><table style="min-width:820px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
-    <div class="note" style="padding:0 14px 12px">CNP TD — рабочая точка по характеристике из каталога; Ридан — по номинальной точке, рабочую смотрите по графику изготовителя. «С регулированием» — напора заметно больше, нужен частотный преобразователь или балансировка. Для ГВС заказывайте корпус из нержавеющей стали или бронзы. Подбор предварительный до ответа изготовителя.${h.sources.length ? ` Источники: ${h.sources.map(s => esc(`${s.name} — ${s.source}`)).join('; ')}.` : ''}</div>`
+      !open
+        ? ''
+        : h.err
+          ? `<p class="bad" style="padding:10px 16px;margin:0">${esc(h.err)}</p>`
+          : `<div class="tw"><table style="min-width:820px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
+    <div class="note" style="padding:0 14px 12px">Ридан — по номинальной точке, рабочую смотрите по графику изготовителя; CNP TD — по характеристике из каталога. RMV — многоступенчатые, для подпитки и повышения давления. «С регулированием» — напора заметно больше, нужен частотный преобразователь или балансировка. Для ГВС заказывайте корпус из нержавеющей стали или бронзы. Подбор предварительный до ответа изготовителя.${h.sources.length ? ` Источники: ${h.sources.map(s => esc(`${s.name} — ${s.source}`)).join('; ')}.` : ''}</div>`
     }
     ${S.pmpRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.pmpRes.path)}</span>${fileBtns(S.pmpRes.path)}</div>` : ''}</section>`;
 }
@@ -338,13 +346,17 @@ function vlvCard() {
     return `<tr>${name}<td>${list.length ? `<select class="inp" data-vlvs="${i}"${off} aria-label="Модель, ${esc(x.title)}">${list.map(m => `<option value="${esc(m.model)}"${m === sel ? ' selected' : ''}>${esc(m.model)}${about(x, m)}${m.best ? ' · рекомендуется' : ''}${m.verdict !== 'ok' ? ' · ' + VLV_V[m.verdict] : ''}</option>`).join('')}</select>` : `<span class="bad">В каталоге нет подходящей модели</span><div class="sub">${esc(why)}</div>`}</td>
       <td><span class="pill ${st[1]}">${st[0]}</span>${mark}</td><td class="r"><button class="btn sm" data-vlvp="${i}"${list.length ? off : ' disabled'}>Выбрать</button></td></tr>`;
   };
-  return `<section class="card"><div class="bar"><b style="font-weight:600">Клапаны и регулятор перепада · каталог Ридан</b><span style="flex:1"></span>
+  const c = pickedOf(h.items),
+    open = isOpen('valve', !c.done);
+  return `<section class="card fold"><div class="bar">${foldBtn('valve', 'Клапаны и регулятор перепада · каталог Ридан', c.text, open)}<span style="flex:1"></span>
       <button class="btn sm" data-vlvall${off} title="Рекомендуемая модель для каждой позиции без принятой марки">Подобрать все</button>
       <button class="btn sm" data-vlvprot${fresh ? '' : ' disabled'} title="DOCX: требования, проверка моделей, принятое решение">Протокол подбора…</button></div>
     ${
-      h.err
-        ? `<p class="bad" style="padding:10px 16px;margin:0">${esc(h.err)}</p>`
-        : `<div class="tw"><table style="min-width:820px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
+      !open
+        ? ''
+        : h.err
+          ? `<p class="bad" style="padding:10px 16px;margin:0">${esc(h.err)}</p>`
+          : `<div class="tw"><table style="min-width:820px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
     <div class="note" style="padding:0 14px 12px">Регулирующие клапаны проверены по потерям, авторитету, кавитации и закрытию приводом; регулятор — по Kv и настройке блока. Предохранительные — по DN (СП 510.1325800, табл. 8.3) и настройке: коэффициента расхода в открытом каталоге нет, впишите его и диаметр седла из паспорта в подбор позиции — программа проверит пропускную способность. Подбор предварительный до ответа изготовителя.${h.sources.length ? ` Источники: ${h.sources.map(s => esc(`${s.name} — ${s.source}`)).join('; ')}.` : ''}</div>`
     }
     ${S.vlvRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.vlvRes.path)}</span>${fileBtns(S.vlvRes.path)}</div>` : ''}</section>`;

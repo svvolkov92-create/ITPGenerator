@@ -67,18 +67,25 @@ function fitCard() {
       if (!rows.length) return '';
       const L = h.vendors[g] || [],
         v = fitVendor(g);
-      return `<tr class="sec"><td colspan="6"><div class="fitg"><span>${esc(n)}</span>${L.length > 1 ? `<select class="inp" data-fitv="${g}"${off} aria-label="Изготовитель: ${esc(n)}"><option value="">любой изготовитель</option>${L.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>` : `<span class="sub">${esc(L[0] || '')}</span>`}</div></td></tr>${rows.map(([x, i]) => fitRow(x, i, off)).join('')}`;
+      const c = pickedOf(rows.map(([x]) => x)),
+        id = `fit:${g}`,
+        open = isOpen(id, !c.done);
+      return `<tr class="sec"><td colspan="6"><div class="fitg">${foldBtn(id, esc(n), c.text, open)}<span style="flex:1"></span>${L.length > 1 ? `<select class="inp" data-fitv="${g}"${off} aria-label="Изготовитель: ${esc(n)}"><option value="">любой изготовитель</option>${L.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>` : `<span class="sub">${esc(L[0] || '')}</span>`}</div></td></tr>${open ? rows.map(([x, i]) => fitRow(x, i, off)).join('') : ''}`;
     })
     .join('');
   const left = fitOpen(h.items).filter(fitBest).length;
-  return `<section class="card"><div class="bar"><b style="font-weight:600">${title}</b><span style="flex:1"></span>
+  const all = pickedOf(h.items),
+    open = isOpen('fit');
+  return `<section class="card fold"><div class="bar">${foldBtn('fit', title, all.text, open)}<span style="flex:1"></span>
       <button class="btn sm" data-fitall${left ? off : ' disabled'} title="Рекомендуемая модель для каждой позиции без марки">Подобрать все${left ? ` (${left})` : ''}</button>
       <button class="btn sm" data-fitprot${fresh ? '' : ' disabled'} title="DOCX: требования, принятые изделия, каталоги">Протокол подбора…</button></div>
     ${
-      h.err
-        ? `<p class="bad" style="padding:10px 16px;margin:0">${esc(h.err)}</p>`
-        : `<div class="tw"><table style="min-width:880px"><thead><tr><th class="r" style="width:64px">Поз.</th><th>Изделие и требования</th><th class="r">Кол.</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${groups}</tbody></table></div>
-    <div class="note" style="padding:0 14px 12px">Проверяются DN, температура и давление среды, у расходомеров — диапазон по всем режимам, у баков — объём и давление настройки. Паспортные Kvs и диапазоны идут в расчёт. Расходомер согласуйте с ТСО; материалы для питьевой воды и действующие документы подтверждает изготовитель. Пока без каталога: электромагнитный клапан, датчики автоматики, шкаф автоматики.
+      !open
+        ? ''
+        : h.err
+          ? `<p class="bad" style="padding:10px 16px;margin:0">${esc(h.err)}</p>`
+          : `<div class="tw"><table style="min-width:880px"><thead><tr><th class="r" style="width:64px">Поз.</th><th>Изделие и требования</th><th class="r">Кол.</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${groups}</tbody></table></div>
+    <div class="note" style="padding:0 14px 12px">Проверяются DN, температура и давление среды, у расходомеров — диапазон по всем режимам, у баков — объём и давление настройки. Паспортные Kvs и диапазоны идут в расчёт. Расходомер согласуйте с ТСО; материалы для питьевой воды и действующие документы подтверждает изготовитель. Код заказа шкафа автоматики программа собирает по числу контуров и насосов — подтвердите его у изготовителя.
     <details><summary>Источники</summary>${h.sources.map(s => `${esc(s.name)} — ${esc(s.source)}`).join('; ')}.</details></div>`
     }
     ${S.fitRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.fitRes.path)}</span>${fileBtns(S.fitRes.path)}</div>` : ''}</section>`;
@@ -88,7 +95,7 @@ function applyFit(x, m) {
   put('MARKA', m.model);
   put('ZAVOD', m.vendor);
   if (x.group === 'press') put('DIAP', `0–${plain(m.top, 1)} МПа`);
-  if (m.pn && !['tank', 'meter', 'water', 'rtd'].includes(x.group)) put('PN', plain(m.pn * 10, 0));
+  if (m.pn && !['tank', 'meter', 'water', 'rtd', 'probe', 'outdoor', 'cabinet'].includes(x.group)) put('PN', plain(m.pn * 10, 0));
   put('KVS', m.kvs ? plain(m.kvs, 2) : '');
   put('MASSA', m.mass ? plain(m.mass, 2) : '');
   put('INFO', m.info);

@@ -22,10 +22,10 @@ def item(r, key):
 
 def test_catalog_is_consistent():
     names = [m["model"] for s in CAT["series"] for m in s["models"]]
-    assert len(names) == len(set(names)) == 161
+    assert len(names) == len(set(names)) == 246
     for s in CAT["series"]:
         for m in s["models"]:
-            assert m["q"] > 0 and m["h"] > 0 and m["n"] > 0
+            assert m["q"] > 0 and m["h"] > 0 and m["n"] > 9.81 * m["q"] / 3600 * m["h"] * 0.99, m["model"]
             if s["vendor"] == "CNP":
                 pts = [tuple(p) for p in m["pts"]]
                 assert curve_at(pts, m["q"]) == pytest.approx(m["h"], abs=0.15), m["model"]
@@ -50,7 +50,17 @@ def test_selected_models_meet_requirement():
                 assert m["q"] >= x["q"] and m["h"] >= x["h"]
         for v in ("CNP", "Ридан"):
             best = next(m for m in good if m["best"] and m["vendor"] == v)
-            assert best["n"] == min(m["n"] for m in good if m["vendor"] == v)
+            assert not best["high_head"]                       # многоступенчатый — только если циркуляционных нет
+            assert best["n"] == min(m["n"] for m in good if m["vendor"] == v and not m["high_head"])
+
+
+def test_makeup_and_booster_get_a_multistage_pump():
+    path = next(p for p in EXAMPLES if p.stem == "example_2zones_booster_itp")
+    r = ENGINE.pump_select(json.loads(path.read_text(encoding="utf-8")))
+    for key in ("MU.mu_pump", "GVS2.bst_pump"):
+        x = item(r, key)
+        best = next(m for m in x["models"] if m["best"])
+        assert best["model"].startswith("RMV ") and best["q"] >= x["q"] and best["h"] >= x["h"]
 
 
 def test_pumps_without_data_need_input():
@@ -63,7 +73,7 @@ def test_pumps_without_data_need_input():
 
 
 def test_limits_of_temperature_and_pressure():
-    td, _, rw = CAT["series"]
+    td, _, rw, _ = CAT["series"]
     model = td["models"][0]
     c = pump_check("k", "t", 8, 12, 10, 0, pumpselect.curve_text(model))
     assert pumpselect.verdict(c, model, td, 60, 0.5) in ("ok", "vfd")

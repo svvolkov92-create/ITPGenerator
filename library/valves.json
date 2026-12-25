@@ -197,6 +197,116 @@
    }
   ]
  },
+ "valve_small": {
+  "series": "VRB-2R",
+  "title": "Клапаны регулирующие седельные с внутренней резьбой, нержавеющая сталь",
+  "t_max": 130,
+  "source": "Карточки изделий ridan.ru; коэффициент начала кавитации в открытых данных не указан — принят 0,5",
+  "url": "https://ridan.ru/catalog/thermal-automation/klapany-i-elektroprivody/klapany-reguliruyushhie-sedelnye/klapan-reguliruyushhii-vrb-2r-s-vnutrennei-rezboi-ridan",
+  "models": [
+   {
+    "model": "VRB-2R DN 15 Kvs 0,63",
+    "dn": 15,
+    "kvs": 0.63,
+    "code": "065Z0231R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 3,
+    "drive": "AMV(E)-1000R"
+   },
+   {
+    "model": "VRB-2R DN 15 Kvs 1",
+    "dn": 15,
+    "kvs": 1.0,
+    "code": "065Z0232R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 3,
+    "drive": "AMV(E)-1000R"
+   },
+   {
+    "model": "VRB-2R DN 15 Kvs 1,6",
+    "dn": 15,
+    "kvs": 1.6,
+    "code": "065Z0233R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 3,
+    "drive": "AMV(E)-1000R"
+   },
+   {
+    "model": "VRB-2R DN 15 Kvs 2,5",
+    "dn": 15,
+    "kvs": 2.5,
+    "code": "065Z0234R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 3,
+    "drive": "AMV(E)-1000R"
+   },
+   {
+    "model": "VRB-2R DN 15 Kvs 4",
+    "dn": 15,
+    "kvs": 4,
+    "code": "065Z0235R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 5,
+    "drive": "AMV(E)-1000R"
+   },
+   {
+    "model": "VRB-2R DN 20 Kvs 6,3",
+    "dn": 20,
+    "kvs": 6.3,
+    "code": "065Z0236R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 5,
+    "drive": "AMV(E)-1000R"
+   },
+   {
+    "model": "VRB-2R DN 25 Kvs 8",
+    "dn": 25,
+    "kvs": 8,
+    "code": "065Z0237R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 5,
+    "mass": 1.4,
+    "drive": "AMV(E)-1000R"
+   },
+   {
+    "model": "VRB-2R DN 32 Kvs 12",
+    "dn": 32,
+    "kvs": 12,
+    "code": "065Z0238R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 5,
+    "drive": "AMV(E)-1000R"
+   },
+   {
+    "model": "VRB-2R DN 40 Kvs 20",
+    "dn": 40,
+    "kvs": 20,
+    "code": "065Z0239R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 3.5,
+    "drive": "AMV(E)-1000R"
+   },
+   {
+    "model": "VRB-2R DN 50 Kvs 30",
+    "dn": 50,
+    "kvs": 30,
+    "code": "065Z0240R",
+    "pn": 2.5,
+    "z": 0.5,
+    "dp_max": 3,
+    "drive": "AMV(E)-1000R"
+   }
+  ]
+ },
  "rdd": {
   "series": "VFG-2R + AFP-R",
   "title": "Регуляторы перепада давления: клапан и регулирующий блок",

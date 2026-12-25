@@ -339,6 +339,32 @@ def test_specification_is_saved_to_word_and_excel(app, tmp_path):
     assert {p.suffix for p in tmp_path.iterdir()} == {".docx", ".xlsx"}
 
 
+def test_pick_blocks_fold(app):
+    app.change(ROOM)
+    app.step("pick")
+    app.p.wait_for_selector("[data-hxs]")
+    app.p.click("[data-fold='hx']")
+    assert app.p.locator("[data-hxs]").count() == 0 and app.p.locator("[data-hxall]").count() == 1
+    app.p.click("[data-foldall='0']")
+    assert app.p.locator("[data-fold][aria-expanded='true']").count() == 0
+    app.p.click("[data-foldall='1']")
+    app.p.wait_for_selector("[data-hxs]")
+    assert app.p.locator("[data-fold][aria-expanded='false']").count() == 0
+
+
+def test_parameters_are_marked_as_checked(app):
+    app.change(ROOM)
+    app.step("verify")
+    app.p.wait_for_selector("[data-vf='cfg:hx_k']")
+    left = app.js("() => vfAll().filter(x => x.st === 'check').length")
+    app.p.click("[data-vf='cfg:hx_k']")
+    app.settle()
+    left_now = "vfAll().filter(x => x.st === 'check').length"
+    app.p.wait_for_function(f"() => S.vf?.at === S.gen.at && {left_now} === {left - 1}")
+    app.change("D().cfg.k = 4500")                    # значение изменилось — отметка снята
+    app.p.wait_for_function("() => S.vf?.at === S.gen.at && vfAll().find(x => x.id === 'cfg:hx_k').st === 'check'")
+
+
 def test_metering_project_is_saved(app, tmp_path):
     app.change(ROOM)
     app.step("object")

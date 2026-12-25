@@ -33,6 +33,8 @@ function renderChrome() {
   const rd = readiness(),
     rdE = rd.filter(x => x[0] === 'e').length;
   if (rdE) badge.docs = ['e', rdE];
+  badge.verify = vfBadge();
+  done.verify = g.state === 'ok' && !!S.vf && !badge.verify;
   done.room = !!d.room;
   done.pipes = !!g.pipes?.rows?.length && g.pipes.rows.every(x => x.len !== null);
   let n = 0;

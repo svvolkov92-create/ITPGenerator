@@ -62,7 +62,8 @@ def verdict(c: PumpCheck, model: dict, series: dict, t: float, p: float | None) 
 
 
 def select(c: PumpCheck, catalog: dict, t: float, p: float | None) -> list[dict]:
-    """Модели обоих каталогов с выводом; best — наименьшая мощность среди подходящих у каждого изготовителя."""
+    """Модели каталогов с выводом; best — наименьшая мощность среди подходящих у каждого изготовителя.
+    Многоступенчатые насосы — только там, где циркуляционные не подходят."""
     out = []
     for s in catalog["series"]:
         for m in s["models"]:
@@ -77,11 +78,12 @@ def select(c: PumpCheck, catalog: dict, t: float, p: float | None) -> list[dict]
                         "h": m["h"], "n": m["n"], "power": s["power"], "mass": m.get("mass"), "len": m.get("len"),
                         "hp": round(hp, 2) if hp is not None else None, "qw": r.qw and round(r.qw, 2),
                         "hw": r.hw and round(r.hw, 2), "curve": text, "nom": nom, "info": info, "verdict": v,
-                        "best": False})
+                        "best": False, "hot": m.get("hot", ""),
+                        "high_head": s.get("high_head", False)})
     for vendor in {x["vendor"] for x in out}:
         good = [x for x in out if x["vendor"] == vendor and x["verdict"] in GOOD]
         if good:
-            min(good, key=lambda x: (x["n"], x["verdict"] != "ok", x["mass"] or 0))["best"] = True
+            min(good, key=lambda x: (x["high_head"], x["n"], x["verdict"] != "ok", x["mass"] or 0))["best"] = True
     return out
 
 

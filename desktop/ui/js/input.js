@@ -285,6 +285,10 @@ function logDiff(a, b, why) {
     skipC = out.length > 0;
   for (const k of keys) {
     if (fa[k] === fb[k] || (skipC && k.startsWith('circuits.'))) continue;
+    if (k.startsWith('checked.')) {
+      out.push({w: why || 'Проверка параметров', a: fa[k] ? 'проверено' : '—', b: fb[k] ? 'проверено' : '—'});
+      continue;
+    }
     out.push({w: pathLabel(k, fa[k] === undefined ? b : a, idx), a: show(fa[k]), b: show(fb[k])});
   }
   if (!out.length) return;

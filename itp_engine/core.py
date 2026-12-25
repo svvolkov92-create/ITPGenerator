@@ -29,6 +29,7 @@ from generators.dxf import (
     uute,
     uutesheets,
     valveselect,
+    verify,
 )
 from generators.dxf.answers import match_catalog, read_answers, reconcile
 from generators.dxf.assemble import build_sheet
@@ -333,6 +334,10 @@ class Engine:
         out, n = fitselect.write_protocol(self._sheet(_model(model)), self.root, Path(path), VERSION)
         return {"path": str(out), "folder": str(out.parent), "count": n}
 
+    def verify(self, model: dict) -> dict:
+        """Проверка параметров: что сходится, что проверить, чего не хватает."""
+        return verify.as_dict(self._sheet(_model(model)), self.root)
+
     def release(self, model: dict, project: dict, folder: str, name: str, skip: list[str] | None = None,
                 kinds: list[str] | None = None, uute_set: bool = False) -> dict:
         """Комплект выпуска в одну папку: схема DXF, спецификация, протокол проверок, опросные листы,
@@ -432,7 +437,7 @@ class Engine:
         pumps, valves = lib("pumps"), lib("valves")
         about = {"folder": str(userlib.user_dir()), "hx": len(lib("ridan_nn")["models"]),
                  "pumps": sum(len(s["models"]) for s in pumps["series"]),
-                 "valves": sum(len(valves[k]) for k in ("valve", "rdd", "safety"))}
+                 "valves": sum(len(x["models"]) for x in valves.values() if isinstance(x, dict))}
         try:
             return {"values": userlib.load_settings(), "about": about, "error": ""}
         except ValueError as exc:      # испорченный файл не мешает работать: программа скажет и возьмёт заводские
@@ -540,7 +545,7 @@ class Engine:
                                                     "valve_select": self.valve_select,
                                                     "valve_protocol": self.valve_protocol,
                                                     "fit_select": self.fit_select, "fit_protocol": self.fit_protocol,
-                                                    "parse_tu": self.parse_tu,
+                                                    "verify": self.verify, "parse_tu": self.parse_tu,
                                                     "catalog_get": self.catalog_get, "catalog_put": self.catalog_put,
                                                     "catalog_match": self.catalog_match,
                                                     "settings_get": self.settings_get,
