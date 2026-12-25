@@ -139,6 +139,9 @@ function roomPipes(Y) {
       p =>
         `<polyline points="${p.route.map(([x, y]) => `${x},${Y(y)}`).join(' ')}" stroke="${pipeColor(p.code) || '#666'}"><title>${esc(`${p.code} DN ${p.dn ?? '—'}: ${p.from} → ${p.to}, ${plain(p.plan, 1)} м`)}</title></polyline>`,
     )
+    .join('')}${(S.gen.scene?.tubes || [])
+    .filter(t => t.tank)
+    .map(t => `<polyline points="${t.pts.map(([x, y]) => `${x},${Y(y)}`).join(' ')}" stroke="${pipeColor(t.code) || '#666'}"/>`)
     .join('')}</g>`;
 }
 /** План в метрах: Y вверх, предметы — перетаскиваемые группы. */

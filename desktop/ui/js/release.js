@@ -7,7 +7,7 @@ function readiness() {
     g = S.gen,
     c = cnt(checks()),
     cn = cnt(calcNotes()),
-    sp = g.state === 'ok' ? g.spec : [];
+    sp = g.state === 'ok' ? g.spec.filter(r => r.block) : []; // трубы и опоры не подбираются
   const bad7 = g.state === 'ok' ? g.checks.filter(x => !x.ok).length : 0,
     rv = rvOpen().length,
     pc = k => Math.round((stepProgress(k) ?? 0) * 100);
@@ -328,7 +328,7 @@ P.home = () => {
   const d = D(),
     g = S.gen,
     sm = g.summary || {},
-    sp = g.state === 'ok' ? g.spec : [],
+    sp = g.state === 'ok' ? g.spec.filter(r => r.block) : [], // трубы и опоры не подбираются
     okN = sp.filter(r => r.status === 'ok').length;
   const rd = readiness(),
     rdOk = rd.filter(x => x[0] === 'o').length,

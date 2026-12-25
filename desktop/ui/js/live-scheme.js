@@ -164,7 +164,7 @@ function drawPane() {
   renderCard();
   const bad = g.checks.filter(c => !c.ok).length;
   drawMods();
-  const sc = k => g.spec.filter(r => r.status === k).length;
+  const sc = k => g.spec.filter(r => r.block && r.status === k).length;
   $('#pFoot').innerHTML =
     g.state === 'ok' && S.statusMap
       ? `<span class="pill p-ok">подобрано ${sc('ok')}</span><span class="pill p-pre">предварительно ${sc('pre')}</span><span class="pill p-none">нет данных ${sc('none')}</span><a data-go="pick">Подбор</a>`

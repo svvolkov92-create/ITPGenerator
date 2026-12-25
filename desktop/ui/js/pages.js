@@ -263,8 +263,8 @@ P.docs = () => {
   const g = S.gen,
     blk = cnt(checks()).e > 0 || g.state !== 'ok';
   const rows = g.state === 'ok' ? g.spec : [],
-    n = k => rows.filter(r => r.status === k).length;
-  const show = rows.filter(r => S.specFilter === 'all' || r.status === S.specFilter);
+    n = k => rows.filter(r => r.block && r.status === k).length;
+  const show = rows.filter(r => S.specFilter === 'all' || (r.block && r.status === S.specFilter));
   let body = '',
     last = '';
   if (!rows.length) body = '<p class="muted" style="padding:14px">Спецификация появится после сборки схемы.</p>';
@@ -276,7 +276,7 @@ P.docs = () => {
       }
       const st = STATUS[r.status] || STATUS.pre;
       body += `<tr data-pos="${esc(r.pos)}"${S.hlPos === r.pos ? ' class="on" id="hlRow"' : ''}><td class="r" style="font-weight:600">${r.pos}</td><td><div>${esc(r.name)}</div>${r.summary ? `<div class="sub">${esc(r.summary)}</div>` : ''}</td><td>${esc(r.marka || '—')}</td>
-        <td class="r">${r.qty}</td><td>${esc(r.unit)}</td><td><span class="pill ${st[1]}">${st[0]}</span></td></tr>`;
+        <td class="r">${r.qty}</td><td>${esc(r.unit)}</td><td>${r.block ? `<span class="pill ${st[1]}">${st[0]}</span>` : ''}</td></tr>`;
     }
     body = `<table style="min-width:900px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Наименование и техническая характеристика</th><th>Тип, марка</th><th class="r">Кол.</th><th>Ед.</th><th style="width:140px">Подбор</th></tr></thead><tbody>${body}</tbody></table>`;
   } else {

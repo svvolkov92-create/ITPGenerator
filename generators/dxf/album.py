@@ -158,6 +158,9 @@ def _plan_page(sheet: Any, plan: roomplan.Plan) -> Page:
     y1 = fmt.inner.y1 - 16 - 0.9 * k
     routes = [(p.route, sheet.pipe_layer(p.run.code), f"{p.run.code} DN {p.dn}")
               for p in (sheet.pipes.pipes if sheet.pipes else []) if len(p.route) > 1]
+    if sheet.scene:                                       # подводки к бакам: на них тоже стоят опоры
+        routes += [(plan.taps[t["tank"]].points, sheet.pipe_layer(t["code"]), f"{t['code']} DN {t['dn']}")
+                   for t in sheet.scene["tubes"] if t.get("tank")]
     holds = sheet.scene["supports"] if sheet.scene else []
     d = roomplan.draw(plan, x0, y1 - plan.room.b * k, scale, routes, holds)
     if routes:                                            # без труб разрезов в комплекте нет
@@ -175,7 +178,7 @@ def _plan_page(sheet: Any, plan: roomplan.Plan) -> Page:
         notes.append("3. * — габариты до подбора оборудования, предварительные.")
     if routes:
         notes.append(f"{len(notes) + 1}. Трассы трубопроводов — предварительные, под потолком; выходы к системам — у "
-                     "ближайшей стены, уточняются по разделам ОВ и ВК. Линии к бакам, дренаж и воздушники не показаны.")
+                     "ближайшей стены, уточняются по разделам ОВ и ВК. Дренаж и воздушники не показаны.")
     if holds:
         notes.append(f"{len(notes) + 1}. Опоры труб: кружок — подвес к перекрытию, треугольник — кронштейн к стене, "
                      "квадрат — стойка на пол. Места предварительные, нагрузки — в задании АР/КР.")
