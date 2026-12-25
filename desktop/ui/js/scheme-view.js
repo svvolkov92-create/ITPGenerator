@@ -163,6 +163,7 @@ async function setLayers(list) {
     const r = await call('render', {hidden: list});
     S.gen.svg = r.svg;
     S.gen.at = Date.now();
+    S.gen.svgKey = '';
   } catch (e) {
     toast('Схема не перерисована: ' + e.message, 5000);
   }

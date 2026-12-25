@@ -18,10 +18,11 @@ const SchemeView = (() => {
   function draw(host, g, zoom) {
     host._g = g;
     if (g.state === 'ok' && g.svg) {
-      if (host.dataset.svgAt !== String(g.at)) {
+      const at = String(g.svgKey || g.at);
+      if (host.dataset.svgAt !== at) {
         host.querySelectorAll('svg,.vmsg').forEach(n => n.remove());
         host.insertAdjacentHTML('afterbegin', g.svg);
-        host.dataset.svgAt = String(g.at);
+        host.dataset.svgAt = at;
       }
       const svg = host.querySelector('svg');
       if (svg) {

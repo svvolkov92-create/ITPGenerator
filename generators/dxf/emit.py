@@ -4,6 +4,7 @@ ezdxf.addons.Importer не используется: он не переноси�
 """
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 import ezdxf
@@ -41,11 +42,13 @@ def write_dxf(sheet: Sheet, lib_dxf: Path, out: Path) -> None:
     build_doc(sheet, lib_dxf, album=True).saveas(out)
 
 
-def _new_doc(sheet: Sheet, lib_dxf: Path) -> DxfDocument:
-    doc = ezdxf.readfile(lib_dxf)
+def _new_doc(sheet: Sheet, lib_dxf: Path, reuse: DxfDocument | None = None) -> DxfDocument:
+    doc = reuse or ezdxf.readfile(lib_dxf)
     msp = doc.modelspace()
     for e in list(msp):
         msp.delete_entity(e)
+    if reuse:
+        doc.entitydb.purge()
     doc.header["$INSUNITS"] = 4
     doc.header["$PDMODE"] = 3
     doc.header["$PDSIZE"] = 1.0
@@ -59,16 +62,33 @@ def _new_doc(sheet: Sheet, lib_dxf: Path) -> DxfDocument:
     return doc
 
 
-def build_doc(sheet: Sheet, lib_dxf: Path, album: bool = False) -> DxfDocument:
-    """Документ DXF в памяти — для записи в файл и для живого предпросмотра без файла.
-    album — все листы комплекта (если он включён в проекте), иначе только схема."""
-    doc = _new_doc(sheet, lib_dxf)
-    msp = doc.modelspace()
+def compose(sheet: Sheet) -> Drawing:
+    """Лист схемы целиком: с пересечениями, переходами, облаками изменений и рамкой."""
     full = crossings.redraw(sheet.all, sheet.model.scheme.crossings)
     if sheet.model.scheme.reducers == "show":
         full, _ = reducers.draw(full, sheet.man)
     full.extend(sheet.marks)
     full.extend(sheet.frame)
+    return full
+
+
+def digest(sheet: Sheet, full: Drawing) -> str:
+    """Отпечаток всего, что _write кладёт в чертёж: одинаковый — чертёж тот же, рисовать заново незачем."""
+    what = ([(i.block, i.pl, sorted(i.attrs.items())) for i in full.inserts],
+            [(p.points, p.layer, p.kind) for p in full.polys],
+            [(t.text, t.pos, t.height, t.align, t.layer, t.meta.get("rotation", 0)) for t in full.texts],
+            sorted(sheet.extra_layers.values()))
+    return hashlib.sha256(repr(what).encode()).hexdigest()
+
+
+def build_doc(sheet: Sheet, lib_dxf: Path, album: bool = False, full: Drawing | None = None,
+              reuse: DxfDocument | None = None) -> DxfDocument:
+    """Документ DXF в памяти — для записи в файл и для живого предпросмотра без файла.
+    album — все листы комплекта (если он включён в проекте), иначе только схема; full — готовый compose().
+    reuse — прежний документ просмотра: библиотека в нём уже прочитана. В файл такой не пишется."""
+    doc = _new_doc(sheet, lib_dxf, reuse)
+    msp = doc.modelspace()
+    full = full or compose(sheet)
     if not (album and sheet.pages):
         _write(msp, full)
         return doc

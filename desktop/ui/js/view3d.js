@@ -133,7 +133,7 @@ function v3Rod(a, b, r, mat, to = V3.root, r2 = r) {
 function v3Free(o) {
   o.traverse(x => {
     x.geometry?.dispose();
-    for (const m of [x.material].flat()) m?.dispose();
+    for (const m of [x.material].flat()) if (m && !m.userData.shared) m.dispose();
   });
 }
 
@@ -141,12 +141,15 @@ function v3Build() {
   const T = V3.T,
     s = S.gen.scene,
     plan = S.gen.room;
+  const was = V3.parts || new Map();
+  for (const x of was.values()) x.group.removeFromParent(); // готовые модели переживут перестройку
   if (V3.root) {
     V3.scene.remove(V3.root);
     v3Free(V3.root);
   }
   V3.root = new T.Group();
-  V3.mats = new Map();
+  V3.mats ||= new Map();
+  V3.parts = new Map();
   V3.doors = [];
   V3.ghost = V3.mark = null;
   V3.tip = [];
@@ -154,7 +157,10 @@ function v3Build() {
   V3.data = s;
   V3.labels = [];
   V3.pick = [];
-  if (!s || !plan) return v3Draw();
+  if (!s || !plan) {
+    was.forEach(x => v3Free(x.group));
+    return v3Draw();
+  }
   const r = plan.room,
     key = `${r.l}×${r.b}×${r.h}`,
     far = Math.hypot(r.l, r.b) / 2 + 0.5;
@@ -164,9 +170,28 @@ function v3Build() {
   V3.sun.shadow.camera.updateProjectionMatrix();
   v3Room(r);
   const bad = new Set(plan.problems.flatMap(p => [p.a, p.b]));
-  s.items.forEach((it, i) => v3Item(it, i + 1, bad.has(it.key)));
-  s.tubes.forEach(v3Tube);
-  v3Holds(s.supports, r);
+  /** Модель строится, только если её данные изменились: перенос одного предмета не перестраивает остальное. */
+  const part = (kind, to, data, make) => {
+    let key = `${kind}${JSON.stringify(data)}`;
+    while (V3.parts.has(key)) key += '+'; // одинаковые предметы
+    const x = was.get(key) || make();
+    was.delete(key);
+    V3.parts.set(key, x);
+    to.add(x.group);
+    if (x.label) V3.labels.push(x.label);
+    return x.group;
+  };
+  const size = [r.l, r.b, r.h];
+  s.items.forEach((it, i) => {
+    const args = [it, i + 1, bad.has(it.key)];
+    V3.pick.push(part('item', V3.root, [args, size, s.ports], () => v3Item(...args)));
+  });
+  for (const t of s.tubes) V3.pick.push(part('tube', V3.root, [t, size, v3opt().fit, pipeColor(t.code)], () => ({group: v3Tube(t)})));
+  V3.holds = new T.Group();
+  V3.holds.name = 'hold';
+  V3.root.add(V3.holds);
+  for (const h of s.supports) part('hold', V3.holds, [h, size], () => ({group: v3HoldModel(h, r)}));
+  was.forEach(x => v3Free(x.group));
   v3Zones(s.zones);
   V3.dims = new T.Group();
   V3.root.add(V3.dims);
@@ -277,8 +302,6 @@ function v3Item(it, n, bad) {
   g.position.copy(v3p(it.x + w / 2, it.y + d / 2, 0));
   if (it.rot) g.rotation.y = Math.PI / 2;
   g.userData = {item: it};
-  V3.root.add(g);
-  V3.pick.push(g);
   const col = bad ? 0xc0392b : V3_KIND[it.kind],
     see = it.src === 'pre' && it.kind !== 'panel' ? 0.45 : 1, // размеры — допущение: предмет полупрозрачный
     m = v3Paint(col, see),
@@ -296,12 +319,13 @@ function v3Item(it, n, bad) {
   k.done();
   const top = it.kind === 'inlet' ? h : it.z + h;
   const size = `${[l, b, h].map(x => Math.round(x * 1000)).join('×')}`;
-  V3.labels.push({
+  const label = {
     at: v3p(it.x + w / 2, it.y + d / 2, top + 0.12),
     html: `<b>${n}</b>`,
     full: `<b>${n}</b> ${esc(it.name)}<br>${size}${it.src === 'pre' ? ' *' : ''}`,
     bad,
-  });
+  };
+  return {group: g, label};
 }
 
 function v3Tube(t) {
@@ -319,8 +343,6 @@ function v3Tube(t) {
       return x;
     };
   g.userData = {tube: t};
-  V3.root.add(g);
-  V3.pick.push(g);
   const k = v3Kit(g),
     paint = v3Paint(new T.Color(code).getHex());
   if (v3opt().fit) v3Pipe(k, pts, r, paint, t.fit, f => v3Cone(f, r));
@@ -354,21 +376,16 @@ function v3Tube(t) {
     v3Fit(q, f, r, mid);
     q.done();
   }
+  return g;
 }
-/** Опоры: подвес — тяги к перекрытию, кронштейн — к стене, стойка — на пол. */
-function v3Holds(list, r) {
-  const all = new V3.T.Group();
-  all.name = 'hold';
-  V3.root.add(all);
-  V3.holds = all;
-  for (const h of list) {
-    const g = new V3.T.Group(),
-      k = v3Kit(g);
-    g.userData = {hold: h};
-    v3Hold(k, h, r);
-    k.done();
-    all.add(g);
-  }
+/** Опора: подвес — тяги к перекрытию, кронштейн — к стене, стойка — на пол. */
+function v3HoldModel(h, r) {
+  const g = new V3.T.Group(),
+    k = v3Kit(g);
+  g.userData = {hold: h};
+  v3Hold(k, h, r);
+  k.done();
+  return g;
 }
 function v3Zones(list) {
   const T = V3.T,

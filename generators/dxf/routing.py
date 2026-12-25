@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import Any
 
+import numpy as np
+
 from .network import MAIN, SPARE, STUB, Network, Node, Run
 from .pathfind import Box, find, tidy
 
@@ -436,14 +438,17 @@ class _Tracer:
     def _clashes(self, rid: int) -> int:
         """Сколько раз участок задевает чужие трубы, кроме мест у его концов."""
         way, me = self.out[rid].xyz, self.radius.get(rid, 0.0)
+        others = [x for x in self.laid if x[3] != rid]
+        if not others:
+            return 0
+        ends = np.array([x[:2] for x in others])                    # трубы × 2 конца × 3 координаты
+        lo, hi = ends.min(1), ends.max(1)
+        need = np.maximum(me + np.array([x[2] for x in others]), 0.05) - 1e-6
         out = 0
         for a, b in pairwise(way):
-            for c, d, other, owner in self.laid:
-                if owner == rid:
-                    continue
-                gap = [max(min(c[k], d[k]) - max(a[k], b[k]), min(a[k], b[k]) - max(c[k], d[k]), 0.0) for k in range(3)]
-                if math.hypot(*gap) >= max(me + other, 0.05) - 1e-6:
-                    continue
+            gap = np.maximum(np.maximum(lo - np.maximum(a, b), np.minimum(a, b) - hi), 0.0)
+            for n in np.flatnonzero(np.sqrt((gap * gap).sum(1)) < need):
+                c, d = others[n][:2]
                 at = [min(max(min(a[k], b[k]), min(c[k], d[k])), max(a[k], b[k])) for k in range(3)]
                 out += min(math.dist(at, e) for e in (way[0], way[-1])) > 0.4
         return out
@@ -516,4 +521,22 @@ def _tidy(pts: list[XY]) -> list[XY]:
 
 def trace(net: Network, plan: Any, radius: dict[int, float] | None = None,
           keys: dict[int, str] | None = None) -> dict[int, Route]:
-    return _Tracer(net, plan, radius, keys).trace()
+    """Трассы участков. Если ни помещение, ни сеть труб не изменились, берутся прежние: поиск пути — самая долгая
+    часть сборки, а правка чисел трассы обычно не меняет."""
+    sig = repr((plan.room, [(i.key, i.kind, i.x, i.y, i.rot, i.l, i.b, i.h, i.count, i.src, i.gab) for i in plan.items],
+                [(r.id, r.kind, r.code, r.module, r.a, r.b, bool(r.segs),
+                  [(i.block, i.meta.get("module"), i.meta.get("key")) for i in r.inserts]) for r in net.runs],
+                [(n, s.key) for n, s in net.sources.items()],
+                [(n, [(e.run, e.kind, e.module) for e in es]) for n, es in net.at.items()],
+                [(i.block, i.meta.get("key"), p) for i, p in net._ports], sorted((radius or {}).items()),
+                sorted((keys or {}).items())))
+    if sig not in _TRACED:
+        routes = _Tracer(net, plan, radius, keys).trace()
+        if len(_TRACED) >= 8:
+            del _TRACED[next(iter(_TRACED))]
+        _TRACED[sig] = routes, plan.taps
+    plan.routes, plan.taps = _TRACED[sig]
+    return plan.routes
+
+
+_TRACED: dict[str, tuple[dict[int, Route], dict[str, Route]]] = {}

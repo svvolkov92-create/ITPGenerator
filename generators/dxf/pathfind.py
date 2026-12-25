@@ -39,11 +39,14 @@ def find(a: XYZ, b: XYZ, lo: XYZ, hi: XYZ, step: float, busy: list[Box], weight:
     nx, ny, nz = len(xs), len(ys), len(zz)
     gx, gy, gz = (np.array(v) for v in (xs, ys, zz))
     cost = np.zeros((nx, ny, nz))
-    for p, q, price in (*((p, q, SOFT) for p, q in soft or []), *((p, q, BUSY) for p, q in busy)):
-        i0, i1 = np.searchsorted(gx, (p[0] + 1e-6, q[0] - 1e-6))
-        j0, j1 = np.searchsorted(gy, (p[1] + 1e-6, q[1] - 1e-6))
-        k0, k1 = np.searchsorted(gz, (p[2] + 1e-6, q[2] - 1e-6))
-        cost[i0:i1, j0:j1, k0:k1] = price
+    boxes = [*(soft or []), *busy]
+    if boxes:
+        at_lo, at_hi = (np.array([x[n] for x in boxes]) for n in (0, 1))
+        cells = [np.searchsorted(g, e) for n, g in enumerate((gx, gy, gz))
+                 for e in (at_lo[:, n] + 1e-6, at_hi[:, n] - 1e-6)]
+        for m, (i0, i1, j0, j1, k0, k1) in enumerate(np.stack(cells, 1).tolist()):
+            if i0 < i1 and j0 < j1 and k0 < k1:
+                cost[i0:i1, j0:j1, k0:k1] = SOFT if m < len(boxes) - len(busy) else BUSY
     for e in (a, b):
         near = np.abs(gx - e[0])[:, None, None] + np.abs(gy - e[1])[None, :, None] + np.abs(gz - e[2])[None, None, :]
         cost[(near < keep) & (cost > 0)] = BUSY_END
@@ -55,40 +58,43 @@ def find(a: XYZ, b: XYZ, lo: XYZ, hi: XYZ, step: float, busy: list[Box], weight:
         return bisect_left(xs, p[0]) * sx + bisect_left(ys, p[1]) * sy + bisect_left(zz, p[2])
     start, goal = at(a), at(b)
     low = min(w)
-
-    def left(i: int, j: int, k: int) -> float:
-        dx, dy, dz = abs(xs[i] - b[0]), abs(ys[j] - b[1]), abs(zz[k] - b[2])
-        turns = (dx > 1e-6) + (dy > 1e-6) + (dz > 1e-6)
-        return (dx + dy) * low + dz + BEND * max(0, turns - 1)
-    best: dict[int, float] = {}
+    # оценка остатка пути и длины шагов — сразу для всех узлов: в самом поиске остаются только сложения
+    dx, dy, dz = np.abs(gx - b[0])[:, None, None], np.abs(gy - b[1])[None, :, None], np.abs(gz - b[2])[None, None, :]
+    turns = (dx > 1e-6).astype(int) + (dy > 1e-6) + (dz > 1e-6)
+    left = ((dx + dy) * low + dz + BEND * np.maximum(0, turns - 1)).ravel().tolist()
+    far = float("inf")                                              # за край сетки хода нет
+    price, step_x, step_y, step_z = np.array(w), np.diff(gx), np.diff(gy), np.diff(gz)
+    ways = [np.full((nx, ny, nz), far) for _ in range(6)]
+    ways[0][:-1] = price * step_x[:, None, None]
+    ways[1][1:] = price * step_x[:, None, None]
+    ways[2][:, :-1] = price * step_y[None, :, None]
+    ways[3][:, 1:] = price * step_y[None, :, None]
+    ways[4][:, :, :-1] = step_z
+    ways[5][:, :, 1:] = step_z
+    moves = [(way, m, ways[way].ravel().tolist()) for way, m in enumerate((sx, -sx, sy, -sy, 1, -1))]
+    best = [1e18] * (nx * ny * nz * 7)
     back: dict[int, int] = {}
-    heap: list[tuple[float, int, float]] = []
     s = start * 7 + 6                                               # 6 — направления ещё нет
     best[s] = 0.0
-    heap.append((left(*_ijk(start, sx, sy)), s, 0.0))
+    heap: list[tuple[float, int, float]] = [(left[start], s, 0.0)]
+    push, pop = heapq.heappush, heapq.heappop
     while heap:
-        _, st, g = heapq.heappop(heap)
+        _, st, g = pop(heap)
         if g > best[st] + 1e-12:
             continue
         n, d = divmod(st, 7)
         if n == goal:
             return _restore(st, back, xs, ys, zz, sx, sy)
-        i, j, k = _ijk(n, sx, sy)
-        for way, (ok, m, ln) in enumerate((
-                (i + 1 < nx, n + sx, w[k] * (xs[i + 1] - xs[i]) if i + 1 < nx else 0),
-                (i > 0, n - sx, w[k] * (xs[i] - xs[i - 1]) if i else 0),
-                (j + 1 < ny, n + sy, w[k] * (ys[j + 1] - ys[j]) if j + 1 < ny else 0),
-                (j > 0, n - sy, w[k] * (ys[j] - ys[j - 1]) if j else 0),
-                (k + 1 < nz, n + 1, zz[k + 1] - zz[k] if k + 1 < nz else 0),
-                (k > 0, n - 1, zz[k] - zz[k - 1] if k else 0))):
-            if not ok or way == d ^ 1 and d != 6:
+        for way, m, steps in moves:
+            ln = steps[n]
+            if ln == far or way == d ^ 1 and d != 6:
                 continue
-            c = g + ln + pay[m] + (BEND if d not in (6, way) else 0.0)
+            m += n
+            c = g + ln + pay[m] + (BEND if d != way and d != 6 else 0.0)
             t = m * 7 + way
-            if c < best.get(t, 1e18) - 1e-12:
+            if c < best[t] - 1e-12:
                 best[t], back[t] = c, st
-                ii, jj, kk = _ijk(m, sx, sy)
-                heapq.heappush(heap, (c + left(ii, jj, kk), t, c))
+                push(heap, (c + left[m], t, c))
     return [a, b]
 
 

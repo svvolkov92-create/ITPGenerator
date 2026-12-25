@@ -22,6 +22,7 @@ function v3Paint(name, see = 1) {
   if (!V3.mats.has(key)) {
     const m = v3Mat(color, {opacity: see, metal: o.metal ?? 0.1});
     m.roughness = o.rough ?? 0.5;
+    m.userData.shared = true; // общий материал живёт до закрытия программы
     V3.mats.set(key, m);
   }
   return V3.mats.get(key);

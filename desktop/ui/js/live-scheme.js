@@ -18,7 +18,7 @@ async function runGen() {
   genBusy = true;
   setPaneState('busy');
   try {
-    const r = await call('generate', {model: toModel(), hidden: S.hidden});
+    const r = await call('generate', {model: toModel(), hidden: S.hidden, have: S.gen.svg ? S.gen.svgKey : ''});
     const prev = S.prevGen;
     S.prevGen = {pick: r.pick, spec: r.spec};
     S.docStale = false;
@@ -30,7 +30,8 @@ async function runGen() {
     Object.assign(S.gen, {
       state: 'ok',
       summary: r.summary,
-      svg: r.svg,
+      svg: r.svg || S.gen.svg, // чертёж не изменился — остаётся прежний
+      svgKey: r.svg_key,
       msg: '',
       ms: r.ms,
       at: Date.now(),
@@ -277,7 +278,7 @@ function schemePayload() {
     d = D();
   return {
     kind: 'gen',
-    gen: {state: g.state, svg: g.svg, msg: g.msg, at: g.at, pick: g.pick, spec: g.spec},
+    gen: {state: g.state, svg: g.svg, svgKey: g.svgKey, msg: g.msg, at: g.at, pick: g.pick, spec: g.spec},
     statusText: genStatusText(g),
     title: [d.project.code, d.project.name].filter(Boolean).join(' · '),
     template: g.template,

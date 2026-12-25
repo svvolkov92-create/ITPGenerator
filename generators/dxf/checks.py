@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
 import ezdxf
+import numpy as np
 
 from . import fontmetrics
 from .assemble import Sheet
@@ -156,6 +158,15 @@ def _lines_through(full: Drawing, ob: Obstacles) -> list[str]:
     return errs
 
 
+def _near(rects: list[Rect]) -> Callable[[Rect], list[int]]:
+    """Номера прямоугольников, до которых от данного нет просвета: остальные точно не пересекаются."""
+    v = np.array([(r.x0, r.y0, r.x1, r.y1) for r in rects]).reshape(-1, 4)
+
+    def find(r: Rect) -> list[int]:
+        return np.flatnonzero((v[:, 0] <= r.x1) & (v[:, 2] >= r.x0) & (v[:, 1] <= r.y1) & (v[:, 3] >= r.y0)).tolist()
+    return find
+
+
 def _text_overlaps(man: Manifest, full: Drawing, rects: Rects) -> list[str]:
     """Надписи, позиции и таблица не пересекают УГО, линии и друг друга."""
     errs: list[str] = []
@@ -170,22 +181,24 @@ def _text_overlaps(man: Manifest, full: Drawing, rects: Rects) -> list[str]:
             texts.append((Rect(x + 5 - w / 2, y - 1.25, x + 5 + w / 2, y + 1.25), ins))
     line_segs = [(a, b) for p in full.polys if p.kind in ("pipe", "signal", "impulse", "leader")
                  for a, b in p.segments()]
+    near_rect, near_seg, near_text = _near([r for r, _ in rects]), _near([Rect.around([a, b]) for a, b in line_segs]), \
+        _near([r for r, _ in texts])
     for n, (tr, t) in enumerate(texts):
         if t.meta.get("kind") == "table":
             continue
         own = t if isinstance(t, InsertP) else None
-        for r, i in rects:
+        for r, i in (rects[k] for k in near_rect(tr)):
             if i is own:
                 continue
             if tr.overlaps(r, 0.1):
                 errs.append(f"текст «{_txt(t)}» "
                             f"пересекает {i.block} ({i.meta.get('key')})")
         if isinstance(t, TextP):
-            for a, b in line_segs:
+            for a, b in (line_segs[k] for k in near_seg(tr)):
                 if tr.hits_segment(a, b, 0.1):
                     errs.append(f"текст «{t.text}» пересекает линию")
                     break
-        for tr2, t2 in texts[n + 1:]:
+        for tr2, t2 in (texts[k] for k in near_text(tr) if k > n):
             if tr.overlaps(tr2, 0.1):
                 errs.append(f"тексты «{_txt(t)}» и «{_txt(t2)}» пересекаются")
     return errs

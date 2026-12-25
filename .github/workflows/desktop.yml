@@ -36,11 +36,11 @@ jobs:
           pyinstaller itp-engine.spec --noconfirm --distpath ../dist-engine --workpath ../build-engine
 
       - name: Проверка собранного модуля схемы
-        run: python desktop/smoke_engine.py dist-engine/itp-engine.exe examples/example_2circ_gvs2.json
+        run: python desktop/smoke_engine.py dist-engine/engine/itp-engine.exe examples/example_2circ_gvs2.json
 
       - name: Модуль схемы — рядом с программой
         shell: pwsh
-        run: Copy-Item dist-engine/itp-engine.exe desktop/src-tauri/binaries/itp-engine-x86_64-pc-windows-msvc.exe
+        run: Copy-Item dist-engine/engine desktop/src-tauri/binaries/engine -Recurse
 
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -64,6 +64,21 @@ jobs:
           $mb = "{0:N1}" -f ((Get-Item "release/$name").Length / 1MB)
           "## ИТП-Конструктор ${{ steps.v.outputs.version }}`n`nУстановщик: $name, $mb МБ" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           Get-ChildItem release
+
+      - name: Проверка установки — поверх прежней версии
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\ИТП-Конструктор"
+          New-Item -ItemType Directory -Force "$dir\engine" | Out-Null
+          Set-Content "$dir\itp-engine.exe" "старый модуль"
+          Set-Content "$dir\engine\stale.txt" "файл прежней версии"
+          $setup = Get-ChildItem release/*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList "/S" -Wait
+          Get-ChildItem $dir | Format-Table Name, Length
+          if (Test-Path "$dir\itp-engine.exe") { throw "прежний модуль не удалён" }
+          if (Test-Path "$dir\engine\stale.txt") { throw "файлы прежней версии не удалены" }
+          python desktop/smoke_engine.py "$dir\engine\itp-engine.exe" examples/example_2circ_gvs2.json
+          if ($LASTEXITCODE) { throw "установленный модуль не работает" }
 
       - uses: actions/upload-artifact@v4
         with:

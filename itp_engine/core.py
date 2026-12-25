@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import time
+from collections import OrderedDict
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -32,7 +33,7 @@ from generators.dxf.calcparams import CalcError
 from generators.dxf.charts import view as analysis_view
 from generators.dxf.checks import run_checks, save_protocol
 from generators.dxf.dsl import LayoutError
-from generators.dxf.emit import build_doc, page_doc
+from generators.dxf.emit import build_doc, compose, digest, page_doc
 from generators.dxf.hxselect import as_dict as hx_as_dict
 from generators.dxf.hxselect import write_protocol
 from generators.dxf.manifest import Manifest
@@ -46,6 +47,7 @@ from generators.dxf.svgview import LAYER_GROUPS, render_svg
 from . import VERSION, update, userlib
 
 FILE_FORMAT = "itp-constructor-project"
+SHEETS_KEPT = 4                 # отмена и возврат, сравнение вариантов — без новой сборки
 
 
 def resource_root() -> Path:
@@ -93,32 +95,35 @@ class Engine:
         self.root = root or resource_root()
         self.lib_dxf = self.root / "library" / "ITP_UGO_library.dxf"
         self.manifest = Manifest(self.root / "library" / "ITP_UGO_manifest.json")
-        self._sheet_last: Any = None  # последняя собранная схема — для просмотра листов комплекта
-        self._doc: Any = None         # последний собранный лист — для перерисовки со скрытыми слоями
+        self._sheets: OrderedDict[str, Any] = OrderedDict()  # последние собранные схемы: подбор, документы, листы
+        self._sheet_last: Any = None  # последняя показанная схема — для просмотра листов комплекта
+        self._doc: Any = None         # её лист — для перерисовки со скрытыми слоями
+        self._drawn = ("", "")        # отпечаток показанного чертежа и его SVG
 
     # ------------------------------------------------------------------ команды
     def ping(self) -> dict:
         return {"version": VERSION, "library": self.manifest.version}
 
-    def generate(self, model: dict, hidden: list[str] | None = None) -> dict:
+    def generate(self, model: dict, hidden: list[str] | None = None, have: str = "") -> dict:
+        """Схема и всё, что из неё следует. have — отпечаток чертежа, который уже на экране: если он не изменился,
+        сам чертёж не передаётся."""
         t0 = time.perf_counter()
         m = _model(model)
-        try:
-            sheet = build_sheet(m, self.root)
-        except LayoutError as exc:
-            raise UserError(str(exc), "layout") from exc
-        except CalcError as exc:
-            raise UserError(str(exc), "model") from exc
-        doc = build_doc(sheet, self.lib_dxf)
-        svg = render_svg(doc, self.manifest.font_path, {h for h in hidden or () if h in LAYER_GROUPS})
-        self._doc, self._sheet_last = doc, sheet
+        sheet = self._sheet(m)
+        full, hide = compose(sheet), sorted(h for h in hidden or () if h in LAYER_GROUPS)
+        key = f"{digest(sheet, full)}:{','.join(hide)}"
+        if key != self._drawn[0]:
+            self._doc = build_doc(sheet, self.lib_dxf, full=full, reuse=self._doc)
+            self._drawn = (key, render_svg(self._doc, self.manifest.font_path, set(hide)))
+        self._sheet_last = sheet
         plan = sheet.plan
         pr = run_checks(sheet)
         counted = [i for i in sheet.d.inserts if self.manifest.block(i.block).counted]
         calc_warnings = sheet.hydro.all_warnings() if sheet.hydro else []
         n_quest = len(pending(sheet.spec))
         return {
-            "svg": svg,
+            "svg": "" if have and have == key else self._drawn[1],
+            "svg_key": key,
             "template": sheet.template["id"],
             "template_title": sheet.template["title"],
             "checks": pr.checks,
@@ -206,12 +211,7 @@ class Engine:
     def export(self, model: dict, path: str) -> dict:
         """Схема DXF + спецификация XLSX + протокол проверок рядом, с одним именем."""
         m = _model(model)
-        try:
-            sheet = build_sheet(m, self.root)
-        except LayoutError as exc:
-            raise UserError(str(exc), "layout") from exc
-        except CalcError as exc:
-            raise UserError(str(exc), "model") from exc
+        sheet = self._sheet(m)
         dxf = Path(path)
         if dxf.suffix.lower() != ".dxf":
             dxf = dxf.with_name(dxf.name + ".dxf")
@@ -451,12 +451,21 @@ class Engine:
         return fixes.verdict(check, base, new)
 
     def _sheet(self, m: ProjectModel):
+        """Собранная схема. Подбор, документы и просмотр спрашивают одну и ту же — собирается она один раз."""
+        key = m.model_dump_json()
+        if key in self._sheets:
+            self._sheets.move_to_end(key)
+            return self._sheets[key]
         try:
-            return build_sheet(m, self.root)
+            sheet = build_sheet(m, self.root)
         except LayoutError as exc:
             raise UserError(str(exc), "layout") from exc
         except CalcError as exc:
             raise UserError(str(exc), "model") from exc
+        self._sheets[key] = sheet
+        while len(self._sheets) > SHEETS_KEPT:
+            self._sheets.popitem(last=False)
+        return sheet
 
     def save(self, path: str, project: dict) -> dict:
         data = {"format": FILE_FORMAT, "format_version": 1, "app_version": VERSION, "project": project}

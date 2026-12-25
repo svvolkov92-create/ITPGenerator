@@ -25,12 +25,12 @@ impl Drop for Engine {
 
 struct EngineState(Mutex<Option<Engine>>);
 
-/// Модуль схемы лежит рядом с программой: так его кладёт установщик (bundle.externalBin).
+/// Модуль схемы — в папке engine рядом с программой: так его кладёт установщик (bundle.resources).
 fn engine_path() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| format!("не найден путь программы: {e}"))?;
     let dir = exe.parent().ok_or("не найдена папка программы")?;
     let name = if cfg!(windows) { "itp-engine.exe" } else { "itp-engine" };
-    Ok(dir.join(name))
+    Ok(dir.join("engine").join(name))
 }
 
 fn spawn() -> Result<Engine, String> {
