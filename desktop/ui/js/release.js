@@ -76,16 +76,13 @@ const rdRow = ([l, t, p, st, path, act]) =>
 const relBanner = () =>
   !S.relRes
     ? ''
-    : `<div class="banner o"><b>Комплект выпущен</b><span>${esc(S.relRes.folder)} · файлов ${S.relRes.files.length}${S.relRes.checks_ok ? '' : ' · в протоколе проверок есть ошибки'}</span>${TAURI ? '<button class="btn sm" data-reveal8="rel">Открыть папку</button>' : ''}</div>
-  <div class="res">${S.relRes.files.map(f => `<code>${esc(f.split(/[\\/]/).pop())}</code>`).join('')}</div>`;
+    : `<div class="banner o"><b>Комплект выпущен</b><span>${esc(S.relRes.folder)} · файлов ${S.relRes.files.length}${S.relRes.checks_ok ? '' : ' · в протоколе проверок есть ошибки'}</span>${TAURI ? `<button class="btn sm" data-fshow="${esc(S.relRes.files[0])}">Открыть папку</button>` : ''}</div>
+  <div class="res">${S.relRes.files.map(f => (TAURI ? `<button class="lnk" data-fopen="${esc(f)}" title="Открыть">${esc(fileName(f))}</button>` : `<code>${esc(fileName(f))}</code>`)).join('')}</div>`;
+const fileName = f => f.split(/[\\/]/).pop();
 const repBanner = () =>
-  !S.repRes
-    ? ''
-    : `<div class="banner o"><b>Расчётная записка</b><span>${esc(S.repRes.path)}</span>${TAURI ? '<button class="btn sm" data-reveal8="rep">Открыть папку</button>' : ''}</div>`;
+  !S.repRes ? '' : `<div class="banner o"><b>Расчётная записка</b><span>${esc(S.repRes.path)}</span>${fileBtns(S.repRes.path)}</div>`;
 const specBanner = () =>
-  !S.specRes
-    ? ''
-    : `<div class="banner o"><b>Спецификация</b><span>${esc(S.specRes.path)}</span>${TAURI ? '<button class="btn sm" data-sprev>Открыть папку</button>' : ''}</div>`;
+  !S.specRes ? '' : `<div class="banner o"><b>Спецификация</b><span>${esc(S.specRes.path)}</span>${fileBtns(S.specRes.path)}</div>`;
 const REL = [
   ['scheme', 'Схема и листы'],
   ['spec', 'Спецификация'],

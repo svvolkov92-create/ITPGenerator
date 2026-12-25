@@ -473,7 +473,4 @@ function bindPage() {
       renderPage();
     };
   });
-  pg.querySelectorAll('[data-reveal]').forEach(b => {
-    b.onclick = () => TAURI.opener.revealItemInDir(b.dataset.reveal === 'ol' ? S.olRes.path : S.exportRes.dxf).catch(e => toast(String(e)));
-  });
 }

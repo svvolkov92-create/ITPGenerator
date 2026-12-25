@@ -155,9 +155,9 @@ def build_spec(d: Drawing, man: Manifest) -> list[SpecRow]:
     return rows
 
 
-HEAD = ("Поз.", "Наименование и техническая характеристика",
-        "Тип, марка, обозначение документа, опросного листа", "Код продукции", "Поставщик", "Ед. измерения", "Кол.",
-        "Масса 1 ед., кг", "Примечание")                       # ГОСТ 21.110, форма 1
+HEAD = ("Позиция", "Наименование и техническая характеристика",
+        "Тип, марка, обозначение документа, опросного листа", "Код оборудования, изделия, материала",
+        "Завод-изготовитель", "Единица измерения", "Количество", "Масса единицы, кг", "Примечание")    # как в бланке
 FOOTNOTE = ("Технические характеристики без марки — по предварительному расчёту, уточняются при подборе оборудования.")
 
 
@@ -169,8 +169,8 @@ def lines(rows: list[SpecRow]) -> list[tuple[str, list[Any]]]:
         if r.section != section:
             section = r.section
             out.append(("section", ["", section, "", "", "", "", "", "", ""]))
-        note = r.note or {"none": f"нет данных подбора — опросный лист ОЛ-{r.pos}",
-                          "pre": "по предварительному расчёту" if r.block else ""}.get(r.status, "")
+        note = r.note or {"none": f"опросный лист ОЛ-{r.pos}",
+                          "pre": "предварительно" if r.block else ""}.get(r.status, "")
         out.append(("row", [r.pos, r.name, r.marka, r.code, r.vendor, r.unit, r.qty, r.mass, note]))
     for name, sect in RESERVED:
         if not any(r.section == sect and not r.block for r in rows):
@@ -180,28 +180,11 @@ def lines(rows: list[SpecRow]) -> list[tuple[str, list[Any]]]:
     return out
 
 
-def write_docx(rows: list[SpecRow], path: Path, model: ProjectModel, version: str) -> Path:
-    """Спецификация DOCX на листах А3 по форме 1 ГОСТ 21.110; шапка повторяется на каждом листе."""
-    from .report import Docx
+def write_docx(rows: list[SpecRow], path: Path, model: ProjectModel) -> Path:
+    """Спецификация DOCX на бланке мастерской: форма 1 ГОСТ 21.110 с рамкой и основной надписью."""
+    from . import specform
 
-    p = model.project
-    d = Docx(landscape_a3=True, footer=f"{p.code} · Спецификация оборудования, изделий и материалов")
-    d.p("Спецификация оборудования, изделий и материалов", bold=True, center=True, size=28)
-    d.p(f"{p.code} · {p.object} · Индивидуальный тепловой пункт", center=True)
-    d.p(f"{p.organization} · стадия {p.stage} · версия проекта {model.version}", center=True, size=18)
-    data = lines(rows)
-    d.table([list(HEAD), *(cells for _, cells in data)], [round(w * 56.69) for w in DOC_WIDTHS], center=(0, 5, 6, 7),
-            bold=frozenset(n for n, (kind, _) in enumerate(data, 1) if kind == "section"))
-    d.p(FOOTNOTE, size=18)
-    sg = p.signatures
-    d.table([[role, sg.get(role, ""), "", ""] for role in ("Разраб.", "Пров.", "ГИП", "Н. контр.")],
-            [1700, 3000, 2000, 1500], header=False)
-    d.p(f"ИТП-Конструктор {version}", size=16, italic=True)
-    d.save(path)
-    return path
-
-
-DOC_WIDTHS = (15, 125, 55, 35, 45, 20, 20, 25, 50)              # графы, мм: примечание шире, чем в форме 1
+    return specform.write(lines(rows), path, model)
 
 
 def _number(v: Any) -> Any:

@@ -108,6 +108,12 @@ def test_pick_all_is_stable(ex):
             assert x["marka"], x["title"]
 
 
+def test_gauge_scale_keeps_two_digits(nodata):
+    """0–0,25 МПа — шкала по ГОСТ 2405; округлённой «0–0,2» не бывает, и манометр к ней не подобрать."""
+    scales = {i.attrs["DIAP"] for i in nodata.d.inserts if i.block == "ITP_MANOMETR"}
+    assert "0–0,2 МПа" not in scales and "0–0,3 МПа" not in scales
+
+
 def test_passport_kvs_goes_to_losses(nodata):
     s = _build(equipment=_apply(fs.items(nodata, ROOT)))
     els = [e for p in s.pipes.pipes for e in p.els if e.block == "ITP_FILTR"]

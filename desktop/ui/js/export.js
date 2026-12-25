@@ -42,7 +42,7 @@ function docs10() {
       <div class="bar">${base ? `<button class="btn" data-rvnew${off}>Оформить изменение ${rv.length ? Math.max(...rv.map(r => r.no)) + 1 : 1} к версии ${base.ver}…</button>` : ''}</div></section>`
         : ''
     }</div>
-  ${S.taskRes ? `<div class="banner o"><b>Задания записаны</b><span>${esc(S.taskRes.folder)}</span>${TAURI ? '<button class="btn sm" data-tkrev>Открыть папку</button>' : ''}</div>` : ''}`;
+  ${S.taskRes ? `<div class="banner o"><b>Задания записаны</b><span>${esc(S.taskRes.folder)}</span>${S.taskRes.files.length === 1 ? fileBtns(S.taskRes.files[0]) : TAURI ? `<button class="btn sm" data-fshow="${esc(S.taskRes.files[0])}">Открыть папку</button>` : ''}</div>` : ''}`;
 }
 async function loadTaskDiff() {
   const t = D().tasks || {},
@@ -383,7 +383,6 @@ function bindPage10(pg) {
   pg.querySelectorAll('[data-spf]').forEach(b => {
     b.onclick = () => doSpec(b.dataset.spf);
   });
-  if (q('[data-sprev]')) q('[data-sprev]').onclick = () => TAURI.opener.revealItemInDir(S.specRes.path).catch(e => toast(String(e)));
   pg.querySelectorAll('[data-ol1]').forEach(b => {
     b.onclick = doQuestionnaires;
   });
@@ -397,5 +396,4 @@ function bindPage10(pg) {
       S.modeBy.scheme = 'scheme';
       go('scheme');
     };
-  if (q('[data-tkrev]')) q('[data-tkrev]').onclick = () => TAURI.opener.revealItemInDir(S.taskRes.files[0]).catch(e => toast(String(e)));
 }

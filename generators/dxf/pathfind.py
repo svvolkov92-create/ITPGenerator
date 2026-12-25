@@ -12,10 +12,15 @@ import numpy as np
 
 XYZ = tuple[float, float, float]
 Box = tuple[XYZ, XYZ]
+Priced = tuple[Box, float, bool]         # место, цена прохода, своя ли труба
 BEND = 0.35                    # поворот стоит как столько метров трубы
-BUSY = 25.0                    # проход через занятую ячейку
-SOFT = 6.0                     # через проход для людей: хуже свободного места, но лучше чужой трубы
-BUSY_END = 0.6                 # то же у самых концов: к своей трубе и к своему аппарату подойти нужно
+HARD = 60.0                    # касание чужой трубы или оборудования
+CLOSE = 10.0                   # изоляция труб сошлась
+TIGHT = 3.0                    # зазор меньше нормы
+SOFT = 6.0                     # проход для людей: хуже свободного места, но лучше чужой трубы
+BUSY_END = 0.6                 # у самых концов: к своей трубе подойти нужно
+EAGER = 1.3                    # больше единицы — поиск быстрее, путь длиннее не более чем на 30 %
+SLIT = 0.3                     # линии сетки ближе такой доли шага к концам убираются: наибольший шаг — 1 + SLIT
 AROUND = 1.0                   # поиск — в границах концов и ещё столько метров вокруг, м
 
 
@@ -23,14 +28,15 @@ def _lines(lo: float, hi: float, step: float, own: tuple[float, float], frame: t
     a, b = max(lo, min(own) - AROUND), min(hi, max(own) + AROUND)
     n0, n1 = int(np.ceil((a - frame[0]) / step - 1e-9)), int(np.floor((b - frame[0]) / step + 1e-9))
     pts = [frame[0] + k * step for k in range(n0, n1 + 1)]
-    pts = [p for p in pts if min(abs(p - q) for q in own) > step * 0.45]          # без щелей рядом с концами
+    pts = [p for p in pts if min(abs(p - q) for q in own) > step * SLIT]          # без щелей рядом с концами
     return sorted({round(p, 3) for p in (*pts, *own)})
 
 
-def find(a: XYZ, b: XYZ, lo: XYZ, hi: XYZ, step: float, busy: list[Box], weight: Callable[[float], float],
-         zs: list[float], keep: float = 0.26, soft: list[Box] | None = None) -> list[XYZ]:
-    """Ломаная от a до b вдоль осей. busy — занятые параллелепипеды, уже с зазором; weight(z) — цена метра
-    горизонтальной трубы на отметке z; zs — отметки ярусов сетки; soft — нежелательные места."""
+def find(a: XYZ, b: XYZ, lo: XYZ, hi: XYZ, step: float, boxes: list[Priced], weight: Callable[[float], float],
+         zs: list[float], keep: float = 0.26) -> list[XYZ]:
+    """Ломаная от a до b вдоль осей. boxes — места с ценой прохода, уже с зазором; у «своих» (трубы, к которым идём)
+    ближе keep от концов цена снимается; weight(z) — цена метра горизонтальной трубы на отметке z; zs — отметки
+    ярусов сетки."""
     if a == b:
         return [a, b]
     xs = _lines(lo[0], hi[0], step, (a[0], b[0]), (lo[0], hi[0]))
@@ -38,18 +44,19 @@ def find(a: XYZ, b: XYZ, lo: XYZ, hi: XYZ, step: float, busy: list[Box], weight:
     zz = sorted({round(z, 3) for z in zs if min(abs(z - a[2]), abs(z - b[2])) > 0.06} | {a[2], b[2]})
     nx, ny, nz = len(xs), len(ys), len(zz)
     gx, gy, gz = (np.array(v) for v in (xs, ys, zz))
-    cost = np.zeros((nx, ny, nz))
-    boxes = [*(soft or []), *busy]
+    cost, kin = np.zeros((nx, ny, nz)), np.zeros((nx, ny, nz))
     if boxes:
-        at_lo, at_hi = (np.array([x[n] for x in boxes]) for n in (0, 1))
+        at_lo, at_hi = (np.array([x[0][n] for x in boxes]) for n in (0, 1))
         cells = [np.searchsorted(g, e) for n, g in enumerate((gx, gy, gz))
                  for e in (at_lo[:, n] + 1e-6, at_hi[:, n] - 1e-6)]
-        for m, (i0, i1, j0, j1, k0, k1) in enumerate(np.stack(cells, 1).tolist()):
+        for (_, cent, own), (i0, i1, j0, j1, k0, k1) in zip(boxes, np.stack(cells, 1).tolist(), strict=True):
             if i0 < i1 and j0 < j1 and k0 < k1:
-                cost[i0:i1, j0:j1, k0:k1] = SOFT if m < len(boxes) - len(busy) else BUSY
+                part = (kin if own else cost)[i0:i1, j0:j1, k0:k1]
+                np.maximum(part, cent, out=part)
     for e in (a, b):
         near = np.abs(gx - e[0])[:, None, None] + np.abs(gy - e[1])[None, :, None] + np.abs(gz - e[2])[None, None, :]
-        cost[(near < keep) & (cost > 0)] = BUSY_END
+        kin[(near < keep) & (kin > 0)] = BUSY_END
+    cost = np.maximum(cost, kin)
     pay = cost.ravel().tolist()
     w = [weight(z) for z in zz]
     sx, sy = ny * nz, nz
@@ -59,9 +66,9 @@ def find(a: XYZ, b: XYZ, lo: XYZ, hi: XYZ, step: float, busy: list[Box], weight:
     start, goal = at(a), at(b)
     low = min(w)
     # оценка остатка пути и длины шагов — сразу для всех узлов: в самом поиске остаются только сложения
-    dx, dy, dz = np.abs(gx - b[0])[:, None, None], np.abs(gy - b[1])[None, :, None], np.abs(gz - b[2])[None, None, :]
-    turns = (dx > 1e-6).astype(int) + (dy > 1e-6) + (dz > 1e-6)
-    left = ((dx + dy) * low + dz + BEND * np.maximum(0, turns - 1)).ravel().tolist()
+    ox, oy, oz = np.abs(gx - b[0])[:, None, None], np.abs(gy - b[1])[None, :, None], np.abs(gz - b[2])[None, None, :]
+    turns = (ox > 1e-6).astype(int) + (oy > 1e-6) + (oz > 1e-6)
+    left = (EAGER * ((ox + oy) * low + oz + BEND * np.maximum(0, turns - 1))).ravel().tolist()
     far = float("inf")                                              # за край сетки хода нет
     price, step_x, step_y, step_z = np.array(w), np.diff(gx), np.diff(gy), np.diff(gz)
     ways = [np.full((nx, ny, nz), far) for _ in range(6)]

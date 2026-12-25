@@ -14,6 +14,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
+from . import service
 from .calcparams import PIPE_ID, f
 from .fitselect import GROUPS
 from .piping import El, Pipe
@@ -43,6 +44,7 @@ class Fit:
     len: float                 # м
     cat: bool                  # длина — принятой модели
     tight: bool = False        # не поместилась: место условное
+    span: float = 0.0          # длина прямого отрезка, на котором стоит, м
 
 
 @dataclass
@@ -132,6 +134,23 @@ def _at(a: XYZ, b: XYZ, s: float) -> XYZ:
 Sized = tuple[El, float, bool]
 
 
+def _row(a: XYZ, b: XYZ, size: float, els: list[Sized], total: float, pack: float) -> list[Fit]:
+    """Элементы на прямом отрезке поровну, на стояке — в пределах удобной высоты, если они там помещаются."""
+    lo, hi = 0.0, size
+    if a[2] != b[2]:
+        z0, z1 = max(min(a[2], b[2]), service.EASY[0]), min(max(a[2], b[2]), service.EASY[1])
+        need = max(pack + 2 * END, z1 - z0)
+        z0 = max(min(a[2], b[2]), min(z0, max(a[2], b[2]) - need))
+        lo = z0 - a[2] if b[2] > a[2] else a[2] - z0 - need
+        lo, hi = max(0.0, lo), min(size, max(0.0, lo) + need)
+    free, s, out = (hi - lo - total) / (len(els) + 1), lo, []
+    for el, ln, cat in els:
+        s += free + ln / 2
+        out.append(Fit(el, _at(a, b, s), _axis(a, b), ln, cat, span=size))
+        s += ln / 2
+    return out
+
+
 def fill(way: list[XYZ], els: list[Sized], anchor: str = "") -> Placed:
     """Элементы по ходу воды на прямых отрезках. anchor: start — вплотную от начала, end — вплотную к концу."""
     out = Placed()
@@ -145,12 +164,11 @@ def fill(way: list[XYZ], els: list[Sized], anchor: str = "") -> Placed:
         return out
     a, b, size = max(legs, key=lambda x: x[2])
     total = sum(x[1] for x in els)
-    if not anchor and total + GAP * (len(els) - 1) + 2 * END <= size:       # всё на самом длинном отрезке, поровну
-        free, s = (size - total) / (len(els) + 1), 0.0
-        for el, ln, cat in els:
-            s += free + ln / 2
-            out.fits.append(Fit(el, _at(a, b, s), _axis(a, b), ln, cat))
-            s += ln / 2
+    pack = total + GAP * (len(els) - 1)
+    if not anchor and pack + 2 * END <= size:                               # всё на одном отрезке — где удобнее достать
+        rows = [_row(p, q, ln, els, total, pack) for p, q, ln in legs if pack + 2 * END <= ln]
+        out.fits = min(rows, key=lambda r: (round(sum(service.height_loss(x.at[2]) for x in r) / len(r), 1),
+                                            -r[0].span))
         return out
     k, s = 0, END
     left: list[Sized] = []
@@ -231,9 +249,10 @@ class Site:
     keep: list[Box] = field(default_factory=list)          # проходы и место у двери: стойку сюда не ставим
     tubes: list[tuple[Box, int]] = field(default_factory=list)
 
-    def free(self, box: Box, own: int, floor: bool = False) -> bool:
-        return not any(_meet(box, b) for b in (*self.items, *(self.keep if floor else ()),
-                                               *(b for b, i in self.tubes if i != own)))
+    def free(self, box: Box, own: int, at: XYZ, floor: bool = False) -> bool:
+        """Свободно ли место под деталь опоры. Не мешает только тот отрезок трубы own, который здесь закрепляют."""
+        return not any(_meet(box, b) for b in (*self.items, *(self.keep if floor else ()), *(
+            b for b, i in self.tubes if i != own or not all(b[0][k] <= at[k] <= b[1][k] for k in range(3)))))
 
 
 def _meet(a: Box, b: Box) -> bool:
@@ -277,7 +296,7 @@ def _stand(at: XYZ, axis: int, r: float, st: Site, own: int, want: str) -> str |
 
     def rod(px: float, py: float, low: float) -> bool:
         return 0 < px < room.l and 0 < py < room.b and st.free(
-            ((px - ROD, py - ROD, low), (px + ROD, py + ROD, room.h)), own)
+            ((px - ROD, py - ROD, low), (px + ROD, py + ROD, room.h)), own, at)
 
     def hang() -> str | None:
         if rod(x, y, z + r):
@@ -289,11 +308,12 @@ def _stand(at: XYZ, axis: int, r: float, st: Site, own: int, want: str) -> str |
     def arm() -> str | None:
         end = {"W": (0.0, y), "S": (x, 0.0), "E": (room.l, y), "N": (x, room.b)}[wall]
         low = z - r - ARM
-        return "wall" if gaps[wall] <= WALL_NEAR and st.free(_box((x, y, low), (*end, low), ARM * 0.9), own) else None
+        beam = _box((x, y, low), (*end, low), ARM * 0.9)
+        return "wall" if gaps[wall] <= WALL_NEAR and st.free(beam, own, at) else None
 
     def post() -> str | None:
         leg = ((x - POST, y - POST, 0.0), (x + POST, y + POST, z - r))
-        return "floor" if st.free(leg, own, want == "floor") else None
+        return "floor" if st.free(leg, own, at, want == "floor") else None
     return hang() if want == "hang" else arm() if want == "wall" else post()
 
 
@@ -401,46 +421,3 @@ def crossing(plan: Any, tubes: list[tuple[Pipe, list[XYZ]]]) -> list[dict]:
                               "text": f"{p.run.code} DN {p.dn} в проходе у «{z.name}»: низ {f(low, 2)} м, нужно "
                                       f"не ниже {f(PASS_H, 1)} м (СП 510.1325800.2022, п. 7.10)"}
     return list(out.values())
-
-
-def clashes(plan: Any, tubes: list[tuple[Pipe, list[XYZ]]], moved: set[int]) -> list[dict]:
-    """Сдвинутые инженером трубы, которые задели оборудование, колонну или чужую трубу."""
-    out: dict[tuple[int, str], dict] = {}
-    boxes = [(i.key, i.name, i.rect, i.h) for i in plan.items
-             if i.x is not None and i.kind not in ("inlet", "makeup", "panel")]
-    boxes += [("", o.name, (o.x, o.y, o.x + o.l, o.y + o.b), plan.room.h) for o in plan.room.obstacles if not o.pit]
-
-    def add(p: Pipe, what: str) -> None:
-        out.setdefault((p.run.id, what), {"run": p.run.id, "text": f"{p.run.code} DN {p.dn}, {p.run.start} → "
-                                          f"{p.run.end}: труба задевает {what}"})
-    for p, way in tubes:
-        if p.run.id not in moved:
-            continue
-        r = (p.od / 2 + (p.iso or 0)) / 1000
-        pumps = {i.meta.get("key") for i in p.run.inserts if i.block == "ITP_NASOS"}
-        for key, name, (x0, y0, x1, y1), h in boxes:
-            body = ((x0 + 0.02, y0 + 0.02, 0.0), (x1 - 0.02, y1 - 0.02, h))
-            own = key in pumps or any(x0 - 0.01 <= q[0] <= x1 + 0.01 and y0 - 0.01 <= q[1] <= y1 + 0.01
-                                      and q[2] <= h for q in (way[0], way[-1]))
-            if not own and any(_meet(_box(a, b, r), body) for a, b in pairwise(way)):
-                add(p, f"«{name}»")
-        for q, other in tubes:
-            if q.run.id == p.run.id or {p.run.twin, q.run.twin} & {p.run.id, q.run.id}:
-                continue
-            if _cross(way, other, (p.od + q.od) / 2000):
-                add(p, f"{q.run.code} DN {q.dn}, {q.run.start} → {q.run.end}")
-    return list(out.values())
-
-
-def _cross(p: list[XYZ], q: list[XYZ], need: float) -> bool:
-    """Трубы сходятся ближе need не у своих концов: у концов — тройники и патрубки одного аппарата."""
-    ends = (p[0], p[-1], q[0], q[-1])
-    for a, b in pairwise(p):
-        for c, d in pairwise(q):
-            gap = [max(min(c[k], d[k]) - max(a[k], b[k]), min(a[k], b[k]) - max(c[k], d[k]), 0.0) for k in range(3)]
-            if math.hypot(*gap) >= need:
-                continue
-            at = [min(max(min(a[k], b[k]), min(c[k], d[k])), max(a[k], b[k])) for k in range(3)]
-            if min(math.dist(at, e) for e in ends) > 0.4:
-                return True
-    return False

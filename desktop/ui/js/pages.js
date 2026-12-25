@@ -314,11 +314,11 @@ P.docs = () => {
   ${blk ? `<div class="banner w"><b>Документы пока не собрать</b><span>${g.state !== 'ok' ? 'Схема не собрана — см. панель схемы.' : 'Есть ошибки в исходных данных — см. «Проверки».'}</span></div>` : ''}
   ${
     er
-      ? `<div class="banner o"><b>Готово</b><span>Файлы сохранены${er.checks_ok ? ', проверки 7.4 пройдены' : ' — в протоколе есть ошибки'}.</span>${TAURI ? '<button class="btn sm" data-reveal="exp">Открыть папку</button>' : ''}</div>
+      ? `<div class="banner o"><b>Готово</b><span>Файлы сохранены${er.checks_ok ? ', проверки 7.4 пройдены' : ' — в протоколе есть ошибки'}.</span>${fileBtns(er.dxf)}</div>
   <div class="res"><code>${esc(er.dxf)}</code><code>${esc(er.xlsx)}</code><code>${esc(er.checks)}</code></div>`
       : ''
   }
-  ${ol ? `<div class="banner o"><b>Опросные листы: ${ol.count}</b><span>${esc(ol.path)}</span>${TAURI ? '<button class="btn sm" data-reveal="ol">Открыть папку</button>' : ''}</div>` : ''}
+  ${ol ? `<div class="banner o"><b>Опросные листы: ${ol.count}</b><span>${esc(ol.path)}</span>${fileBtns(ol.path)}</div>` : ''}
   <div class="stats"><div class="stat"><div class="sub">Позиций</div><div>${rows.length}</div><div class="sub">по ${new Set(rows.map(r => r.section)).size} разделам</div></div>
     <div class="stat"><div class="sub">Подобрано</div><div style="color:var(--ok)">${n('ok')}</div><div class="sub">марка задана</div></div>
     <div class="stat"><div class="sub">Предварительно</div><div style="color:var(--wrn)">${n('pre')}</div><div class="sub">характеристика по расчёту</div></div>

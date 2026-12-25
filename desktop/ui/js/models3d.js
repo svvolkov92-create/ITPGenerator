@@ -179,7 +179,7 @@ function v3Hx(k, it, m, see) {
 }
 
 /** Насос «в линию» с вертикальным электродвигателем. */
-function v3Pump(k, it, z, m, see) {
+function v3Pump(k, it, z, m, see, out = 1) {
   const T = V3.T,
     P = (x, y, dz = 0) => new T.Vector3(x, y, z + dz),
     {l, h} = it,
@@ -268,13 +268,21 @@ function v3Pump(k, it, z, m, see) {
     motor,
   );
   for (const q of [0.35, 0.6, 0.85]) k.ring(P(0, top), Y, rm * 0.9 * q, 0.002, v3Paint('dark'));
-  k.box(R * 0.75, (m1 - m0) * 0.42, R * 0.42, P(0, m0 + (m1 - m0) * 0.62, rm * 1.3), v3Paint('dark'));
-  k.rod(P(R * 0.2, m0 + (m1 - m0) * 0.42, rm * 1.3), P(R * 0.2, m0 + (m1 - m0) * 0.3, rm * 1.3), R * 0.07, v3Paint('rubber'), R * 0.07, 8);
-  k.box(R * 0.5, (m1 - m0) * 0.2, 0.003, P(0, m0 + (m1 - m0) * 0.5, -rm * 1.18), v3Paint('plate'));
+  // клеммная коробка и табличка — к месту обслуживания
+  k.box(R * 0.75, (m1 - m0) * 0.42, R * 0.42, P(0, m0 + (m1 - m0) * 0.62, out * rm * 1.3), v3Paint('dark'));
+  k.rod(
+    P(R * 0.2, m0 + (m1 - m0) * 0.42, out * rm * 1.3),
+    P(R * 0.2, m0 + (m1 - m0) * 0.3, out * rm * 1.3),
+    R * 0.07,
+    v3Paint('rubber'),
+    R * 0.07,
+    8,
+  );
+  k.box(R * 0.5, (m1 - m0) * 0.2, 0.003, P(0, m0 + (m1 - m0) * 0.16, out * rm * 1.18), v3Paint('plate'));
 }
 
 /** Мембранный бак: эллиптические днища, опоры с пятами, фланец мембраны, манометр. */
-function v3Tank(k, it, m, see) {
+function v3Tank(k, it, m, see, look) {
   const T = V3.T,
     P = (x, y, z) => new T.Vector3(x, y, z),
     {l, h} = it,
@@ -313,8 +321,26 @@ function v3Tank(k, it, m, see) {
       6,
     );
   }
-  k.box(Math.min(0.16, R), Math.min(0.1, h * 0.12), 0.003, P(0, h * 0.55, R + 0.001), v3Paint('white', see));
-  v3Gauge(k, P(R * 0.45, top - cap * 0.35, 0), P(0, 0, 1), 0.035);
+  k.box(
+    Math.min(0.16, R),
+    Math.min(0.1, h * 0.12),
+    0.003,
+    look
+      .clone()
+      .multiplyScalar(R + 0.001)
+      .setY(h * 0.55),
+    v3Paint('white', see),
+    new T.Quaternion().setFromAxisAngle(Y, Math.atan2(look.x, look.z)),
+  );
+  v3Gauge(
+    k,
+    look
+      .clone()
+      .multiplyScalar(R * 0.45)
+      .setY(top - cap * 0.35),
+    look,
+    0.035,
+  );
 }
 /** Манометр на бобышке: at — низ штуцера, look — куда смотрит шкала. */
 function v3Gauge(k, at, look, r) {
@@ -449,22 +475,22 @@ function v3Pipe(k, pts, r, mat, fits = [], cut = () => 0) {
   }
 }
 
+/** Направление на плане → в сцене. */
+const v3dir = ([x, y, z]) => new V3.T.Vector3(x, z, -y);
+
 /* ---------- арматура ---------- */
 const V3_THREAD = 0.045; // до DN 32 — муфтовая, крупнее — фланцевая (наружный диаметр трубы, м)
 /** Арматура на трубе с наружным радиусом pipe: корпус по типу, фланцы с болтами или муфты, переходы. */
-function v3Fit(k, f, pipe, mid) {
+function v3Fit(k, f, pipe) {
   const T = V3.T,
     R = f.od / 2000,
     L = f.len / 2,
     u = [new T.Vector3(1, 0, 0), new T.Vector3(0, 0, -1), new T.Vector3(0, 1, 0)][f.axis],
     c = v3p(...f.at),
-    up = new T.Vector3(0, 1, 0);
-  if (f.axis === 2) {
-    // на стояке привод и рукоятка смотрят в помещение
-    const d = mid.clone().sub(c);
-    up.set(...(Math.abs(d.x) > Math.abs(d.z) ? [Math.sign(d.x) || 1, 0, 0] : [0, 0, Math.sign(d.z) || 1]));
-  }
+    look = v3dir(f.look || [0, 1, 0]), // откуда обслуживают — туда обращены шкалы
+    up = f.block === 'ITP_GRYAZEVIK' && f.axis !== 2 ? new T.Vector3(0, 1, 0) : v3dir(f.up || [0, 0, 1]); // шток, привод, рукоятка
   const side = new T.Vector3().crossVectors(u, up),
+    face0 = Math.sign(side.dot(look)), // шкала сбоку от штока; 0 — шток сам направлен к человеку
     P = (a, b = 0, s = 0) => c.clone().addScaledVector(u, a).addScaledVector(up, b).addScaledVector(side, s),
     q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(u, up, side)),
     flanged = 2 * R > V3_THREAD,
@@ -518,7 +544,11 @@ function v3Fit(k, f, pipe, mid) {
     }
   } else if (mm === 'ITP_FILTR') {
     k.rod(P(-L), P(L), R * 1.15, body);
-    const d = u.clone().multiplyScalar(0.7071).addScaledVector(up, -0.7071),
+    // сетка вынимается вниз, на стояке — вниз и к человеку
+    const d = (f.axis === 2 ? up : u)
+        .clone()
+        .multiplyScalar(0.7071)
+        .add(new T.Vector3(0, -0.7071, 0)),
       e = R * 2.2 + Math.min(L * 0.6, 0.12),
       at = n => P(-L * 0.1).addScaledVector(d, n);
     k.rod(at(0), at(e), R * 0.95, body);
@@ -543,7 +573,8 @@ function v3Fit(k, f, pipe, mid) {
     k.rod(P(-L * 0.55), P(L * 0.55), R * 1.55, col('blue'), undefined, 28);
     k.rod(P(0, R), P(0, R * 1.55 + 0.05), 0.018, zinc);
     k.box(0.1, 0.1, 0.075, P(0, R * 1.55 + 0.1), col('blue'), q);
-    k.box(0.07, 0.04, 0.004, P(0, R * 1.55 + 0.11, 0.039), v3Paint('glass'), q);
+    if (face0) k.box(0.07, 0.04, 0.004, P(0, R * 1.55 + 0.11, face0 * 0.039), v3Paint('glass'), q);
+    else k.box(0.07, 0.004, 0.045, P(0, R * 1.55 + 0.151), v3Paint('glass'), q);
   } else if (mm === 'ITP_VODOSCHETCHIK') {
     k.rod(P(-L), P(L), R * 1.1, v3Paint(f.tight ? 'warn' : 'brass'));
     k.rod(P(0, -R * 1.1), P(0, R * 1.5), R * 1.9 + 0.01, v3Paint(f.tight ? 'warn' : 'brass'));

@@ -552,21 +552,21 @@ def _pressure_gauge(c: Ctx) -> None:
         need = scale_for(p_max)
         scale = range_max(c.attr("DIAP"))
         if not scale:
-            e.fill["DIAP"] = f"0–{f(need)} МПа"
+            e.fill["DIAP"] = f"0–{f(need, 2)} МПа"
             scale = need
         top_ok, low_ok = p_max <= scale * 2 / 3 + 1e-9, p >= scale / 3 - 1e-9
-        rows.append(Row("Шкала", f"0–{f(scale)} МПа", "pick" if c.attr("DIAP") else "pre",
+        rows.append(Row("Шкала", f"0–{f(scale, 2)} МПа", "pick" if c.attr("DIAP") else "pre",
                         "наименьшая, при которой наибольшее давление ≤ 2/3 шкалы"))
         rows.append(Row("Давление в пределах 1/3…2/3 шкалы", "да" if top_ok and low_ok else "нет", "calc",
                         f"{f(scale / 3, 2)} ≤ {f(p, 2)}; {f(p_max, 2)} ≤ {f(scale * 2 / 3, 2)} МПа (ГОСТ 2405)",
                         not (top_ok and low_ok)))
         if not top_ok:
-            e.warnings.append(f"Давление {f(p_max, 2)} МПа больше 2/3 шкалы 0–{f(scale)}: "
-                              f"возьмите 0–{f(need)} МПа.")
+            e.warnings.append(f"Давление {f(p_max, 2)} МПа больше 2/3 шкалы 0–{f(scale, 2)}: "
+                              f"возьмите 0–{f(need, 2)} МПа.")
         elif not low_ok:
             better = scale_for(p_max)
-            e.warnings.append(f"Рабочее давление {f(p, 2)} МПа меньше 1/3 шкалы 0–{f(scale)} МПа"
-                              + (f": возьмите 0–{f(better)} МПа." if better < scale else "."))
+            e.warnings.append(f"Рабочее давление {f(p, 2)} МПа меньше 1/3 шкалы 0–{f(scale, 2)} МПа"
+                              + (f": возьмите 0–{f(better, 2)} МПа." if better < scale else "."))
     e.groups.append(("Режим", rows))
     e.groups.append(("Подбор", c.pick_rows()))
     e.summary = rows[1].value

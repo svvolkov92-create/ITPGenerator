@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 import math
-from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
-from . import armature
+from . import armature, service
 from .calcparams import PIPE_ID, f
 from .network import SPARE
 from .piping import PIPE_OD, Pipe, Piping
@@ -33,7 +32,7 @@ def _item(it: Item, plan: Plan) -> dict:
             "l": round(it.l, 3), "b": round(it.b, 3), "h": round(it.h, 3), "rot": it.rot, "count": it.count,
             "one": round(it.one, 3), "axis": round(g.axis if g and g.axis else it.h / 4, 3), "mass": it.mass,
             "src": it.src, "note": note,
-            "front": front_end(it, plan.room) if it.kind == "hx" else 0, "model": g.model if g else ""}
+            "front": front_end(it, plan.items, plan.room) if it.kind == "hx" else 0, "model": g.model if g else ""}
 
 
 def _fits(done: armature.Placed, p: Pipe, spare: bool) -> list[dict]:
@@ -44,27 +43,9 @@ def _fits(done: armature.Placed, p: Pipe, spare: bool) -> list[dict]:
 
 def _spares(plan: Plan, pipes: list[Pipe]) -> list[dict]:
     """Перемычки ко второму насосу группы: сам резервный участок на план не ложится."""
-    out = []
-    for it in plan.items:
-        if it.kind != "pump" or it.count != 2 or it.x is None or it.y is None:
-            continue
-        main = next((p for p in pipes if p.xyz and p.run.kind != SPARE
-                     and any(i.meta.get("key") == it.key for i in p.run.inserts)), None)
-        if main is None:
-            continue
-        x0, y0, x1, y1 = it.rect
-        wide = it.rot
-        z = round(PLINTH + (it.gab.axis if it.gab and it.gab.axis else it.h / 4), 2)
-        runs = [s for s in pairwise(main.xyz) if s[0][2] == s[1][2] and abs(s[0][2] - z) < 0.02
-                and abs(s[0][1 if wide else 0] - s[1][1 if wide else 0]) >= it.l - 0.01]
-        if not runs:
-            continue
-        a, b = max(runs, key=lambda s: math.dist(*s))
-        far = round((x1 if wide else y1) - it.one / 2, 2)
-        way = [a, (far, a[1], z), (far, b[1], z), b] if wide else [a, (a[0], far, z), (b[0], far, z), b]
-        out.append({"id": main.run.id, "code": main.run.code, "dn": main.dn, "od": main.od, "iso": main.iso or 0,
-                    "pts": way, "spare": True, "fit": []})
-    return out
+    by = {p.run.id: p for p in pipes}
+    return [{"id": rid, "code": by[rid].run.code, "dn": by[rid].dn, "od": by[rid].od, "iso": by[rid].iso or 0,
+             "pts": way, "spare": True, "fit": []} for rid, ways in plan.loops.items() if rid in by for way in ways]
 
 
 def scene(plan: Plan | None, piping: Piping | None, root: Path | None = None,
@@ -77,7 +58,6 @@ def scene(plan: Plan | None, piping: Piping | None, root: Path | None = None,
     tight: list[dict[str, Any]] = []
     frames = [i.rect for i in plan.items if i.kind in ("inlet", "makeup") and i.x is not None]
     ways: list[tuple[Pipe, Any, armature.Placed]] = []          # опоры ставятся, когда известны все трубы
-    moved = {i for i, r in plan.routes.items() if r.manual}
 
     def tube(p: Pipe, way: list[tuple[float, float, float]], spare: bool = False) -> dict[str, Any]:
         done = armature.place(root, p, way, plan, eq)
@@ -97,15 +77,18 @@ def scene(plan: Plan | None, piping: Piping | None, root: Path | None = None,
     shows = {q.run.id: i for i, q in spare.items()}                   # перемычка на экране — часть рабочей трубы
     taps = _taps(plan, pipes)
     st = armature.site(plan, [*((p.run.id, way, (p.od / 2 + (p.iso or 0)) / 1000) for p, way, _ in ways),
-                              *((-1, t["pts"], t["od"] / 2000) for t in taps)],
+                              *((-n, t["pts"], t["od"] / 2000) for n, t in enumerate(taps, 1))],
                        [door_zone(plan.room, d) for d in plan.room.doors])
+    around = service.place(plan.room, st.items, [*((p.run.id, way, p.od / 2000) for p, way, _ in ways),
+                                                 *((-n, t["pts"], t["od"] / 2000) for n, t in enumerate(taps, 1))])
+    hard = _serve(around, [*tubes, *taps], shows)
     held = [(p, s) for p, way, done in ways for s in armature.supports(p, way, plan.room, frames, st, done.fits)]
     hung = [(p, q, kg) for p, way, done in ways for q, kg in armature.lumps(p, way, frames, done.fits, root, eq)]
-    for t in taps:                                                    # подводка к баку: труба вне спецификации
+    for n, t in enumerate(taps, 1):                                   # подводка к баку: труба вне спецификации
         host = next((p for p in pipes if p.run.code == t["code"]), None)
         if host is not None:
             p = Pipe(host.run, t["move"], t["dn"], *PIPE_OD[t["dn"]])
-            held += [(p, s) for s in armature.supports(p, t["pts"], plan.room, frames, st, own=-1)]
+            held += [(p, s) for s in armature.supports(p, t["pts"], plan.room, frames, st, own=-n)]
             hung += [(p, q, kg) for q, kg in armature.lumps(p, t["pts"], frames, [], root, eq)]
     for p, q, kg in hung:                                             # стояки и арматура — на ближайшую опору трубы
         near = [s for o, s in held if o is p] or [s for o, s in held if o.run.code == p.run.code]
@@ -113,15 +96,64 @@ def scene(plan: Plan | None, piping: Piping | None, root: Path | None = None,
             min(near, key=lambda s: math.dist(s.at, q)).load += kg
     loose = {p.run.id: {"run": p.run.id, "text": f"{p.run.code} DN {p.dn}, {p.run.start} → {p.run.end}: опоре нет "
                         "свободного места, показана условно"} for p, s in held if s.tight}
-    return {"items": [_item(i, plan) for i in plan.items if i.x is not None],
+    return {"items": [_item(i, plan) | {"look": _face(i, around)} for i in plan.items if i.x is not None],
             "tubes": [*tubes, *taps], "ports": {k: [a, u] for k, (a, u, _) in PORTS.items()},
             "supports": [{"at": s.at, "axis": s.axis, "kind": s.kind, "od": round(s.od), "pipe": p.od, "dn": p.dn,
                           "code": p.run.code, "load": round(s.load, 1), "tight": s.tight,
                           "run": shows.get(p.run.id, p.run.id)} for p, s in held],
             "zones": [{"key": z.key, "rect": z.rect} for z in plan.zones],
             "tight": tight, "loose": list(loose.values()),
-            "clash": armature.clashes(plan, [(p, p.xyz) for p in shown], moved),
+            "clash": clash_list(plan, pipes), "serve": hard,
             "low": armature.crossing(plan, [(p, p.xyz) for p in shown])}
+
+
+def clash_list(plan: Plan, pipes: list[Pipe]) -> list[dict]:
+    """Коллизии словами: что с чем пересекается и где."""
+    by = {p.run.id: p for p in pipes}
+    names = {i.key: i.name for i in plan.items} | {f"obstacle{n}": o.name for n, o in enumerate(plan.room.obstacles)}
+    taps = list(plan.taps)
+
+    def name(x: int | str) -> str:
+        if isinstance(x, str):
+            return f"«{names.get(x, x)}»"
+        if x < 0:
+            return f"подводка «{names.get(taps[-x - 1], '')}»"
+        p = by[x]
+        return f"{p.run.code} DN {p.dn} ({p.run.start} → {p.run.end})"
+    return [{"run": a, "at": [round(v, 2) for v in at],
+             "text": f"Пересечение: {name(a)} и {name(b)}, X {f(at[0], 2)}, Y {f(at[1], 2)}, отметка {f(at[2], 2)} м"}
+            for a, b, at in plan.clashes]
+
+
+def _face(it: Item, around: service.Place) -> list[float]:
+    """Куда обращены шкалы, клеммная коробка и дверца: туда, откуда к предмету подходят."""
+    x0, y0, x1, y1 = it.rect
+    if it.kind == "tank":
+        return list(service.side(((x0 + x1) / 2, (y0 + y1) / 2, it.h / 2), it.l / 2, around)[0])
+    sides, half = (service.SIDES[:2], (x1 - x0) / 2) if it.rot else (service.SIDES[2:], (y1 - y0) / 2)
+    return list(service.side(((x0 + x1) / 2, (y0 + y1) / 2, it.h / 2), half, around, sides)[0])
+
+
+def _serve(around: service.Place, tubes: list[dict], shows: dict[int, int]) -> list[dict]:
+    """Повернуть арматуру к месту обслуживания; вернуть то, к чему не подойти."""
+    out: dict[tuple[Any, str], dict] = {}
+    back = {v: k for k, v in shows.items()}
+    for t in tubes:
+        own = back.get(t["id"], t["id"]) if t["spare"] else t["id"]
+        if t.get("tank"):
+            own = -1 - [x["key"] for x in tubes if x.get("tank")].index(t["key"])
+        for x in t["fit"]:
+            kind = x["kind"] if x["kind"] in ("valve", "rdd") else x["block"]
+            a = service.aim(x["at"], x["axis"], x["len"], x["od"] / 2000, kind, around, own)
+            x.update(up=list(a.up), look=list(a.look))
+            if t["spare"] or x["tight"] or kind not in service.HANDLED | {"valve", "rdd"} or (a.reach and not a.high):
+                continue
+            why = "негде встать" if not a.reach else "с пола не дотянуться" if x["at"][2] > 1 else "слишком низко"
+            row = out.setdefault((t["key"], why), {"run": t["id"], "code": t["code"], "dn": t["dn"], "why": why,
+                                                   "of": []})
+            row["of"].append(f"{x['name'].split(' с ')[0].lower()} на {f(x['at'][2], 2)} м")
+    return [{"run": r["run"], "text": f"Обслуживание: {r['code']} DN {r['dn']} — {r['why']}: {', '.join(r['of'][:4])}"
+             + (f" и ещё {len(r['of']) - 4}" if len(r["of"]) > 4 else "")} for r in out.values()]
 
 
 def _moves(route: Any) -> dict:

@@ -203,6 +203,17 @@ async function newProject() {
   });
 }
 const baseName = s => `${(D().project.code || 'Схема ИТП').replace(/[\\/:*?"<>|]/g, '_')} ${s}`;
+/** Кнопки у сохранённого файла: открыть сразу или показать в папке. */
+const fileBtns = path =>
+  TAURI
+    ? `<button class="btn sm pri" data-fopen="${esc(path)}">Открыть</button><button class="btn sm" data-fshow="${esc(path)}">Показать в папке</button>`
+    : '';
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-fopen],[data-fshow]');
+  if (!b) return;
+  const p = b.dataset.fopen ? TAURI.core.invoke('open_file', {path: b.dataset.fopen}) : TAURI.opener.revealItemInDir(b.dataset.fshow);
+  p.catch(err => toast('Файл не открылся: ' + err, 7000));
+});
 async function askPath(name, ext, label) {
   if (!TAURI) return `out/${name}.${ext}`;
   const dir = S.path ? S.path.replace(/[\\/][^\\/]*$/, '') : undefined;

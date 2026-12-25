@@ -81,7 +81,7 @@ function fitCard() {
     <div class="note" style="padding:0 14px 12px">Проверяются DN, температура и давление среды, у расходомеров — диапазон по всем режимам, у баков — объём и давление настройки. Паспортные Kvs и диапазоны идут в расчёт. Расходомер согласуйте с ТСО; материалы для питьевой воды и действующие документы подтверждает изготовитель. Пока без каталога: электромагнитный клапан, датчики, тепловычислитель, шкаф автоматики.
     <details><summary>Источники</summary>${h.sources.map(s => `${esc(s.name)} — ${esc(s.source)}`).join('; ')}.</details></div>`
     }
-    ${S.fitRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.fitRes.path)}</span>${TAURI ? '<button class="btn sm" data-fitrev>Открыть папку</button>' : ''}</div>` : ''}</section>`;
+    ${S.fitRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.fitRes.path)}</span>${fileBtns(S.fitRes.path)}</div>` : ''}</section>`;
 }
 function applyFit(x, m) {
   const put = (c, v, keys = x.keys) => setEquipment(keys, c, v);
@@ -148,8 +148,5 @@ function bindFit(pg) {
   });
   pg.querySelectorAll('[data-fitprot]').forEach(b => {
     b.onclick = doFitProtocol;
-  });
-  pg.querySelectorAll('[data-fitrev]').forEach(b => {
-    b.onclick = () => TAURI.opener.revealItemInDir(S.fitRes.path).catch(e => toast(String(e)));
   });
 }

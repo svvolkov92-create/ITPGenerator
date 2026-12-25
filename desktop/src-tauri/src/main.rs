@@ -102,6 +102,21 @@ async fn engine(app: tauri::AppHandle, req: String) -> Result<String, String> {
     .map_err(|e| format!("сбой потока: {e}"))?
 }
 
+/// Открыть готовый документ программой по умолчанию. Только файлы, которые создаёт сама программа.
+#[tauri::command]
+fn open_file(path: String) -> Result<(), String> {
+    const KINDS: [&str; 5] = ["docx", "xlsx", "dxf", "itp", "txt"];
+    let file = std::path::Path::new(&path);
+    let kind = file.extension().and_then(|x| x.to_str()).unwrap_or("").to_lowercase();
+    if !KINDS.contains(&kind.as_str()) {
+        return Err("такие файлы программа не открывает".into());
+    }
+    if !file.is_file() {
+        return Err("файла уже нет на этом месте".into());
+    }
+    tauri_plugin_opener::open_path(&path, None::<&str>).map_err(|e| e.to_string())
+}
+
 /// Закрыть программу: после запуска установщика новой версии (Drop закрывает модуль схемы).
 #[tauri::command]
 fn quit(app: tauri::AppHandle) {
@@ -113,7 +128,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(EngineState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![engine, quit])
+        .invoke_handler(tauri::generate_handler![engine, open_file, quit])
         .build(tauri::generate_context!())
         .expect("не удалось запустить ИТП-Конструктор")
         .run(|app, event| {

@@ -406,10 +406,6 @@ function bindPage08(pg) {
   pg.querySelectorAll('[data-release]').forEach(b => {
     b.onclick = doRelease;
   });
-  pg.querySelectorAll('[data-reveal8]').forEach(b => {
-    b.onclick = () =>
-      TAURI.opener.revealItemInDir(b.dataset.reveal8 === 'rel' ? S.relRes.files[0] : S.repRes.path).catch(e => toast(String(e)));
-  });
   pg.querySelectorAll('[data-act8="save"]').forEach(b => {
     b.onclick = () => saveProject(false);
   });

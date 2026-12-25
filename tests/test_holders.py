@@ -80,14 +80,14 @@ def test_task_has_loads_and_places(sheet):
 def test_word_and_excel_hold_every_row(sheet, tmp_path):
     m = sheet.model
     doc, book = tmp_path / "s.docx", tmp_path / "s.xlsx"
-    write_docx(sheet.spec, doc, m, "0")
+    write_docx(sheet.spec, doc, m)
     write_xlsx(sheet.spec, book, m, "0")
     with zipfile.ZipFile(doc) as z:
         for n in z.namelist():
             if n.endswith((".xml", ".rels")):
                 ElementTree.fromstring(z.read(n))
+            assert b"{{" not in z.read(n), n                                        # все поля бланка заполнены
         root = ElementTree.fromstring(z.read("word/document.xml"))
-        assert "word/footer1.xml" in z.namelist()
     table = [["".join(t.text or "" for t in c.iter(f"{W}t")) for c in r.iter(f"{W}tc")]
              for r in next(root.iter(f"{W}tbl")).iter(f"{W}tr")]
     ws = openpyxl.load_workbook(book).active
@@ -98,6 +98,37 @@ def test_word_and_excel_hold_every_row(sheet, tmp_path):
         assert any(x[0] == r.pos and x[1] == r.name and x[6] == r.qty for x in cells), r.name
     assert all(isinstance(x[7], (int, float)) for x in cells if x[1] and str(x[1]).startswith("Труба стальная"))
     assert ws.page_setup.orientation == "landscape" and ws.print_title_rows
+
+
+def test_stamp_is_filled_from_the_project_and_stays_editable(sheet, tmp_path):
+    m = sheet.model.model_copy(deep=True)
+    m.project.code, m.project.object, m.project.organization = "15-26-ИТП", "Дом & сад <1>", "ООО «Ромашка»"
+    m.project.signatures = {"Разраб.": "Первый", "ГИП": "Второй"}
+    path = write_docx(sheet.spec, tmp_path / "s.docx", m)
+    with zipfile.ZipFile(path) as z:
+        first, others = (ElementTree.fromstring(z.read(f"word/footer{n}.xml")) for n in (3, 2))
+        store = {e.tag.rpartition("}")[2]: e.text for e in ElementTree.fromstring(z.read("customXml/item2.xml"))}
+    fields = {s.find(f"{W}sdtPr/{W}tag").get(f"{W}val"): "".join(t.text or "" for t in s.iter(f"{W}t"))
+              for s in first.iter(f"{W}sdt")}
+    assert fields["code"] == "15-26-ИТП.СО" and fields["object"].startswith("Дом & сад <1>")
+    assert (fields["org"], fields["dev"], fields["gip"]) == ("ООО «Ромашка»", "Первый", "Второй")
+    assert fields == {k: v for k, v in store.items() if k in fields}                 # поле и хранилище совпадают
+    code = [s for s in others.iter(f"{W}sdt")]
+    assert len(code) == 1 and code[0].find(f"{W}sdtPr/{W}dataBinding") is not None    # шифр меняется на всех листах
+
+
+def test_form_has_nobody_elses_data():
+    """Репозиторий открытый: в бланке не должно остаться фамилий и объекта из присланного образца."""
+    with zipfile.ZipFile(ROOT / "library" / "forms" / "spec_gost_21_110.docx") as z:
+        assert "docProps/custom.xml" not in z.namelist()
+        first = ElementTree.fromstring(z.read("word/footer3.xml"))
+        texts = {t.text for t in first.iter(f"{W}t") if t.text}
+        core = z.read("docProps/core.xml").decode()
+    assert texts <= {"Изм.", "Кол.уч", "Лист", "№док", "№ док", "Подпись", "Дата", "Разраб.", "Пров.", "Н.контр.",
+                     "ГИП",
+                     "Стадия", "Листов", "Спецификация оборудования,", "изделий и материалов", "1", "15"} \
+        | {t for t in texts if t.startswith("{{")}, texts
+    assert core.count("ИТП-Конструктор") == 2
 
 
 def test_engine_saves_only_the_specification(tmp_path):

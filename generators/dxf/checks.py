@@ -65,6 +65,9 @@ def run_checks(sheet: Sheet, dxf_path: Path | None = None) -> Protocol:
         pr.checks += sheet.analysis.checks()
     if dxf_path is not None:
         pr.add(*_dxf_file(dxf_path))
+    if sheet.scene:                        # компоновка ещё меняется, поэтому предупреждение, а не ошибка
+        pr.add("Трубы в помещении не пересекаются между собой и с оборудованием", [],
+               [x["text"] for x in sheet.scene["clash"]])
     # два трубопровода не идут по одной линии: на чертеже их не различить
     pr.add("Трубопроводы не накладываются друг на друга", _overlapped(pipes))
     return pr

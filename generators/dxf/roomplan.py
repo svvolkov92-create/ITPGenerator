@@ -83,6 +83,8 @@ class Plan:
     problems: list[dict] = field(default_factory=list)      # {text, a, b, need, have}
     unplaced: list[str] = field(default_factory=list)
     taps: dict[str, Any] = field(default_factory=dict)      # подводки к бакам: ключ → routing.Route
+    loops: dict[int, Any] = field(default_factory=dict)     # перемычки ко вторым насосам групп: участок → ломаные
+    clashes: list[Any] = field(default_factory=list)        # пересечения: участок, участок или предмет, место
     routes: dict[int, Any] = field(default_factory=dict)    # трассы участков: id → routing.Route
 
     @property

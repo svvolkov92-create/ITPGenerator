@@ -24,7 +24,7 @@ function v3Html() {
 /** Что в помещении не сходится: трубы в проходах и участки, где арматуре мало места. */
 function v3Notes() {
   const s = S.gen.scene,
-    list = [...(s?.clash || []), ...(s?.low || []), ...(s?.tight || []), ...(s?.loose || [])];
+    list = [...(s?.clash || []), ...(s?.low || []), ...(s?.serve || []), ...(s?.tight || []), ...(s?.loose || [])];
   if (!list.length) return '';
   const rows = list.map(x => `<li><button class="lnk" data-v3tube="${x.run}">${esc(x.text)}</button></li>`).join('');
   return `<details class="v3todo"${list.length < 6 ? ' open' : ''}><summary>Проверить при компоновке: ${list.length}</summary><ul>${rows}</ul><p class="note">Трассы и места опор — предварительные. Сдвиньте трубу или оборудование либо задайте помещение больше.</p></details>`;
@@ -193,6 +193,14 @@ function v3Build() {
   for (const h of s.supports) part('hold', V3.holds, [h, size], () => ({group: v3HoldModel(h, r)}));
   was.forEach(x => v3Free(x.group));
   v3Zones(s.zones);
+  // пересечения: красный шар и подпись видны сквозь всё
+  for (const c of s.clash) {
+    const m = v3Mat(0xd8231c, {opacity: 0.55}),
+      at = v3p(...c.at);
+    m.depthTest = false;
+    v3Mesh(new T.SphereGeometry(0.11, 20, 14), m, at);
+    V3.labels.push({at: at.clone().add(new T.Vector3(0, 0.2, 0)), html: 'пересечение', full: 'пересечение', bad: true});
+  }
   V3.dims = new T.Group();
   V3.root.add(V3.dims);
   if (V3.box !== key) {
@@ -307,15 +315,17 @@ function v3Item(it, n, bad) {
     m = v3Paint(col, see),
     k = v3Kit(g),
     {l, b, h} = it;
+  // сторона обслуживания — в осях предмета
+  const look = v3dir(it.look || [0, 1, 0]).applyAxisAngle(new T.Vector3(0, 1, 0), it.rot ? -Math.PI / 2 : 0),
+    out = look.z < -0.5 ? -1 : 1;
   if (it.kind === 'hx') v3Hx(k, it, m, see);
   else if (it.kind === 'pump') {
     const across = it.rot ? 1 : -1;
-    for (let i = 0; i < it.count; i++) v3Pump(k, {...it, bad}, it.count === 2 ? across * (i ? 1 : -1) * (b / 2 - it.one / 2) : 0, m, see);
-  } else if (it.kind === 'tank') v3Tank(k, it, m, see);
-  else if (it.kind === 'panel') {
-    const r = S.gen.room.room; // дверь — в сторону помещения
-    v3Panel(k, it, m, see, it.rot ? (it.x + w / 2 < r.l / 2 ? 1 : -1) : it.y + d / 2 < r.b / 2 ? -1 : 1);
-  } else v3Frame(k, it, m);
+    for (let i = 0; i < it.count; i++)
+      v3Pump(k, {...it, bad}, it.count === 2 ? across * (i ? 1 : -1) * (b / 2 - it.one / 2) : 0, m, see, out);
+  } else if (it.kind === 'tank') v3Tank(k, it, m, see, look);
+  else if (it.kind === 'panel') v3Panel(k, it, m, see, out);
+  else v3Frame(k, it, m);
   k.done();
   const top = it.kind === 'inlet' ? h : it.z + h;
   const size = `${[l, b, h].map(x => Math.round(x * 1000)).join('×')}`;
@@ -334,8 +344,6 @@ function v3Tube(t) {
     code = pipeColor(t.code) || '#777',
     r = Math.max(0.008, t.od / 2000),
     pts = t.pts.map(p => v3p(...p)),
-    room = S.gen.room.room,
-    mid = v3p(room.l / 2, room.b / 2, 1.2),
     part = name => {
       const x = new T.Group();
       x.name = name;
@@ -373,7 +381,7 @@ function v3Tube(t) {
     one.userData = {fit: f};
     fit.add(one);
     const q = v3Kit(one);
-    v3Fit(q, f, r, mid);
+    v3Fit(q, f, r);
     q.done();
   }
   return g;

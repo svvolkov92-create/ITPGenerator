@@ -111,7 +111,8 @@ P.room = () => {
   const wallSel = (path, v) => `<select class="ci" data-rs="${path}">${opt2(Object.entries(PIPE_SIDE), v)}</select>`;
   const op = (path, o, name, del) =>
     `<tr><td>${name}</td><td>${wallSel(path + '.wall', o.wall)}</td><td class="r">${RN(path + '.at', o.at)}</td><td class="r">${RN(path + '.width', o.width)}</td><td>${del}</td></tr>`;
-  const bad = plan?.problems || [];
+  const bad = plan?.problems || [],
+    hits = (plan && g.scene?.clash) || [];
   return `${head}<div class="rgrid room"><div>
     <section class="card"><h2>Размеры в свету</h2><div class="cb rmd">
       <label>Длина ${RN('l', r.l)}</label><label>Ширина ${RN('b', r.b)}</label><label>Высота ${RN('h', r.h)}</label></div></section>
@@ -125,9 +126,9 @@ P.room = () => {
         : ''
     }
       <div class="bar"><button class="btn sm" data-rmadd="col"${off}>Колонна</button><button class="btn sm" data-rmadd="pit"${off}>Приямок</button></div></section></div>
-   <div><section class="card"><div class="bar"><div class="seg" role="group" aria-label="Вид помещения"><button data-rv3="0" class="${S.room3d ? '' : 'on'}">План</button><button data-rv3="1" class="${S.room3d ? 'on' : ''}">3D</button></div><span class="pill ${!plan ? '' : plan.ok ? 'p-ok' : 'p-none'}">${!plan ? 'строится…' : plan.ok ? 'проходы соблюдены' : `нарушений: ${bad.length}`}</span><span style="flex:1"></span>${S.room3d ? '' : `<label class="sub"><input type="checkbox" id="rmPipes"${S.roomPipes === false ? '' : ' checked'}> трубы</label><span class="sub">трубу тяните поперёк; двойной щелчок по предмету — повернуть</span>${mvCount() ? `<button class="btn sm" data-mvall${off}>Трубы автоматически</button>` : ''}`}</div>
+   <div><section class="card"><div class="bar"><div class="seg" role="group" aria-label="Вид помещения"><button data-rv3="0" class="${S.room3d ? '' : 'on'}">План</button><button data-rv3="1" class="${S.room3d ? 'on' : ''}">3D</button></div><span class="pill ${!plan ? '' : plan.ok ? 'p-ok' : 'p-none'}">${!plan ? 'строится…' : plan.ok ? 'проходы соблюдены' : `нарушений: ${bad.length}`}</span>${plan ? `<span class="pill ${hits.length ? 'p-none' : 'p-ok'}">${hits.length ? `пересечений труб: ${hits.length}` : 'трубы не пересекаются'}</span>` : ''}<span style="flex:1"></span>${S.room3d ? '' : `<label class="sub"><input type="checkbox" id="rmPipes"${S.roomPipes === false ? '' : ' checked'}> трубы</label><span class="sub">трубу тяните поперёк; двойной щелчок по предмету — повернуть</span>${mvCount() ? `<button class="btn sm" data-mvall${off}>Трубы автоматически</button>` : ''}`}</div>
       ${S.room3d && plan ? v3Html() : `<div class="rplan" id="rplan">${plan ? roomSvg(plan) : ''}</div>`}
-      ${bad.map(p => `<div class="chk"><span class="lvl e">Нарушение</span><div>${esc(p.text)}</div><span></span></div>`).join('')}</section>
+      ${bad.map(p => `<div class="chk"><span class="lvl e">Нарушение</span><div>${esc(p.text)}</div><span></span></div>`).join('')}${S.room3d ? '' : hits.map(p => `<div class="chk"><span class="lvl e">Пересечение</span><div>${esc(p.text.replace('Пересечение: ', ''))}</div><span></span></div>`).join('')}</section>
     <section class="card"><h2>Оборудование <small>размеры — по каталогу; без подбора — по подходящей модели. Можно вписать свои</small></h2><div class="tw"><table class="itab" style="min-width:560px"><thead><tr><th class="r">№</th><th>Наименование</th><th class="r">Поз.</th><th class="r">Длина</th><th class="r">Глубина</th><th class="r">Высота</th><th>Источник</th><th></th></tr></thead><tbody>
       ${(plan?.items || []).map((x, i) => `<tr><td class="r">${i + 1}</td><td>${esc(x.name)}</td><td class="r">${esc(x.pos || '—')}</td>${['l', 'b', 'h'].map(k => `<td class="r"><input inputmode="decimal" class="ci" style="width:52px" data-ri="${esc(x.key)}|${k}" value="${plain(x[k], 2)}"${off}></td>`).join('')}<td>${x.src === 'in' ? '<span class="muted">ввод</span>' : x.src === 'cat' ? `<span title="${esc(x.from)}">${esc(x.model)}${x.exact ? '' : '<div class="sub">подходящая, не принята</div>'}</span>` : chip(x.src)}</td><td>${x.manual ? `<button class="link" data-rif="${esc(x.key)}"${off}>Автоместо</button>` : ''}</td></tr>`).join('')}</tbody></table></div></section></div></div>`;
 };
@@ -214,7 +215,7 @@ function roomSvg(pl) {
           })(),
     )
     .join('');
-  return `<svg viewBox="${-m} ${-m} ${W} ${H}" class="rsvg" role="img" aria-label="План помещения ИТП"><rect x="-.2" y="-.2" width="${r.l + 0.4}" height="${r.b + 0.4}" class="rwall"/><rect width="${r.l}" height="${r.b}" class="rfloor"/>${pl.doors.map(z => `<rect x="${z[0]}" y="${Y(z[3])}" width="${z[2] - z[0]}" height="${z[3] - z[1]}" class="rzone"/>`).join('')}${r.doors.map(door).join('')}${inl}${obs}${S.roomPipes === false || approved() ? '' : mvPlan(Y)}${items}${S.roomPipes === false ? '' : roomPipes(Y) + mvHolds(Y)}${gaps}${dim}</svg>`;
+  return `<svg viewBox="${-m} ${-m} ${W} ${H}" class="rsvg" role="img" aria-label="План помещения ИТП"><rect x="-.2" y="-.2" width="${r.l + 0.4}" height="${r.b + 0.4}" class="rwall"/><rect width="${r.l}" height="${r.b}" class="rfloor"/>${pl.doors.map(z => `<rect x="${z[0]}" y="${Y(z[3])}" width="${z[2] - z[0]}" height="${z[3] - z[1]}" class="rzone"/>`).join('')}${r.doors.map(door).join('')}${inl}${obs}${S.roomPipes === false || approved() ? '' : mvPlan(Y)}${items}${S.roomPipes === false ? '' : roomPipes(Y) + mvHolds(Y) + (S.gen.scene?.clash || []).map(c => `<circle class="rhit" cx="${c.at[0]}" cy="${Y(c.at[1])}" r=".16"/>`).join('')}${gaps}${dim}</svg>`;
 }
 /** Перед ручной правкой остальные предметы закрепляются там, где стоят: иначе автоматика переставит их заново. */
 function pinRoom() {

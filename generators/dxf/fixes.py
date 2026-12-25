@@ -109,6 +109,9 @@ def shortage(pipes: Piping, h: Hydro, st: State, w: Way) -> list[Fix]:
     return out
 
 
+WIDEN_SPARE = 1.3                 # запас: у счётчика и клапана переходы на бо́льшую трубу теряют больше прежних
+
+
 def _widen(pipes: Piping, w: Way, regime: str, lack: float) -> list[tuple[Pipe, int]]:
     """Участки пути, где следующий DN даёт наибольший выигрыш, пока его не хватит. Потери ~ 1/d⁴·⁵…⁵."""
     gains = []
@@ -117,14 +120,14 @@ def _widen(pipes: Piping, w: Way, regime: str, lack: float) -> list[tuple[Pipe, 
         dn = _bigger(p.dn) if p and p.dn else None
         if not p or not dn or not p.dn:
             continue
-        lost = sum(s.dp for s in p.steps(regime) if s.kind in ("pipe", "el"))
+        lost = sum(s.dp for s in p.steps(regime) if s.kind in ("pipe", "el") and s.dn == p.dn)
         gains.append((lost * (1 - (PIPE_ID[p.dn] / PIPE_ID[dn]) ** 4.5), p, dn))
     gains.sort(key=lambda x: -x[0])
     out, total = [], 0.0
     for g, p, dn in gains[:MAX_RUNS]:
         out.append((p, dn))
         total += g
-        if total >= lack * 1.05:
+        if total >= lack * WIDEN_SPARE:
             return out
     return []
 

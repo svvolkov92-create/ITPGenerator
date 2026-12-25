@@ -94,7 +94,7 @@ def _need(sheet: Any, rows: list[Any], inserts: list[Any], group: str) -> Need:
         n.why = "" if n.scales else "нет шкалы: не хватает давления или температуры"
         if n.scales:
             unit = "МПа" if group == "mano" else "°C"
-            n.params.append(("Шкалы", ", ".join(f"0–{f(x)}" for x in n.scales) + f" {unit}"))
+            n.params.append(("Шкалы", ", ".join(f"0–{f(x, 2)}" for x in n.scales) + f" {unit}"))
     else:
         n.why = "" if n.dn else "нет DN"
         if n.dn:

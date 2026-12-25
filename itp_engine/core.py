@@ -235,7 +235,10 @@ class Engine:
         if out.suffix.lower() != f".{kind}":
             out = out.with_name(f"{out.name}.{kind}")
         out.parent.mkdir(parents=True, exist_ok=True)
-        (write_docx if kind == "docx" else write_xlsx)(sheet.spec, out, m, VERSION)
+        if kind == "docx":
+            write_docx(sheet.spec, out, m)
+        else:
+            write_xlsx(sheet.spec, out, m, VERSION)
         return {"path": str(out), "folder": str(out.parent), "count": len(sheet.spec)}
 
     def questionnaires(self, model: dict, path: str) -> dict:
@@ -333,7 +336,7 @@ class Engine:
             xlsx = base / f"{code} спецификация.xlsx"
             write_xlsx(sheet.spec, xlsx, m, VERSION)
             files.append(str(xlsx))
-            files.append(str(write_docx(sheet.spec, xlsx.with_suffix(".docx"), m, VERSION)))
+            files.append(str(write_docx(sheet.spec, xlsx.with_suffix(".docx"), m)))
         pr = run_checks(sheet, dxf if "scheme" not in off else None)
         if "scheme" not in off:
             save_protocol(pr, base / f"{code} проверки")

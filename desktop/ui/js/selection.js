@@ -55,7 +55,7 @@ function hxCard() {
         : `<div class="tw"><table style="min-width:820px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
     <div class="note" style="padding:0 14px 12px">Предварительно: k = ${fmt(D().cfg.k, 0)} Вт/(м²·К), скорость в патрубках до ${fmt(D().cfg.portV, 1)} м/с — допущения («Расчёт»). Потери давления не считаются, поэтому опросный лист остаётся до ответа изготовителя. Источник: ${esc(h.source)}.</div>`
     }
-    ${S.hxRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.hxRes.path)}</span>${TAURI ? '<button class="btn sm" data-hxrev>Открыть папку</button>' : ''}</div>` : ''}</section>`;
+    ${S.hxRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.hxRes.path)}</span>${fileBtns(S.hxRes.path)}</div>` : ''}</section>`;
 }
 function applyHx(x, m) {
   const keys = rowByKey(x.key)?.keys || [x.key];
@@ -109,9 +109,6 @@ function bindHx(pg) {
   });
   pg.querySelectorAll('[data-hxprot]').forEach(b => {
     b.onclick = doHxProtocol;
-  });
-  pg.querySelectorAll('[data-hxrev]').forEach(b => {
-    b.onclick = () => TAURI.opener.revealItemInDir(S.hxRes.path).catch(e => toast(String(e)));
   });
 }
 
@@ -197,7 +194,7 @@ function pmpCard() {
         : `<div class="tw"><table style="min-width:820px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
     <div class="note" style="padding:0 14px 12px">CNP TD — рабочая точка по характеристике из каталога; Ридан — по номинальной точке, рабочую смотрите по графику изготовителя. «С регулированием» — напора заметно больше, нужен частотный преобразователь или балансировка. Для ГВС заказывайте корпус из нержавеющей стали или бронзы. Подбор предварительный до ответа изготовителя.${h.sources.length ? ` Источники: ${h.sources.map(s => esc(`${s.name} — ${s.source}`)).join('; ')}.` : ''}</div>`
     }
-    ${S.pmpRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.pmpRes.path)}</span>${TAURI ? '<button class="btn sm" data-pmprev>Открыть папку</button>' : ''}</div>` : ''}</section>`;
+    ${S.pmpRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.pmpRes.path)}</span>${fileBtns(S.pmpRes.path)}</div>` : ''}</section>`;
 }
 function applyPmp(x, m) {
   const keys = rowByKey(x.key)?.keys || [x.key];
@@ -268,9 +265,6 @@ function bindPmp(pg) {
   });
   pg.querySelectorAll('[data-pmpprot]').forEach(b => {
     b.onclick = doPmpProtocol;
-  });
-  pg.querySelectorAll('[data-pmprev]').forEach(b => {
-    b.onclick = () => TAURI.opener.revealItemInDir(S.pmpRes.path).catch(e => toast(String(e)));
   });
 }
 
@@ -353,7 +347,7 @@ function vlvCard() {
         : `<div class="tw"><table style="min-width:820px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
     <div class="note" style="padding:0 14px 12px">Регулирующие клапаны проверены по потерям, авторитету, кавитации и закрытию приводом; регулятор — по Kv и настройке блока. Предохранительные — по DN (СП 510.1325800, табл. 8.3) и настройке: коэффициента расхода в открытом каталоге нет, впишите его и диаметр седла из паспорта в подбор позиции — программа проверит пропускную способность. Подбор предварительный до ответа изготовителя.${h.sources.length ? ` Источники: ${h.sources.map(s => esc(`${s.name} — ${s.source}`)).join('; ')}.` : ''}</div>`
     }
-    ${S.vlvRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.vlvRes.path)}</span>${TAURI ? '<button class="btn sm" data-vlvrev>Открыть папку</button>' : ''}</div>` : ''}</section>`;
+    ${S.vlvRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.vlvRes.path)}</span>${fileBtns(S.vlvRes.path)}</div>` : ''}</section>`;
 }
 function applyVlv(x, m) {
   const f = [
@@ -415,8 +409,5 @@ function bindVlv(pg) {
   });
   pg.querySelectorAll('[data-vlvprot]').forEach(b => {
     b.onclick = doVlvProtocol;
-  });
-  pg.querySelectorAll('[data-vlvrev]').forEach(b => {
-    b.onclick = () => TAURI.opener.revealItemInDir(S.vlvRes.path).catch(e => toast(String(e)));
   });
 }
