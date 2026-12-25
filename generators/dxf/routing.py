@@ -24,6 +24,7 @@ from .pathfind import CLOSE, HARD, SLIT, SOFT, TIGHT, Box, Priced, find, tidy
 
 XY = tuple[float, float]
 XYZ = tuple[float, float, float]
+TAP_GATE = 0.25                # от врезки подпитки до ввода, м, и ещё два диаметра: место под задвижку (допущение)
 PLINTH = 0.1                   # фундамент под насосами, м (допущение)
 PAIR_GAP = 0.2                 # между двумя насосами группы, м (допущение)
 TOP_GAP = 0.25                 # ось труб ниже потолка, м; толстых — с зазором до изоляции
@@ -243,6 +244,10 @@ class _Tracer:
                 out.append(it)
         return out
 
+    def _own(self, run: Run) -> set[str]:
+        """Предметы, сквозь которые участку можно: свои и узел ввода — для врезки подпитки в нём."""
+        return {i.key for i in self._ways(run)} | ({"INLET"} if self.net.tap in (run.a, run.b) else set())
+
     def _ends(self) -> None:
         r, i = self.room, self.room.inlet
         for n, src in self.net.sources.items():
@@ -367,7 +372,7 @@ class _Tracer:
         for (p, q), price in ((x, SOFT) for x in self.passes):
             out.append((((p[0] - full, p[1] - full, 0.0), (q[0] + full, q[1] + full, q[2] + full)), price, False))
         # свой насос — тоже препятствие: сквозь него проходит только отрезок по его оси
-        mine = {i.key for i in self._ways(run) if i.kind != "pump"}
+        mine = self._own(run) - {i.key for i in self.items.values() if i.kind == "pump"}
         for x in self.solids:
             if x.key not in mine:
                 p, q = x.box
@@ -458,6 +463,11 @@ class _Tracer:
         if rid is None or not (own or to):
             return None
         self.hosts.setdefault(run.id, set()).add(rid)
+        inlet = self.items.get("INLET")
+        if not own and inlet and n == self.net.tap:
+            at = makeup_tap(self.out[rid].xyz, inlet.rect, 2 * self.bare.get(rid, 0.0))
+            if at:
+                return at
         return self._on(rid, own[:2], own[2]) if own else self._on(rid, to, self._tier(run.code), run.id)
 
     def _on(self, rid: int, to: XY | None, tier: float, me: int | None = None) -> XYZ | None:
@@ -560,7 +570,7 @@ class _Tracer:
             run, a, b = self.asked[rid]
             names = [self.net.sources[n].key.rpartition(".")[0] for n in (run.a, run.b) if n in self.net.sources]
             ports = {x.removesuffix("#1") for x in names if "#" in x}
-            out[rid] = clash.Tube(rid, way.xyz, self.bare.get(rid, 0.01), {}, frozenset(i.key for i in self._ways(run)),
+            out[rid] = clash.Tube(rid, way.xyz, self.bare.get(rid, 0.01), {}, frozenset(self._own(run)),
                                   frozenset(ports))
             for n, p in ((run.a, a), (run.b, b)):
                 if n not in self.net.sources:
@@ -719,6 +729,31 @@ class _Tracer:
             if it is not None:
                 return self._clamp(self._along(it, 0.5))
         return None
+
+
+def inside(way: list[XYZ], rect: tuple[float, float, float, float]) -> int | None:
+    """Номер самого длинного горизонтального отрезка внутри предмета."""
+    x0, y0, x1, y1 = rect
+    best, out = 0.0, None
+    for n, (a, b) in enumerate(pairwise(way)):
+        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        if a[2] == b[2] and x0 - 0.01 <= mid[0] <= x1 + 0.01 and y0 - 0.01 <= mid[1] <= y1 + 0.01 \
+                and math.dist(a, b) > best:
+            best, out = math.dist(a, b), n
+    return out
+
+
+def makeup_tap(way: list[XYZ], rect: tuple[float, float, float, float], od: float) -> XYZ | None:
+    """Врезка подпитки в обратный трубопровод узла ввода: после расходомера по ходу воды, до вводной задвижки
+    (п. 21 Правил № 1034). way — по ходу воды, od — наружный диаметр трубы, м."""
+    n = inside(way, rect)
+    if n is None:
+        return None
+    a, b = way[n], way[n + 1]
+    size, back = math.dist(a, b), TAP_GATE + 2 * od
+    if size < 2 * back:
+        return None
+    return tuple(round(b[k] + (a[k] - b[k]) * back / size, 2) for k in range(3))       # type: ignore[return-value]
 
 
 def spare_loop(it: Any, a: XYZ, b: XYZ) -> list[XYZ]:

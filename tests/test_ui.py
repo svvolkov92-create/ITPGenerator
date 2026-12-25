@@ -346,7 +346,11 @@ def test_metering_project_is_saved(app, tmp_path):
     app.p.fill("[data-p='uute.boundaryM']", "12")
     app.p.keyboard.press("Tab")
     app.settle()
+    app.p.fill("[data-p='uute.tCold']", "5")
+    app.p.keyboard.press("Tab")
+    app.settle()
     assert app.js("() => toModel().metering.boundary_m") == 12
+    assert app.js("() => toModel().metering.t_cold") == 5
     app.step("docs")
     assert not app.p.locator("[data-rel='uute']").is_checked()
     assert "уточнить" in app.p.inner_text(".uut")

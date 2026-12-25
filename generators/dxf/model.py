@@ -240,6 +240,7 @@ class Metering(_Open):
     boundary: str = ""                       # граница балансовой принадлежности
     boundary_m: float | None = Field(default=None, ge=0, le=5000)     # труба от границы до узла учёта, м
     t_in: float = Field(default=20, ge=5, le=30)       # расчётная температура воздуха в здании, °C
+    t_cold: float = Field(default=0, ge=0, le=25)      # холодная вода в формуле учёта, °C (п. 112 Правил № 1034)
     remote: str = ""                         # передача данных в ТСО
     demands: str = ""                        # требования ТСО к учёту
 

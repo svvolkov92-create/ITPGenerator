@@ -465,6 +465,14 @@ class ModuleBuilder:
             self._inline(item, pen, d, along, st)
         elif "tap" in item:
             self._tap(item["tap"], pen, d, st)
+        elif "side" in item:                         # узел под отвод: приборам с другой стороны трубы не мешает
+            side = DIRS[item["side"]]
+            s = self.snap(max(st.line + self.gap, st.last_tap + OTHER_SIDE))
+            p = on_axis(pen.at, d, s)
+            pen.to(p)
+            self.nodes[f"{rid}.{item['node']}"] = (p, d)
+            st.sides[side], st.edge = s, max(st.edge, s)
+            st.last_tap, st.side, st.has_items = s, side, True
         elif "node" in item:
             s = self.snap(max(st.edge + self.gap, st.last_tap + self.tap_gap / 2))
             p = on_axis(pen.at, d, s)

@@ -1,6 +1,8 @@
 """Проект узла учёта: прямые участки, спускники, приборы, теплопотребление, документ и чертежи."""
+import math
 import re
 import zipfile
+from itertools import pairwise
 
 import ezdxf
 import pytest
@@ -10,6 +12,7 @@ from conftest import EXAMPLES, ROOT, load_model
 from generators.dxf import armature, metering, uute, uutesheets
 from generators.dxf import fitselect as fs
 from generators.dxf.assemble import build_sheet
+from generators.dxf.checks import run_checks
 from generators.dxf.emit import build_doc
 from itp_engine.core import Engine
 
@@ -40,6 +43,40 @@ def test_drains_do_not_bypass_the_meters(sheet):
     assert drains["Т1"] > x["fe1"][0] and drains["Т2"] > x["fe2"][0]
 
 
+@pytest.mark.parametrize("rows", ["compact", "1", "2"])
+@pytest.mark.parametrize("path", EXAMPLES, ids=lambda p: p.stem)
+def test_sensors_and_makeup_are_after_the_meter(path, rows):
+    """Правила № 1034, п. 21: термопреобразователи и отбор подпитки — после расходомера по ходу воды."""
+    m = load_model(path)
+    m.scheme.rows = rows
+    s = build_sheet(m, ROOT)
+    at = {i.meta["key"]: i.pl.insert for i in s.d.inserts if i.meta.get("key")}
+    assert at["INLET.te1"][0] > at["INLET.fe1"][0] and at["INLET.te2"][0] < at["INLET.fe2"][0]
+    if not any(c.independent for c in m.circuits):
+        return
+    tap = [i.pl.insert for i in s.d.inserts if i.block == "ITP_UZEL" and i.meta.get("module") == "MAINS"
+           and abs(i.pl.insert[1] - at["INLET.fe2"][1]) < 1e-6 and i.pl.insert[0] < at["INLET.fe2"][0]]
+    assert len(tap) == 1
+    assert run_checks(s).ok
+
+
+def test_makeup_is_tapped_after_the_meter_in_the_room(sheet):
+    """В помещении — так же: врезка подпитки между расходомером Т2 и вводом."""
+    way = next(p for p in sheet.pipes.pipes if any(e.key == "INLET.fe2" for e in p.els))
+    mu = next(p for p in sheet.pipes.pipes if any(e.key == "MU.mu_meter" for e in p.els))
+    fe = next(m for m in sheet.scene["meters"] if m["code"] == "Т2")
+
+    def along(q):
+        s = 0.0
+        for a, b in pairwise(way.xyz):
+            if abs(math.dist(a, q) + math.dist(q, b) - math.dist(a, b)) < 0.02:
+                return s + math.dist(a, q)
+            s += math.dist(a, b)
+        return None
+    tap = along(mu.xyz[0])
+    assert tap is not None and along(fe["at"]) < along(fe["te"]) < along(fe["pe"]) < tap
+
+
 def test_makeup_meter_goes_to_the_calculator(sheet):
     assert fs.channels(sheet) == (3, 2, 2)
 
@@ -56,6 +93,7 @@ def test_straight_pipe_is_kept_or_reported(sheet):
 
 def test_straight_pipe_by_the_manual():
     assert armature.straight(ROOT, "ВЗЛЕТ ЭР Лайт М DN 50") == ((3, 1), True)
+    assert armature.straight(ROOT, "Питерфлоу РС50-72, класс A") == ((2, 2), True)
     assert armature.straight(ROOT, "") == (armature.STRAIGHT, False)
 
 
@@ -71,6 +109,37 @@ def test_instruments_are_picked_from_catalogs(full):
     for s in fs.load(ROOT):
         if s["group"] == "calc":
             assert all(a >= b for a, b in zip(s["arch"], metering.ARCHIVE, strict=True)), s["series"]
+
+
+def test_wiring_knows_the_terminals(full):
+    ds = {d.tag: d for d in metering.devices(full)}
+    assert metering.chosen(full, ROOT, "INLET.heat_calc")["series"] == metering.TV7M
+    assert [b for _, b in ds["TE2"].ends] == ["X1:1Б", "X1:2Б", "X1:3Б", "X1:4Б"]
+    assert ds["FE1"].ends[0] == ("1 (+f)", "X4:1А") and len(ds["FE1"].ends) == ds["FE1"].wires == 4
+    used = [t for d in ds.values() for _, b in d.ends for t in re.findall(r"X\d:\d[АБ]", b)]
+    assert len(used) == len(set(used))                          # один контакт — одна жила
+    card = {r[0]: r[1] for r in metering.program(full, ROOT)}
+    assert card["ТВ1: схема измерений СИ"] == card["ТВ1: контроль КТ3"] == card["ТВ1: формула ФРТ"] == "1"
+
+
+def test_wiring_without_known_devices(sheet):
+    assert all(not d.ends for d in metering.devices(sheet)) and not metering.program(sheet, ROOT)
+
+
+def test_measuring_sections(full):
+    for s in metering.sections(full):
+        assert s.total == sum(x[2] for x in s.parts) and s.dp > 0 and s.v >= s.v_pipe
+        assert [x[2] for x in s.parts if x[0] == "pipe"] == [2 * s.dn, 2 * s.dn]
+
+
+def test_cabinet_has_a_supply_for_every_meter(full):
+    items = {t: n for t, _, n in metering.cabinet_list(full, ROOT)}
+    assert items["БП1–БП2"] == 2 and items["—"] == len(metering.journal(full))
+
+
+def test_cold_water_is_constant(full):
+    row = next(r for r in metering.base(full, ROOT) if "холодной" in r[0])
+    assert row[1] == row[2] == "0"                              # п. 112 Правил: постоянная или ноль на весь год
 
 
 def test_heating_season_matches_the_code():
@@ -102,7 +171,8 @@ def test_note_covers_the_rules(full, tmp_path):
         text = re.sub(r"<[^>]+>", " ", z.read("word/document.xml").decode("utf-8"))
     assert [r[0] for r in uute.composition(full)] == list("абвгдежзиклмн")
     for s in ("Настроечная база", "Пломбирование", "Почасовой расход", "Формулы расчёта", "Форма отчётной ведомости",
-              "Прямые участки", "Не указан договор теплоснабжения"):
+              "Прямые участки", "Карта настроек ТВ7", "Средства измерений", "Карточка регистрации",
+              "Не указан договор теплоснабжения"):
         assert s in text
     assert "None" not in text and "nan" not in text
 
@@ -113,8 +183,8 @@ def test_drawings(sheet, tmp_path):
     doc = ezdxf.readfile(tmp_path / "u.dxf")
     assert not doc.audit().errors and len(doc.layouts) == len(b.pages) + 1
     titles = " ".join(p.title for p in b.pages)
-    for s in ("Общие данные", "Принципиальная схема", "пломбирования", "План узла учёта", "соединений", "Монтажные",
-              "Спецификация"):
+    for s in ("Общие данные", "Принципиальная схема", "пломбирования", "План узла учёта", "соединений",
+              "Кабельный журнал", "Измерительные участки", "Монтажные", "Шкаф учёта", "Спецификация"):
         assert s in titles
     for p in b.pages:                                          # ничего не выходит за лист
         box = p.d.bounds(sheet.man)

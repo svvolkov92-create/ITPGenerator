@@ -130,7 +130,7 @@
    {"model": "ZKV DN 125", "dn": 125, "pn": 1.6, "code": "082X9036R"},
    {"model": "ZKV DN 150", "dn": 150, "pn": 1.6, "code": "082X9037R"}
   ]},
-  {"group": "meter", "vendor": "Термотроник", "series": "Питерфлоу РС", "title": "Расходомер электромагнитный", "t_max": 150, "join": "фланцевый", "source": "Руководство по эксплуатации Питерфлоу РС (нижняя граница — переходный расход Qt2)", "url": "https://propribory.ru/static/upl/19-08-2018/1534701030997.pdf", "models": [
+  {"group": "meter", "vendor": "Термотроник", "series": "Питерфлоу РС", "also": {"water": 20}, "straight": [2, 2], "terms": {"1": "+f", "2": "−f", "5": "+12 В", "6": "−12 В"}, "reg": "66324-16", "until": "2026-12-30", "mpi": 4, "title": "Расходомер электромагнитный", "t_max": 150, "join": "фланцевый", "source": "Руководство по эксплуатации Питерфлоу РС (нижняя граница — переходный расход Qt2)", "url": "https://propribory.ru/static/upl/19-08-2018/1534701030997.pdf", "models": [
    {"model": "Питерфлоу РС20-12, класс A", "dn": 20, "pn": 1.6, "qmin": 0.08, "qmax": 12, "len": 155},
    {"model": "Питерфлоу РС20-12, класс B", "dn": 20, "pn": 1.6, "qmin": 0.048, "qmax": 12, "len": 155},
    {"model": "Питерфлоу РС20-12, класс C", "dn": 20, "pn": 1.6, "qmin": 0.027, "qmax": 12, "len": 155},
@@ -227,6 +227,10 @@
   {"group": "thermo", "vendor": "Росма", "series": "БТ-51.211", "title": "Термометр биметаллический осевой, корпус 100 мм, класс 1,5, с латунной гильзой G½", "t_max": null, "join": "G½", "source": "Сайт Росма, серия 211", "url": "https://rosma.spb.ru/termometers/seriya_211_obschetehnicheskie_tylnoe/", "models": [
    {"model": "БТ-51.211", "scales": [60, 100, 120, 160, 200, 250]}
   ]},
+  {"group": "calc", "vendor": "Термотроник", "series": "ТВ7, исполнение М", "reg": "67815-17", "until": "2027-06-19", "mpi": 4, "title": "Тепловычислитель", "t_max": null, "join": "", "source": "Руководство по эксплуатации ТВ7, исполнение М", "url": "https://energycomfort.ru/wp-content/uploads/2026/08/Teplovychisliteli-TV7.pdf", "power": "литиевая батарея 3,6 В или внешний источник 10–16 В постоянного тока, не менее 100 мА", "links": "USB, RS-232; по заказу RS-485 или Ethernet", "dt": 2, "arch": [1440, 400, 60], "gab": "210×130×75", "models": [
+    {"model": "ТВ7-04.1М", "ch": [4, 3, 3], "mass": 1.2},
+    {"model": "ТВ7-04М", "ch": [6, 6, 6], "mass": 1.2}
+  ]},
   {"group": "calc", "vendor": "Термотроник", "series": "ТВ7", "title": "Тепловычислитель", "t_max": null, "join": "", "source": "Руководство по эксплуатации РЭПР.407290.007 РЭ, ред. 2.08", "url": "https://gigaterm.ru/assets/img/docs/vychisliteli/re_TV7.pdf", "power": "литиевая батарея 3,6 В или внешний источник 10–16 В постоянного тока", "links": "USB, RS-232; по заказу Ethernet или RS-485", "dt": 2, "arch": [1440, 200, 60], "gab": "210×160×65", "models": [
    {"model": "ТВ7-01", "ch": [4, 2, 0]},
    {"model": "ТВ7-04.1", "ch": [4, 2, 3]},
@@ -240,11 +244,11 @@
   {"group": "calc", "vendor": "Взлёт", "series": "ТСРВ-043", "title": "Тепловычислитель", "t_max": null, "join": "", "source": "Руководство по эксплуатации ВЗЛЕТ ТСРВ, исполнение ТСРВ-043, часть 1", "url": "https://vzljot.ru/files/docs/Uchet_tepl_energ/tsr043/re1_tsrv_043_doc3_1.pdf", "power": "внешний источник 22–29 В постоянного тока, встроенная батарея 3,6 В", "links": "RS-232, RS-485, Modbus RTU", "dt": 3, "arch": [1440, 186, 48], "gab": "190×125×80", "models": [
    {"model": "ВЗЛЕТ ТСРВ-043", "ch": [6, 5, 4], "mass": 1.0}
   ]},
-  {"group": "rtd", "vendor": "Интэп", "series": "КТСП-Н", "title": "Комплект платиновых термопреобразователей сопротивления", "t_max": 160, "join": "в защитной гильзе", "source": "Описание типа, госреестр 38878-17", "url": "https://www.pover.ru/spravochnik-sredstv-izmerenij/38878-17-komplekty-termopreobrazovateley-soprotivleniya-ktsp/", "models": [
+  {"group": "rtd", "vendor": "Интэп", "series": "КТСП-Н", "reg": "38878-17", "until": "2030-07-30", "mpi": 5, "title": "Комплект платиновых термопреобразователей сопротивления", "t_max": 160, "join": "в защитной гильзе", "source": "Описание типа, госреестр 38878-17", "url": "https://www.pover.ru/spravochnik-sredstv-izmerenij/38878-17-komplekty-termopreobrazovateley-soprotivleniya-ktsp/", "models": [
    {"model": "КТСП-Н, Pt100, класс 2", "cls": 2, "dt": 3, "pn": 1.6},
    {"model": "КТСП-Н, Pt100, класс 1", "cls": 1, "dt": 3, "pn": 1.6}
   ]},
-  {"group": "press", "vendor": "НПК «ВИП»", "series": "СДВ-И «Коммуналец»", "title": "Преобразователь избыточного давления, 4–20 мА, погрешность ±0,5 %", "t_max": null, "join": "М20×1,5, через трубку-петлю и кран", "source": "Руководство по эксплуатации АГБР.406239.001-06 РЭ (среда у штуцера — до 125 °C)", "url": "https://cryptostore.ru/desktop_app/agbr.406239.001_06_re_ot_21.07.20.pdf", "models": [
+  {"group": "press", "vendor": "НПК «ВИП»", "series": "СДВ-И «Коммуналец»", "terms": {"1": "+U", "3": "0 В"}, "reg": "28313-11", "until": "2031-08-31", "mpi": 5, "title": "Преобразователь избыточного давления, 4–20 мА, погрешность ±0,5 %", "t_max": null, "join": "М20×1,5, через трубку-петлю и кран", "source": "Руководство по эксплуатации АГБР.406239.001-06 РЭ (среда у штуцера — до 125 °C)", "url": "https://cryptostore.ru/desktop_app/agbr.406239.001_06_re_ot_21.07.20.pdf", "models": [
    {"model": "СДВ-И-М(0,6)-М20×1,5", "top": 0.6},
    {"model": "СДВ-И-М(1,0)-М20×1,5", "top": 1.0},
    {"model": "СДВ-И-М(1,6)-М20×1,5", "top": 1.6},

@@ -153,7 +153,7 @@ def _verdict(s: dict, m: dict, n: Need, group: str) -> str:
         if n.q is None or m["qmin"] > n.q[0] + 1e-9 or n.q[1] > m["qmax"] + 1e-9:
             return "range"
     elif group == "water":
-        if n.q is None or m["qmin"] > n.q[1] + 1e-9 or n.q[1] > m["qn"] + 1e-9:
+        if n.q is None or m["qmin"] > n.q[1] + 1e-9 or n.q[1] > m.get("qn", m["qmax"]) + 1e-9:
             return "range"
     elif m["dn"] != n.dn:
         return "dn"
@@ -206,11 +206,12 @@ def _rank(m: dict, n: Need, group: str) -> tuple:
 def models(catalog: list[dict], n: Need, group: str) -> list[dict]:
     """Модели группы с выводом. best — лучшая у каждого изготовителя."""
     out: list[dict] = []
-    for s in catalog:
-        if s["group"] != group:
+    for s in sorted(catalog, key=lambda x: x["group"] != group):
+        also = s.get("also", {}).get(group)          # расходомер, который годится и счётчиком подпитки: до какого DN
+        if s["group"] != group and also is None:
             continue
         rows = [{**m, "vendor": s["vendor"], "series": s["series"], "verdict": _verdict(s, m, n, group), "best": False,
-                 "info": _info(s, m, group)} for m in s["models"]]
+                 "info": _info(s, m, group)} for m in s["models"] if also is None or m["dn"] <= also]
         good = [m for m in rows if m["verdict"] == "ok"]
         if good and not any(x["best"] and x["vendor"] == s["vendor"] for x in out):
             min(good, key=lambda m: _rank(m, n, group))["best"] = True

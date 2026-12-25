@@ -100,7 +100,7 @@ const EXAMPLE = () => ({
     rdd: true,
     rddPlace: 'return',
   },
-  uute: {contract: '', boundary: '', boundaryM: null, tIn: 20, remote: ''},
+  uute: {contract: '', boundary: '', boundaryM: null, tIn: 20, tCold: 0, remote: ''},
   circuits: [
     {
       id: 'C1',
@@ -446,6 +446,7 @@ function toModel() {
       boundary: d.uute.boundary,
       boundary_m: d.uute.boundaryM ?? null,
       t_in: d.uute.tIn,
+      t_cold: d.uute.tCold,
       remote: d.uute.remote,
       demands: d.tu.meter || '',
     },

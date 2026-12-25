@@ -1,12 +1,13 @@
 {
   "code": "M30",
   "title": "Подпитка независимых контуров",
-  "note": "Источник подпитки — магистраль, назначенная шаблоном роли source (обратный сети или водопровод, ТЗ 4.1).",
+  "note": "Источник подпитки — обратный трубопровод сети после расходомера узла учёта (п. 21 Правил № 1034).",
   "steps": [
     {"run": {"id": "mu", "pipe": "$src_pipe", "flow": "forward",
       "start": {"main": "source", "x": "$tap_x"},
       "legs": [
         {"dir": "D", "to_y": "$band_y"},
+        {"dir": "R", "to_x": "$items_x", "if": "$items_apart"},
         {"dir": "R", "items": [
           {"block": "ITP_KRAN_SHAR", "role": "mu_valve"},
           {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},

@@ -18,6 +18,7 @@ from . import service
 from .calcparams import PIPE_ID, f
 from .fitselect import GROUPS
 from .piping import El, Pipe
+from .routing import inside, makeup_tap
 
 XYZ = tuple[float, float, float]
 GAP = 0.05                     # между соседними элементами: сварной шов и гайки фланцев, м (допущение)
@@ -28,6 +29,7 @@ FLEX = {32: 95, 40: 95, 50: 105, 65: 115, 80: 130, 100: 135, 125: 170, 150: 180}
 # наибольший шаг опор на горизонтальных участках, м: неизолированные, изолированные (СП 73.13330.2016, табл. 2)
 SPAN = {15: (2.5, 1.5), 20: (3.0, 2.0), 25: (3.5, 2.0), 32: (4.0, 2.5), 40: (4.5, 3.0), 50: (5.0, 3.0), 65: (6.0, 4.0),
         80: (6.0, 4.0), 100: (6.0, 4.5), 125: (7.0, 5.0), 150: (8.0, 6.0)}
+GATE = "INLET.inlet_valve"
 HANG_Z = 2.0                   # выше — подвес к перекрытию, ниже — кронштейн, подвес или стойка
 POST_Z = 1.2                   # выше вместо стойки — подвес: высокая стойка мешает проходу, м (допущение)
 WALL_NEAR = 0.45               # ближе к стене — кронштейн, м
@@ -152,8 +154,7 @@ def _clear(root: Path, p: Pipe, e: El, marka: str) -> Clear:
         return 0.0, 0.0
     (a, b), _ = straight(root, marka)
     red = REDUCER if p.dn and e.dn < p.dn else 0.0
-    before, after = a * e.dn / 1000 + red, b * e.dn / 1000 + red
-    return (before + SENSORS, after) if str(e.key).endswith("fe2") else (before, after + SENSORS)
+    return a * e.dn / 1000 + red, b * e.dn / 1000 + red + SENSORS       # датчики — после расходомера (п. 21 Правил)
 
 
 def _gaps(els: list[Sized], clear: dict[int, Clear]) -> list[float]:
@@ -232,18 +233,6 @@ def fill(way: list[XYZ], els: list[Sized], anchor: str = "", clear: dict[int, Cl
     return out
 
 
-def inside(way: list[XYZ], rect: tuple[float, float, float, float]) -> int | None:
-    """Номер самого длинного горизонтального отрезка внутри предмета."""
-    x0, y0, x1, y1 = rect
-    best, out = 0.0, None
-    for n, (a, b) in enumerate(pairwise(way)):
-        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-        if a[2] == b[2] and x0 - 0.01 <= mid[0] <= x1 + 0.01 and y0 - 0.01 <= mid[1] <= y1 + 0.01 \
-                and math.dist(a, b) > best:
-            best, out = math.dist(a, b), n
-    return out
-
-
 def _cut(a: XYZ, b: XYZ, size: float) -> tuple[XYZ, XYZ]:
     """Фланцы насоса длиной size посередине отрезка a–b."""
     full = math.dist(a, b)
@@ -267,14 +256,22 @@ def place(root: Path, p: Pipe, way: list[XYZ], plan: Any, equipment: dict[str, d
         mine = [e for e in show if (e.key or "").startswith(f"{unit}.") and e.kind != "pump"]
         n = inside(way, items[unit].rect) if unit in items and mine else None
         if n is not None:
-            add(fill(way[n:n + 2], sized(mine), clear=clear))
+            a, b = way[n:n + 2]
+            gate = next((e for e in mine if e.key == GATE), None)
+            cut = makeup_tap(way, items["INLET"].rect, p.od / 1000) if gate and p.run.code == "Т2" and "MU" in items \
+                else None
+            if gate and cut:                                              # врезка подпитки — между счётчиком и вводом
+                add(fill([a, cut], sized([e for e in mine if e is not gate]), clear=clear))
+                add(fill([cut, b], sized([gate])))
+            else:
+                add(fill([a, b], sized(mine), clear=clear))
             show = [e for e in show if e not in mine]
     n = next((i for i, e in enumerate(show) if e.kind == "pump" and e.key in items), None)
-    cut = inside(way, items[show[n].key or ""].rect) if n is not None else None
-    if n is not None and cut is not None:
-        a, b = _cut(way[cut], way[cut + 1], items[show[n].key or ""].l)
-        add(fill([*way[:cut + 1], a], sized(show[:n]), "end"))
-        add(fill([b, *way[cut + 1:]], sized(show[n + 1:]), "start"))
+    tap = inside(way, items[show[n].key or ""].rect) if n is not None else None
+    if n is not None and tap is not None:
+        a, b = _cut(way[tap], way[tap + 1], items[show[n].key or ""].l)
+        add(fill([*way[:tap + 1], a], sized(show[:n]), "end"))
+        add(fill([b, *way[tap + 1:]], sized(show[n + 1:]), "start"))
     else:
         add(fill(way, sized([e for e in show if e.kind != "pump"]), clear=clear))
     return out
@@ -309,14 +306,12 @@ def meters(root: Path, p: Pipe, way: list[XYZ], done: Placed, equipment: dict[st
                     lo = max(lo, o[2] + y.len / 2)
                 else:
                     hi = min(hi, o[2] - y.len / 2)
-        ret = str(x.el.key).endswith("fe2")                                # на обратной датчики — перед расходомером
         have = [round(at - x.len / 2 - lo - red, 3), round(hi - at - x.len / 2 - red, 3)]
         need = [a * x.el.dn / 1000, b * x.el.dn / 1000]
-        far = max(need[0] if ret else need[1], 0.0) + red + x.len / 2
-        low, top = (lo + 0.03, at - x.len / 2 - 0.03) if ret else (at + x.len / 2 + 0.03, hi - 0.03)
-        spots = [max(low, min(at + (-1 if ret else 1) * (far + d), top)) for d in (0.06, 0.14)]       # не на арматуре
+        low, top = at + x.len / 2 + 0.03, hi - 0.03                        # датчики — за расходомером, не на арматуре
+        spots = [max(low, min(at + x.len / 2 + need[1] + red + d, top)) for d in (0.06, 0.14)]
         taps = [_at(p0, p1, s) for s in spots]
-        sensors = [SENSORS if ret else 0.0, 0.0 if ret else SENSORS]
+        sensors = [0.0, SENSORS]
         out.append({"run": p.run.id, "key": x.el.key, "code": p.run.code, "dn": x.el.dn, "pipe": p.dn,
                     "at": x.at, "axis": x.axis,
                     "len": x.len, "od": p.od, "need": [round(v, 3) for v in need], "times": [a, b],

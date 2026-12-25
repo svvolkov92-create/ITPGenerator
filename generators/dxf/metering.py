@@ -8,7 +8,8 @@ from __future__ import annotations
 import calendar
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import date, datetime
 from functools import lru_cache
 from itertools import pairwise
 from pathlib import Path
@@ -17,6 +18,8 @@ from typing import Any
 from . import service
 from .calcparams import f, m3h, num
 from .fitselect import channels, load
+from .piping import friction, velocity
+from .reducers import Reducer
 
 GCAL = 0.859845e-3                     # Гкал/ч в 1 кВт
 SMALL = 0.2                            # Гкал/ч: ниже — послабления пп. 34 и 39.1 Правил
@@ -25,9 +28,16 @@ MONTHS = ("Январь", "Февраль", "Март", "Апрель", "Май"
 YEAR = 2027                            # невисокосный год для числа суток в месяце
 DT_MIN = 3.0                           # наименьшая разность температур теплосчётчика, °C (Методика, п. 115)
 ARCHIVE = (1440, 183, 36)              # архив: часы, сутки, месяцы (Методика, п. 128)
+SIGNAL, SIGNAL2 = "МКЭШнг(А)-LS 5×0,5", "МКЭШнг(А)-LS 2×0,5"           # ТВ7: жилы 0,12–0,5 мм²
 CASE = (0.6, 0.25, 0.7)                # шкаф прибора учёта: ширина, глубина, высота, м (допущение)
 CASE_Z = 1.0                           # низ шкафа от пола, м (допущение)
 TRAY_Z = 2.2                           # высота прокладки кабеля по стенам, м (допущение)
+TV7M = "ТВ7, исполнение М"             # серия, для которой есть карта настроек и номера контактов
+CERT_DAYS = 180                        # за сколько суток предупреждать о конце срока утверждения типа (допущение)
+# контакты ТВ7 исполнения М — по двум согласованным проектам узлов учёта; к вводу сверить с руководством исполнения
+TV7_X = {"FE1": ("X4:1А", "X4:1Б"), "FE2": ("X4:2А", "X4:2Б"), "FE3": ("X4:3А", "X4:3Б"),
+         "TE1": ("X1:1А", "X1:2А", "X1:3А", "X1:4А"), "TE2": ("X1:1Б", "X1:2Б", "X1:3Б", "X1:4Б"),
+         "PT1": ("X6:2А", "X6:2Б"), "PT2": ("X6:3А", "X6:3Б")}
 CABLE_SPARE = 1.15                     # запас длины кабеля (допущение)
 
 
@@ -72,6 +82,8 @@ class Device:
     marka: str
     signal: str
     cores: str                         # кабель
+    wires: int = 2                     # занятых жил
+    ends: list[tuple[str, str]] = field(default_factory=list)      # контакт прибора → контакт в шкафу; пусто — нет
     length: int | None = None          # м
     at: tuple[float, float, float] | None = None
 
@@ -218,26 +230,176 @@ def chosen(sheet: Any, root: Path, key: str) -> dict | None:
 def devices(sheet: Any) -> list[Device]:
     """Приборы, которые приходят на тепловычислитель, с кабелями."""
     keys = {i.meta["key"]: i for i in sheet.d.inserts if i.meta.get("sig_to") == "heatmeter"}
-    rows = [("INLET.fe1", "FE1", "Расходомер", "подающий трубопровод Т1", "импульсный", "4×0,35, экран"),
-            ("INLET.fe2", "FE2", "Расходомер", "обратный трубопровод Т2", "импульсный", "4×0,35, экран"),
-            ("MU.mu_meter", "FE3", "Счётчик воды", "подпитка", "импульсный", "2×0,35, экран"),
-            ("INLET.te1", "TE1", "Термопреобразователь", "подающий трубопровод Т1", "Pt100, четыре провода",
-             "4×0,35, экран"),
-            ("INLET.te2", "TE2", "Термопреобразователь", "обратный трубопровод Т2", "Pt100, четыре провода",
-             "4×0,35, экран"),
-            ("INLET.pe1", "PT1", "Датчик давления", "подающий трубопровод Т1", "4–20 мА", "2×0,35, экран"),
-            ("INLET.pe2", "PT2", "Датчик давления", "обратный трубопровод Т2", "4–20 мА", "2×0,35, экран")]
+    rows = [("INLET.fe1", "FE1", "Расходомер", "подающий трубопровод Т1", "импульсный", 4),
+            ("INLET.fe2", "FE2", "Расходомер", "обратный трубопровод Т2", "импульсный", 4),
+            ("MU.mu_meter", "FE3", "Счётчик воды", "подпитка", "импульсный", 2),
+            ("INLET.te1", "TE1", "Термопреобразователь", "подающий трубопровод Т1", "Pt100, четыре провода", 4),
+            ("INLET.te2", "TE2", "Термопреобразователь", "обратный трубопровод Т2", "Pt100, четыре провода", 4),
+            ("INLET.pe1", "PT1", "Датчик давления", "подающий трубопровод Т1", "4–20 мА", 2),
+            ("INLET.pe2", "PT2", "Датчик давления", "обратный трубопровод Т2", "4–20 мА", 2)]
     at = _spots(sheet)
     box = cabinet(sheet)
+    calc = chosen(sheet, sheet.root, "INLET.heat_calc")
     out = []
-    for key, tag, name, place, sig, cores in rows:
+    for key, tag, name, place, sig, wires in rows:
         if key not in keys:
             continue
-        p = at.get(key)
-        d = Device(key, tag, name, place, marka(sheet, key), sig, cores, at=p)
+        p, own = at.get(key), chosen(sheet, sheet.root, key)
+        if own and own["group"] in ("water", "meter") and own["join"] == "фланцевый":        # электромагнитный
+            name, wires = "Расходомер", 4
+        d = Device(key, tag, name, place, marka(sheet, key), sig, SIGNAL if wires > 2 else SIGNAL2, wires, at=p)
+        d.ends = _ends(tag, own, calc)
         if p and box:
             d.length = math.ceil(sum(math.dist(a, b) for a, b in pairwise(cable(p, box))) * CABLE_SPARE)
         out.append(d)
+    return out
+
+
+def _ends(tag: str, own: dict | None, calc: dict | None) -> list[tuple[str, str]]:
+    """Какой контакт прибора куда приходит в шкафу. Пусто — для принятой марки контакты программе не известны."""
+    if not calc or calc["series"] != TV7M:
+        return []
+    x = TV7_X[tag]
+    if tag[:2] == "TE":
+        return list(zip(("I+", "U+", "U−", "I−"), x, strict=True))
+    if not own or "terms" not in own:
+        return [("по паспорту", x[0]), ("по паспорту", x[1])] if tag[:2] == "FE" else []
+    side = [f"{n} ({what})" for n, what in own["terms"].items()]
+    if tag[:2] == "PT":
+        return [(side[0], "БП 24 В, +"), (side[1], f"{x[0]}; {x[1]} — БП 24 В, −")]
+    return [(side[0], x[0]), (side[1], x[1]), (side[2], f"БП 12 В {tag}, +"), (side[3], f"БП 12 В {tag}, −")]
+
+
+def journal(sheet: Any) -> list[tuple[str, str, str, str, str]]:
+    """Кабельный журнал: номер, откуда, куда, марка и сечение, длина."""
+    rows = [(f"{d.tag} — {d.name.lower()}, {d.place}", "ШУ, " + ("тепловычислитель и блок питания" if d.wires == 4
+             and d.tag[:2] == "FE" else "тепловычислитель"), d.cores, str(d.length or "по месту"))
+            for d in devices(sheet)]
+    rows.append(("Щит питания ИТП, отдельный автомат 6 А", "ШУ, вводной автомат", "ВВГнг(А)-LS 3×1,5", "по месту"))
+    rows.append(("ШУ, шина РЕ", "Шина уравнивания потенциалов ИТП", "ПуГВ 1×6", "по месту"))
+    if sheet.model.metering.remote:
+        rows.append(("ШУ, тепловычислитель", f"Передача данных: {sheet.model.metering.remote}", "по устройству связи",
+                     "по месту"))
+    return [(f"К{n}", *r) for n, r in enumerate(rows, 1)]
+
+
+def cabinet_list(sheet: Any, root: Path) -> list[tuple[str, str, int]]:
+    """Что стоит в шкафу учёта: обозначение, наименование, количество."""
+    ds = devices(sheet)
+    em = [d for d in ds if d.tag[:2] == "FE" and d.wires == 4]
+    calc = chosen(sheet, root, "INLET.heat_calc")
+    out = [("ТВ", "Тепловычислитель " + (calc["model"] if calc else "— не подобран"), 1),
+           ("QF1", "Выключатель автоматический 2Р, 6 А, ввод", 1),
+           ("XS1", "Розетка на DIN-рейку, 230 В, для поверки", 1)]
+    if em:
+        out.append(("БП1" + (f"–БП{len(em)}" if len(em) > 1 else ""), "Блок питания расходомера, напряжение — по "
+                    "руководству (Питерфлоу РС — 12 В), отдельный на каждый", len(em)))
+    out.append((f"БП{len(em) + 1}", "Блок питания тепловычислителя, 12 В", 1))
+    if any(d.tag[:2] == "PT" for d in ds):
+        out.append((f"БП{len(em) + 2}", "Блок питания датчиков давления, 24 В", 1))
+    out += [("XT1", "Клеммы проходные на DIN-рейку", sum(d.wires for d in ds) + 6),
+            ("PE", "Шина защитного заземления", 1), ("—", "Кабельный ввод IP54", len(journal(sheet)))]
+    return out
+
+
+# ---------------------------------------------------------------------- измерительные участки
+@dataclass
+class Section:
+    """Измерительный участок: отрезки по ходу воды — вид, подпись, длина в мм."""
+    code: str
+    tag: str
+    dn: int
+    pipe: int
+    parts: list[tuple[str, str, int]]
+    total: int
+    dp: float                          # кПа при наибольшем расходе
+    g: float
+    v: float                           # м/с в расходомере
+    v_pipe: float
+
+
+def sections(sheet: Any) -> list[Section]:
+    from .armature import REDUCER, SENSORS
+    out = []
+    for m in sheet.scene["meters"] if sheet.scene else []:
+        p = next((x for x in sheet.pipes.pipes if x.run.id == m["run"]), None)
+        if p is None or not p.flows or not p.dn:
+            continue
+        red = [("red", f"{max(p.dn, m['dn'])}×{min(p.dn, m['dn'])}", round(REDUCER * 1000))] if m["dn"] < p.dn else []
+        need, tag = [round(x * 1000) for x in m["need"]], "FE" + m["key"][-1]
+        parts = [*red, ("pipe", f"≥ {m['times'][0]} DN", need[0]), ("meter", tag, round(m["len"] * 1000)),
+                 ("pipe", f"≥ {m['times'][1]} DN", need[1]), *red, ("sens", "TE, PT", round(SENSORS * 1000))]
+        g, t = max(p.flows.values())                                       # наибольший расход и его температура
+        per_m, dyn = friction(g, m["dn"], t, p.ke)
+        loss = per_m * (sum(need) / 1000 + m["len"])
+        if red:
+            loss += dyn * sum(Reducer(p.dn, m["dn"], way).zeta for way in (True, False))
+        out.append(Section(m["code"], tag, m["dn"], p.dn, parts, sum(x[2] for x in parts), loss / 1000, g,
+                           velocity(g, m["dn"], t), velocity(g, p.dn, t)))
+    return out
+
+
+def daily(sheet: Any) -> list[tuple[str, tuple[float, float, float | None], tuple[float, float, float | None]]]:
+    """Расходы сетевой воды установок зимой и летом: наибольший часовой, средний часовой, за сутки, т."""
+    out = []
+    for u in units(sheet):
+        rows = []
+        for g in (u.g_winter, u.g_summer):
+            k = 1.0 if u.kind == "heat" else u.q_mean / u.q_winter if u.q_mean and u.q_winter else None
+            rows.append((g, g * (k or 0.0), g * k * 24 if k is not None else None))
+        out.append((u.name, rows[0], rows[1]))
+    return out
+
+
+def passports(sheet: Any, root: Path) -> list[tuple[str, str, str, str, str]]:
+    """Принятые средства измерений: обозначения, модель, госреестр, срок утверждения типа, интервал поверки."""
+    ds = [(d.tag, d.key) for d in devices(sheet)] + [("ТВ", "INLET.heat_calc")]
+    by: dict[str, list[str]] = {}
+    row: dict[str, dict] = {}
+    for tag, key in ds:
+        if c := chosen(sheet, root, key):
+            by.setdefault(c["model"], []).append(tag)
+            row[c["model"]] = c
+    out = []
+    for name, tags in by.items():
+        c = row[name]
+        until, years = c.get("until"), c.get("mpi")
+        out.append((", ".join(tags), name, c.get("reg", "уточнить"),
+                    date.fromisoformat(until).strftime("%d.%m.%Y") if until else "уточнить",
+                    f"{years} {'года' if years < 5 else 'лет'}" if years else "по паспорту"))
+    return out
+
+
+def program(sheet: Any, root: Path) -> list[tuple[str, str, str]]:
+    """Карта настроек ТВ7 исполнения М: параметр, значение, пояснение. Пусто — принят другой вычислитель."""
+    c = chosen(sheet, root, "INLET.heat_calc")
+    if not c or c["series"] != TV7M:
+        return []
+    lo, hi = meter_range(sheet)
+    ch = channels(sheet)
+    makeup = any(d.key == "MU.mu_meter" for d in devices(sheet))
+    m = sheet.model.metering
+
+    def top(key: str) -> str:
+        x = chosen(sheet, root, key)
+        return f(x["top"], 1) if x else "—"
+    out = [("Система единиц", "Гкал, т, МПа", ""),
+           ("Термопреобразователи", "Pt100 (α = 0,00385 °C⁻¹)", "по паспорту пары"),
+           ("Отчётный час и дата", "по договору", ""), ("БД2", "по решению ТСО", "вторая база: лето"),
+           ("ТВ1: схема измерений СИ", "1", "закрытая система, расходомеры на Т1 и Т2"),
+           ("ТВ1: контроль КТ3", "1", "третий трубопровод — подпитка") if makeup else
+           ("ТВ1: контроль КТ3", "0", "третьего трубопровода нет"),
+           ("ТВ1: формула ФРТ", "1", "Q = M1·(h1 − h2)" + (" + M3·(h2 − hх)" if makeup else "")),
+           ("ТВ1: наименьшая разность температур dt", f(DT_MIN, 0) + " °C", "п. 115 Методики"),
+           ("ТВ1: температура холодной воды", f"договорная, {f(m.t_cold, 0)} °C", "п. 112 Правил"),
+           ("ТВ1: давление холодной воды", "по договору", ""),
+           ("ТВ1: допуск небаланса масс dMmax", "до 4 %", "не больше суммы погрешностей двух расходомеров"),
+           ("Трубы 1 и 2: тип и вес импульса", "по паспорту расходомера", ""),
+           ("Трубы 1 и 2: Vmax / Vmin", f"{f(hi, 1)} / {f(lo, 3)} м³/ч", "по диапазону расходомера"),
+           ("Трубы 1 и 2: датчик P, верхний предел", f"{top('INLET.pe1')} / {top('INLET.pe2')} МПа", "4–20 мА")]
+    if makeup:
+        out.append(("Труба 3: тип и вес импульса", "по паспорту счётчика подпитки", ""))
+    out.append(("ТВ2", "не используется", f"входов занято: расход {ch[0]}, температура {ch[1]}, давление {ch[2]}"))
     return out
 
 
@@ -323,7 +485,6 @@ def base(sheet: Any, root: Path) -> list[tuple[str, str, str]]:
     ch = channels(sheet)
     pts = {p.name: p for p in points(sheet)}
     win, summ = pts.get("Зима, расчётная температура"), pts.get("Лето")
-    t_cold = (m.gvs.t_cold_winter, m.gvs.t_cold_summer) if m.gvs else (5.0, 15.0)
     makeup = any(d.key == "MU.mu_meter" for d in devices(sheet))
 
     def two(a: Any, b: Any, d: int = 1) -> tuple[str, str]:
@@ -344,7 +505,7 @@ def base(sheet: Any, root: Path) -> list[tuple[str, str, str]]:
              *(f"{f(p.t1, 0)} / {f(p.t2, 0)}" if p else "—" for p in (win, summ))),
             ("Договорное давление P1 / P2, МПа", f"{f(hy.p1, 2)} / {f(hy.p2, 2)}",
              f"{f(m.tech_conditions.p1_summer or hy.p1, 2)} / {f(m.tech_conditions.p2_summer or hy.p2, 2)}"),
-            ("Температура холодной воды, °C", *two(t_cold[0], t_cold[1], 0)),
+            ("Договорная температура холодной воды, °C", *[f(m.metering.t_cold, 0)] * 2),
             ("Наименьшая разность температур, °C", *[f(DT_MIN, 0)] * 2),
             ("Отчётный час и дата, часовой пояс", *["по договору теплоснабжения"] * 2)]
     return out                                                                     # type: ignore[return-value]
@@ -367,6 +528,12 @@ def remarks(sheet: Any, root: Path) -> list[str]:
     c = chosen(sheet, root, "INLET.heat_calc")
     if c and any(a < b for a, b in zip(c["arch"], ARCHIVE, strict=True)):
         out.append(f"У {c['model']} архив короче требуемого (п. 128 Методики).")
+    for tags, name, _, until, _ in passports(sheet, root):
+        if until[:1].isdigit() and (datetime.strptime(until, "%d.%m.%Y").date() - date.today()).days < CERT_DAYS:
+            out.append(f"{tags} — {name}: утверждение типа до {until}. Проверьте продление в ФГИС «Аршин».")
+    if c and c["series"] == TV7M:
+        out.append("Настройки и номера контактов ТВ7 сверьте с руководством принятого исполнения и программой «ТВ7 "
+                   "Конфигуратор».")
     lo, hi = meter_range(sheet)
     if lo and hi / lo < 50:
         out.append("Диапазон расходомера Gmax/Gmin меньше 50 (п. 114 Методики).")

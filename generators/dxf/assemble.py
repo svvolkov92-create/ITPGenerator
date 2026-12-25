@@ -39,13 +39,13 @@ DEFAULT_LAYOUT = {
     "band_gap": 30,
     "row_gap": 22,             # от нижнего края первого ряда до магистралей второго
     "row2_main_step": 12,      # шаг магистралей второго ряда: на них нет арматуры, только обозначения
-    "makeup_lane": 8,          # полоса между вводом и первым модулем для спуска подпитки
     "riser_step": 6,           # шаг стояков, по которым магистрали переходят во второй ряд
     "lead_gap": 4,             # от ввода до первого стояка и от последнего стояка до модулей
     "stack_gap": 14,           # между рядами компактной раскладки: полки выносок и линии связи
     "text_height": 2.5,
     "marka_min_segment": 34,   # участок магистрали, на котором ставится обозначение в разрыве
 }
+MU_HEAD = 26               # от обхода под вводом до оси узла подпитки, мм: манометры с полками выносок
 TRANSLIT = str.maketrans({"Т": "T", "В": "V", "К": "K", "Р": "R", "П": "P", "О": "O"})
 
 
@@ -55,6 +55,7 @@ class Sheet:
     model: ProjectModel
     template: dict
     layout: dict
+    root: Path = Path()                                        # папка с библиотеками и каталогами
     d: Drawing = field(default_factory=Drawing)
     leaders: Drawing = field(default_factory=Drawing)
     spec: list[SpecRow] = field(default_factory=list)
@@ -113,6 +114,18 @@ def load_json(path: Path) -> dict:
 
 
 # ---------------------------------------------------------------------- контексты модулей
+def _has_makeup(sheet: Sheet) -> bool:
+    return any(s.get("band") == "bottom" for s in sheet.template["slots"]) \
+        and any(c.independent for c in sheet.model.circuits)
+
+
+def _makeup_tap(sheet: Sheet, b: ModuleBuilder, main: dict) -> Point:
+    """Отбор подпитки — на обратном трубопроводе ввода после расходомера по ходу воды (п. 21 Правил № 1034)."""
+    x = b.nodes["t2.supply_makeup"][0][0]
+    sheet.d.inserts.append(InsertP("ITP_UZEL", Placement((x, float(main["y"]))), {}, {"module": "MAINS"}))
+    return x, float(main["y"])
+
+
 def _instances(sheet: Sheet, slot: dict) -> list[tuple[str, dict]]:
     m, tmpl, mains = sheet.model, sheet.template, {x["id"]: x for x in sheet.template["mains"]}
     net = {role: mains[mid]["pipe"] for role, mid in slot["mains"].items()}
@@ -129,7 +142,7 @@ def _instances(sheet: Sheet, slot: dict) -> list[tuple[str, dict]]:
     if slot["slot"] == "inlet":
         rdd, place = m.tech_conditions.rdd, m.tech_conditions.rdd_place
         return [("INLET", {**base, "kontur": "Ввод тепловой сети", "rdd_return": rdd and place == "return",
-                           "rdd_supply": rdd and place == "supply"})]
+                           "rdd_supply": rdd and place == "supply", "makeup": _has_makeup(sheet)})]
     if slot.get("for_each") == "circuit":
         cs: list[Circuit] = [c for c in m.circuits if c.type in slot["types"]]
         if len(cs) > slot.get("max", 6):
@@ -244,7 +257,7 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
         raise LayoutError(f"нет шаблона топологии {model.scheme.template}")
     tmpl = load_json(tpath)
     layout = {**DEFAULT_LAYOUT, **tmpl.get("layout", {})}
-    sheet = Sheet(man, model, tmpl, layout)
+    sheet = Sheet(man, model, tmpl, layout, root=root)
     sheet.rows = rows
     sheet.hydro = Hydro(model)
     sheet.analysis = analyse(sheet.hydro)
@@ -303,17 +316,16 @@ def _rows(sheet: Sheet, root: Path, mains: dict, y_mod: float) -> None:
     man, model, tmpl, layout = sheet.man, sheet.model, sheet.template, sheet.layout
     rows, grid = sheet.rows, float(layout["grid"])
     x_cursor, feeds = 0.0, []
+    tap: Point | None = None
 
     modular = [s for s in tmpl["slots"] if not s.get("band")]
     row2 = [s for s in modular if rows == 2 and s["slot"] in ROW2_SLOTS]
     risers = sorted({mid for s in row2 for mid in s["mains"].values()}, key=lambda m: -mains[m]["y"])
     corridor = (len(risers) - 1) * layout["riser_step"] + 8 if risers else 0.0
-    # своя полоса для спуска подпитки: иначе он ложится на обратный трубопровод первого контура
-    band = any(s.get("band") == "bottom" for s in tmpl["slots"]) and any(c.independent for c in model.circuits)
-    lane = layout["makeup_lane"] if band else 0.0
 
     def place_row(slots: list[dict], row_mains: dict, y_mod: float, x_cursor: float, lead: float = 0.0) -> float:
         """Модули слотов цепочкой слева направо; lead — отступ перед первым модулем после ввода."""
+        nonlocal tap
         for slot in slots:
             if slot["slot"] != "inlet":
                 x_cursor, lead = x_cursor + lead, 0.0
@@ -323,6 +335,8 @@ def _rows(sheet: Sheet, root: Path, mains: dict, y_mod: float) -> None:
                 y_inst = y_mod + sy
                 mains_local = {role: row_mains[mid]["y"] - y_inst for role, mid in slot["mains"].items()}
                 b = ModuleBuilder(man, mdef, ctx, mains_local, layout, inst, sheet.pipe_layer).build()
+                if slot["slot"] == "inlet" and ctx["makeup"]:
+                    tap = _makeup_tap(sheet, b, mains[slot["mains"]["net_return"]])
                 bb = b.d.bounds(man)
                 dx = 0.0 if slot["slot"] == "inlet" else snap_up(x_cursor - bb.x0, grid) + sx
                 part = b.d.shifted(dx, y_inst)
@@ -341,26 +355,26 @@ def _rows(sheet: Sheet, root: Path, mains: dict, y_mod: float) -> None:
         return x_cursor
 
     # шаги 1–3: слоты шаблона, модули цепочками вдоль трубопроводов
-    place_row([s for s in modular if s not in row2], mains, y_mod, x_cursor, corridor + lane)
+    place_row([s for s in modular if s not in row2], mains, y_mod, x_cursor, corridor)
     riser_x0 = snap_up(sheet.boxes["inlet"][0].x1 + 6, grid) if sheet.boxes.get("inlet") else 0.0
 
     # полоса подпитки внизу листа
     for slot in tmpl["slots"]:
-        if slot.get("band") != "bottom" or not feeds:
+        if slot.get("band") != "bottom" or not feeds or tap is None:
             continue
         mdef = load_json(root / "templates" / "modules" / f"{slot['module']}.json")
         lowest = sheet.d.bounds(man).y0
         band_y = math.floor((lowest - layout["band_gap"]) / grid) * grid + _module_shift(sheet, "MU")[1]
-        tap_x = snap_up(sheet.boxes["inlet"][0].x1 + 8 + corridor, grid)
-        ctx = {"src_pipe": mains[slot["mains"]["source"]]["pipe"], "tap_x": tap_x, "band_y": band_y,
+        after = snap_up(sheet.boxes["inlet"][0].x1 + 8 + corridor, grid) if risers else tap[0]    # правее стояков
+        ctx = {"src_pipe": mains[slot["mains"]["source"]]["pipe"], "tap_x": tap[0], "band_y": band_y,
+               "items_x": after, "items_apart": after > tap[0],
                "feed_nodes": feeds, "pump_count": pump_count(model.makeup_pump_redundancy), "kontur": "Подпитка",
                "dn": sheet.dns}
         mains_world = {role: mains[mid]["y"] for role, mid in slot["mains"].items()}
         b = ModuleBuilder(man, mdef, ctx, mains_world, layout, "MU", sheet.pipe_layer).build()
         sheet.d.extend(b.d)
         sheet.module_boxes["MU"] = b.d.bounds(man)
-        sheet.links += [(slot["mains"][role], x, kind) for role, x, kind in b.main_links]
-        label_x = (riser_x0 if risers else tap_x) - 3        # левее стояков второго ряда
+        label_x = tap[0] - 3
         sheet.d.texts.append(TextP("Подпитка независимых контуров", (label_x, band_y + 3), 2.5, "MR"))
 
     all_mains = dict(mains)
@@ -386,7 +400,7 @@ def _compact(sheet: Sheet, root: Path, mains: dict) -> None:
         return ModuleBuilder(man, mdef, ctx, {"net_supply": 0.0, "net_return": -MAIN_DROP}, L, inst,
                              sheet.pipe_layer, risers, row_x).build()
 
-    b = module(inlet["module"], _instances(sheet, inlet)[0][1], "INLET", None)
+    b_in = b = module(inlet["module"], _instances(sheet, inlet)[0][1], "INLET", None)
     sheet.d.extend(b.d)
     box = b.d.bounds(man)
     sheet.boxes["inlet"], sheet.module_boxes["INLET"] = [box], box
@@ -395,9 +409,8 @@ def _compact(sheet: Sheet, root: Path, mains: dict) -> None:
     # стояки: обратный — первым, сборный (до I ступени ГВС) — последним, тогда они меньше пересекаются с рядами
     order = [ret, supply, *(m for m in mains if m not in (ret, supply))]
     band = next((s for s in sheet.template["slots"] if s.get("band") == "bottom"), None)
-    makeup = band is not None and any(c.independent for c in sheet.model.circuits)
-    x_tap = snap_up(max(ends.values()) + L["lead_gap"], grid)           # отбор подпитки: общий обратный, до стояков
-    x0 = x_tap + (L["riser_step"] if makeup else 0.0)
+    makeup = _has_makeup(sheet)
+    x0 = snap_up(max(ends.values()) + L["lead_gap"], grid)
     xs = {mid: x0 + k * L["riser_step"] for k, mid in enumerate(order)}
     x_mu = x0 + len(order) * L["riser_step"]
     row_x = (x_mu if makeup else x_mu - L["riser_step"]) + 2 * L["lead_gap"]
@@ -434,22 +447,30 @@ def _compact(sheet: Sheet, root: Path, mains: dict) -> None:
 
     if makeup and feeds:
         assert band is not None
-        src = band["mains"]["source"]
-        y_mu = math.floor((sheet.boxes["inlet"][0].y0 - L["band_gap"]) / grid) * grid + _module_shift(sheet, "MU")[1]
+        src = mains[band["mains"]["source"]]
+        tap = _makeup_tap(sheet, b_in, src)
+        y_top = math.floor((sheet.boxes["inlet"][0].y0 - 4) / grid) * grid + _module_shift(sheet, "MU")[1]
         n_pumps = pump_count(sheet.model.makeup_pump_redundancy)
-        y_out = y_mu - 14 * (n_pumps - 1) - 12
-        busy = [y for v in links.values() for y, _ in v]
-        while any(abs(y_out - y) < 3 for y in busy):         # не по одной линии с присоединениями рядов
-            y_out -= grid
-        ctx = {"src_pipe": mains[src]["pipe"], "mu_x": 0.0, "mu_y": y_mu, "out_y": y_out, "mu_riser": x_mu,
+        ctx = {"src_pipe": src["pipe"], "tap_x": tap[0], "tap_y": tap[1], "jog_y": y_top, "mu_riser": x_mu,
                "feed_rows": feeds, "pump_count": n_pumps, "kontur": "Подпитка", "dn": sheet.dns}
-        sheet.d.extend(module(f"{band['module']}U", ctx, "MU", {"source": x_tap}, x_tap).d)
-        # к обратному трубопроводу ввода, где собралась вода всех контуров
-        sheet.d.polys.append(PolyP([(x_tap, y_mu), (x_tap, y_in[src])], sheet.pipe_layer(mains[src]["pipe"]), "pipe",
-                                   mains[src]["pipe"], {"module": "MAINS"}))
-        sheet.d.inserts.append(InsertP("ITP_UZEL", Placement((x_tap, y_in[src])), {}, {"module": "MAINS"}))
-        sheet.d.texts.append(TextP("Подпитка независимых контуров", (4.0, y_out - 3), 2.5, "ML"))
-        sheet.module_boxes["MU"] = Rect(0.0, y_out - 5, x_mu, y_mu + 20)
+        busy = [y for v in links.values() for y, _ in v]
+
+        def makeup_unit(x: float) -> Drawing:
+            """Узел подпитки от отметки x: левее отбора — с обходом под вводом."""
+            y = y_top - MU_HEAD
+            while any(abs(y - q) < 3 for q in busy):             # не по одной линии с присоединениями рядов
+                y -= grid
+            return module(f"{band['module']}U", {**ctx, "mu_x": x, "mu_y": y, "jog": x < tap[0]}, "MU", None).d
+
+        part = makeup_unit(tap[0])
+        row = [man.block(i.block).world_rect(i.pl) for i in part.inserts
+               if i.meta.get("role") and not i.meta["role"].startswith("mu_branch")]
+        shift = max(0.0, snap_up(max(r.x1 for r in row) + 2 * L["lead_gap"] - x0, grid))     # узел — до стояков
+        sheet.d.extend(makeup_unit(tap[0] - shift) if shift else part)
+        box = Rect(min(r.x0 for r in row), min(r.y0 for r in row), max(r.x1 for r in row),
+                   max(r.y1 for r in row)).shift(-shift, 0.0)
+        sheet.module_boxes["MU"] = box
+        sheet.d.texts.append(TextP("Подпитка независимых контуров", (box.x0, box.y0 - 4), 2.5, "ML"))
     _draw_risers(sheet, mains, xs, links, ends)
 
 
