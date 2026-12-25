@@ -339,6 +339,24 @@ def test_specification_is_saved_to_word_and_excel(app, tmp_path):
     assert {p.suffix for p in tmp_path.iterdir()} == {".docx", ".xlsx"}
 
 
+def test_metering_project_is_saved(app, tmp_path):
+    app.change(ROOM)
+    app.step("object")
+    app.p.fill("[data-s='uute.contract']", "№ 15 от 01.12.2026")
+    app.p.fill("[data-p='uute.boundaryM']", "12")
+    app.p.keyboard.press("Tab")
+    app.settle()
+    assert app.js("() => toModel().metering.boundary_m") == 12
+    app.step("docs")
+    assert not app.p.locator("[data-rel='uute']").is_checked()
+    assert "уточнить" in app.p.inner_text(".uut")
+    for kind in ("docx", "dxf"):
+        app.js("p => { askPath = async (n, ext) => `${p}/${n}.${ext}` }", str(tmp_path))
+        app.p.locator(f"[data-uute='{kind}']").click()
+        app.p.wait_for_function("k => S.uuteRes && S.uuteRes.path.endsWith(k)", arg=kind, timeout=60_000)
+    assert {p.suffix for p in tmp_path.iterdir()} == {".docx", ".dxf"}
+
+
 def test_hydraulics_offers_and_applies_a_fix(app):
     app.change(ROOM + "; D().tu.p1 = [0.32, 0.25, 0.4]; D().tu.p2 = [0.1, 0.1, 0.1]")
     app.step("pipes")

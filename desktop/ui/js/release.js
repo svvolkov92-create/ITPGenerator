@@ -83,12 +83,15 @@ const repBanner = () =>
   !S.repRes ? '' : `<div class="banner o"><b>Расчётная записка</b><span>${esc(S.repRes.path)}</span>${fileBtns(S.repRes.path)}</div>`;
 const specBanner = () =>
   !S.specRes ? '' : `<div class="banner o"><b>Спецификация</b><span>${esc(S.specRes.path)}</span>${fileBtns(S.specRes.path)}</div>`;
+const uuteBanner = () =>
+  !S.uuteRes ? '' : `<div class="banner o"><b>Проект узла учёта</b><span>${esc(S.uuteRes.path)}</span>${fileBtns(S.uuteRes.path)}</div>`;
 const REL = [
   ['scheme', 'Схема и листы'],
   ['spec', 'Спецификация'],
   ['report', 'Расчётная записка'],
   ['protocols', 'Протоколы подбора'],
   ['questionnaires', 'Опросные листы'],
+  ['uute', 'Узел учёта (УУТЭ)'],
   ['project', 'Файл проекта'],
 ];
 /** Что отмечено к выпуску: сначала — как принято в настройках, задания смежникам — только по отметке. */
@@ -110,6 +113,7 @@ function relList(blk) {
     protocols: 'DOCX: теплообменники, насосы, клапаны',
     questionnaires: g.questionnaires ? `XLSX, позиций ${g.questionnaires}` : 'не нужны: данные есть у всех позиций',
     project: '.itp этой версии',
+    uute: `DOCX и DXF${g.uute?.length ? ` · <details class="uut"><summary>уточнить: ${g.uute.length}</summary>${g.uute.map(x => `<div>${esc(x)}</div>`).join('')}</details>` : ''}`,
   };
   const one = {
     scheme: ['data-exp1', 'Схема и спецификация — отдельными файлами в выбранную папку'],
@@ -129,9 +133,11 @@ function relList(blk) {
           ? `<button class="link" ${one[k][0]} title="${one[k][1]}"${k === 'questionnaires' && !g.questionnaires ? ' disabled' : off}>Отдельно…</button>`
           : k === 'spec'
             ? `<span><button class="link" data-spf="docx" title="Только спецификация, документ Word"${off}>Word…</button> <button class="link" data-spf="xlsx" title="Только спецификация, книга Excel"${off}>Excel…</button></span>`
-            : k === 'protocols'
-              ? '<button class="link" data-go="pick">К подбору</button>'
-              : '<button class="link" data-file="saveas">Отдельно…</button>',
+            : k === 'uute'
+              ? `<span><button class="link" data-uute="docx" title="Пояснительная записка по п. 44 Правил коммерческого учёта"${off}>Записка…</button> <button class="link" data-uute="dxf" title="Схема узла учёта, план, соединения, монтажные схемы, спецификация"${off}>Чертежи…</button></span>`
+              : k === 'protocols'
+                ? '<button class="link" data-go="pick">К подбору</button>'
+                : '<button class="link" data-file="saveas">Отдельно…</button>',
       ),
     ).join('') +
     TASK.map(([k, n, t]) => {
@@ -198,7 +204,15 @@ async function doRelease() {
     name = `${d.project.code || 'ИТП'} версия ${d.ver} ${new Date().toLocaleDateString('ru-RU')}`;
   toast('Собираю комплект…', 60000);
   try {
-    S.relRes = await call('release', {model: toModel(), project: d, folder, name, skip: REL.map(x => x[0]).filter(k => !relOn(k)), kinds});
+    S.relRes = await call('release', {
+      model: toModel(),
+      project: d,
+      folder,
+      name,
+      skip: REL.map(x => x[0]).filter(k => !relOn(k)),
+      kinds,
+      uute_set: relOn('uute'),
+    });
     if (kinds.length) noteTasks(S.relRes);
     d.log.push({
       t: Date.now(),

@@ -24,12 +24,15 @@ CATALOG, TANKS = Path("library") / "fittings.json", Path("library") / "tanks.jso
 GROUPS = {"ITP_BAK_RASSH": "tank", "ITP_RASHODOMER": "meter", "ITP_VODOSCHETCHIK": "water", "ITP_KRAN_SHAR": "ball",
           "ITP_SPUSKNIK": "ball", "ITP_ZADVIZHKA": "gate", "ITP_KLAPAN_OBR": "check", "ITP_FILTR": "filter",
           "ITP_GRYAZEVIK": "mud", "ITP_VSTAVKA": "flex", "ITP_MANOMETR": "mano", "ITP_TERMOMETR": "thermo"}
-TITLES = {"tank": "Расширительные баки", "meter": "Расходомеры узла учёта", "water": "Счётчики воды",
+METERING = {"INLET.heat_calc": "calc", "INLET.te1": "rtd", "INLET.te2": "rtd", "INLET.pe1": "press",
+            "INLET.pe2": "press"}        # приборы узла учёта: их блоки на схеме общие с автоматикой, поэтому — по ключу
+TITLES = {"tank": "Расширительные баки", "meter": "Расходомеры узла учёта", "calc": "Тепловычислитель",
+          "rtd": "Термопреобразователи узла учёта", "press": "Датчики давления узла учёта", "water": "Счётчики воды",
           "ball": "Краны шаровые", "gate": "Задвижки", "check": "Обратные клапаны", "filter": "Фильтры",
           "mud": "Грязевики", "flex": "Гибкие вставки", "mano": "Манометры", "thermo": "Термометры"}
 VERDICT = {"ok": "подходит", "dn": "другой DN", "temp": "вода горячее допустимой",
            "pressure": "давление выше допустимого",
-           "range": "не покрывает расходы режимов", "small": "мал", "scale": "нет такой шкалы"}
+           "range": "не покрывает расходы режимов", "small": "мал", "few": "мало входов", "scale": "нет такой шкалы"}
 CALM = 3.0                     # м/с: выше потери в расходомере заметны (то же правило, что в analysis.meter_check)
 
 
@@ -41,6 +44,7 @@ class Need:
     p: float | None = None                          # МПа
     q: tuple[float, float] | None = None            # м³/ч: наименьший и наибольший расход
     scales: tuple[float, ...] = ()
+    ch: tuple[int, int, int] = (0, 0, 0)            # входы тепловычислителя: расход, температура, давление
     volume: float | None = None
     params: list[tuple[str, str]] = field(default_factory=list)
     why: str = ""                                   # чего не хватает для подбора
@@ -80,6 +84,11 @@ def _need(sheet: Any, rows: list[Any], inserts: list[Any], group: str) -> Need:
         if not n.why:
             n.params = [("Объём", f"не менее {f(n.volume, 0)} л"), ("Давление настройки", f"{f(n.p, 2)} МПа")]
         return n
+    if group == "calc":
+        n.t = n.p = None
+        n.ch = channels(sheet)
+        n.params = [("Входы", f"расход {n.ch[0]}, температура {n.ch[1]}, давление {n.ch[2]}")]
+        return n
     if group == "meter":
         flows = [q for _, q in sheet.analysis.meter.flows]
         n.q = (min(flows), max(flows))
@@ -89,6 +98,8 @@ def _need(sheet: Any, rows: list[Any], inserts: list[Any], group: str) -> Need:
         n.why = "" if n.q else "нет расхода"
         if n.q:
             n.params.append(("Расход", f"{f(n.q[1], 2)} м³/ч"))
+    elif group in ("rtd", "press"):
+        n.why = "" if (n.t if group == "rtd" else n.p) is not None else "нет температуры или давления ввода"
     elif group in ("mano", "thermo"):
         n.scales = tuple(sorted({x for i in inserts if (x := range_max(i.attrs.get("DIAP", "")))}))
         n.why = "" if n.scales else "нет шкалы: не хватает давления или температуры"
@@ -104,6 +115,13 @@ def _need(sheet: Any, rows: list[Any], inserts: list[Any], group: str) -> Need:
     if n.p is not None:
         n.params.append(("Давление", f"до {f(n.p, 2)} МПа"))
     return n
+
+
+def channels(sheet: Any) -> tuple[int, int, int]:
+    """Сколько приборов приходит на тепловычислитель: расход (со счётчиком подпитки), температура, давление."""
+    keys = {i.meta["key"] for i in sheet.d.inserts if i.meta.get("sig_to") == "heatmeter"}
+    groups = [METERING.get(k) for k in keys]
+    return groups.count(None), groups.count("rtd"), groups.count("press")
 
 
 def _limit(s: dict, m: dict, t: float | None) -> float | None:
@@ -122,6 +140,12 @@ def _verdict(s: dict, m: dict, n: Need, group: str) -> str:
     if group in ("mano", "thermo"):
         if any(min(abs(x - y) for y in m["scales"]) > 1e-6 for x in n.scales):
             return "scale"
+    elif group == "calc":
+        return "ok" if all(a >= b for a, b in zip(m["ch"], n.ch, strict=True)) else "few"
+    elif group == "press":
+        return "ok" if n.p is not None and n.p <= m["top"] + 1e-9 else "scale"
+    elif group == "rtd":
+        pass
     elif group == "tank":
         if n.volume is None or m["v"] < n.volume - 1e-6:
             return "small"
@@ -140,6 +164,9 @@ def _verdict(s: dict, m: dict, n: Need, group: str) -> str:
 
 
 def _info(s: dict, m: dict, group: str) -> str:
+    if group == "calc":
+        return (f"Тепловычислитель: входов расхода {m['ch'][0]}, температуры {m['ch'][1]}, давления {m['ch'][2]}; "
+                f"{s['power']}; {s['links']}; корпус {s['gab']} мм")
     out = [s["title"]]
     if s.get("join"):
         out.append(s["join"])
@@ -147,6 +174,10 @@ def _info(s: dict, m: dict, group: str) -> str:
         out.append(f"код {m['code']}")
     if m.get("pn"):
         out.append(f"PN {f(m['pn'] * 10, 0)}")
+    if group == "press":
+        return ", ".join([*out, f"0–{f(m['top'], 1)} МПа"])
+    if group == "rtd":
+        out.append(f"наименьшая разность температур {m['dt']} °C")
     t_max = m.get("t", s["t_max"])
     out.append(f"до {f(t_max, 0)} °C" if t_max is not None else "температуру подтвердить у изготовителя")
     if m.get("len"):
@@ -160,6 +191,10 @@ def _rank(m: dict, n: Need, group: str) -> tuple:
     """Меньше — лучше: у расходомера — спокойная скорость, затем меньший DN и более простой класс."""
     if group == "tank":
         return (m["v"],)
+    if group in ("calc", "press"):
+        return (sum(m["ch"]) if group == "calc" else m["top"],)
+    if group == "rtd":
+        return (-m["cls"],)
     if group == "meter" and n.q:
         v = n.q[1] / (3.14159 * (m["dn"] / 1000) ** 2 / 4 * 3600)
         return (0, m["dn"], -m["qmin"]) if v <= CALM else (1, -m["dn"], -m["qmin"])
@@ -191,7 +226,7 @@ def reason(ms: list[dict], group: str) -> str:
     near = [m for m in ms if m["verdict"] not in ("dn", "scale")]
     if near:
         return "; ".join(dict.fromkeys(VERDICT[m["verdict"]] for m in near))
-    if group in ("mano", "thermo"):
+    if group in ("mano", "thermo", "press"):
         return "нет такой шкалы"
     return "в каталоге DN " + ", ".join(map(str, sorted({m["dn"] for m in ms if "dn" in m})))
 
@@ -202,12 +237,16 @@ def _rows(sheet: Any) -> list[tuple[str, list[Any], list[str]]]:
     size: dict[str, int] = {}
     for i in sheet.d.inserts:
         k = i.meta.get("key")
-        if k and i.block in GROUPS:
+        if k and (i.block in GROUPS or k in METERING):
             size[k] = max(size.get(k, 0), int(num(i.attrs.get("DN")) or 0))
     out: list[tuple[str, list[Any], list[str]]] = []
     for r in sheet.spec:
         group = GROUPS.get(r.block)
         keys = sorted({k for k in r.keys if k})
+        if not group and any(k in METERING for k in keys):
+            keys = [k for k in keys if k in METERING]
+            out.append((METERING[keys[0]], [r], keys))
+            continue
         if not group or not keys or (group == "meter" and not all(k.startswith("INLET.") for k in keys)):
             continue
         if group in ("mano", "thermo"):
@@ -230,7 +269,8 @@ def items(sheet: Any, root: Path) -> list[dict]:
     order = list(TITLES)
     for group, rows, keys in _rows(sheet):
         r, has = rows[0], set(keys)
-        inserts = [i for i in sheet.d.inserts if i.block in GROUPS and i.meta.get("key") in has]
+        inserts = [i for i in sheet.d.inserts if (i.block in GROUPS or i.meta.get("key") in METERING)
+                   and i.meta.get("key") in has]
         n = _need(sheet, rows, inserts, group)
         mixed = sorted({i.meta["key"] for i in inserts if n.dn and num(i.attrs.get("DN")) not in (None, n.dn)})
         if mixed:
@@ -242,7 +282,8 @@ def items(sheet: Any, root: Path) -> list[dict]:
         show = ok if cur is None or cur in ok else [cur, *ok]
         stale = VERDICT[cur["verdict"]] if cur and cur["verdict"] != "ok" else ""
         out.append({"key": keys[0], "keys": keys, "group": group, "pos": ", ".join(str(x.pos) for x in rows),
-                    "title": r.name if len(rows) == 1 else TITLES[group], "qty": sum(x.qty for x in rows),
+                    "title": r.name if len(rows) == 1 else TITLES[group],
+                    "qty": len(keys) if group in METERING.values() else sum(x.qty for x in rows),
                     "set_dn": n.dn if group in ("meter", "water") or mixed else None, "dn_keys": mixed,
                     "ready": not n.why, "why": n.why, "params": n.params, "models": show,
                     "none": "" if ok or n.why else reason(ms, group), "marka": r.marka, "vendor": r.vendor,
@@ -289,6 +330,8 @@ def write_protocol(sheet: Any, root: Path, path: Path, app_version: str) -> tupl
                  "допустимых для изделия, с учётом снижения давления при нагреве, если оно есть в каталоге.",
                  "Расходомеры: диапазон прибора покрывает расходы всех режимов — от летней ночи до зимнего максимума; "
                  f"предпочтение — скорости не выше {f(CALM, 0)} м/с. Прибор согласуется с ТСО.",
+                 "Тепловычислитель: входов не меньше, чем приборов на схеме, включая счётчик подпитки. "
+                 "Термопреобразователи — подобранной парой. Датчики давления: предел не ниже наибольшего давления.",
                  "Счётчики воды: расход между переходным и номинальным. Манометры и термометры: шкала из расчёта. "
                  "Баки: объём не менее расчётного, рабочее давление не ниже давления настройки клапана.",
                  "Материалы для горячей и холодной воды питьевого качества и действующие документы на изделия "

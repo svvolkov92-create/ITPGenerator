@@ -24,7 +24,7 @@ function v3Html() {
 /** Что в помещении не сходится: трубы в проходах и участки, где арматуре мало места. */
 function v3Notes() {
   const s = S.gen.scene,
-    list = [...(s?.clash || []), ...(s?.low || []), ...(s?.serve || []), ...(s?.tight || []), ...(s?.loose || [])];
+    list = [...(s?.clash || []), ...(s?.low || []), ...(s?.straight || []), ...(s?.serve || []), ...(s?.tight || []), ...(s?.loose || [])];
   if (!list.length) return '';
   const rows = list.map(x => `<li><button class="lnk" data-v3tube="${x.run}">${esc(x.text)}</button></li>`).join('');
   return `<details class="v3todo"${list.length < 6 ? ' open' : ''}><summary>Проверить при компоновке: ${list.length}</summary><ul>${rows}</ul><p class="note">Трассы и места опор — предварительные. Сдвиньте трубу или оборудование либо задайте помещение больше.</p></details>`;
@@ -382,6 +382,16 @@ function v3Tube(t) {
     fit.add(one);
     const q = v3Kit(one);
     v3Fit(q, f, r);
+    q.done();
+  }
+  for (const x of t.sensors || []) {
+    const q = v3Kit(fit);
+    v3Sensor(
+      q,
+      x,
+      r,
+      t.fit.find(f => f.key === x.of),
+    );
     q.done();
   }
   return g;

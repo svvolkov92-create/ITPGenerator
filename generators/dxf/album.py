@@ -44,7 +44,7 @@ class Page:
     scheme: bool = False
 
 
-def _wrap(s: str, width: float, h: float = 2.5) -> list[str]:
+def wrap(s: str, width: float, h: float = 2.5) -> list[str]:
     fm = fontmetrics.current()
     lines = [""]
     for w in s.split():
@@ -62,13 +62,13 @@ def _wrap(s: str, width: float, h: float = 2.5) -> list[str]:
     return [ln for ln in lines if ln] or [""]
 
 
-def _fmt(name: str) -> SheetFormat:
+def sheet_fmt(name: str) -> SheetFormat:
     fmt = by_name(name)
     assert fmt is not None
     return fmt
 
 
-class _Pen:
+class Pen:
     def __init__(self, d: Drawing):
         self.d = d
 
@@ -88,12 +88,12 @@ class _Pen:
         self.line((x0, y0), (xs[-1], y0))
         self.line((x0, y0 - head), (xs[-1], y0 - head))
         for (title, w), x in zip(cols, xs, strict=False):
-            ls = _wrap(title, w - 2)
+            ls = wrap(title, w - 2)
             for k, ln in enumerate(ls):
                 self.text(ln, x + w / 2, y0 - head / 2 + (len(ls) - 1) * 1.8 - k * 3.6, 2.5, "MC")
         y = y0 - head
         for row in rows:
-            cells = [_wrap(str(v), cols[i][1] - 3) for i, v in enumerate(row)]
+            cells = [wrap(str(v), cols[i][1] - 3) for i, v in enumerate(row)]
             n = max(len(c) for c in cells)
             for i, ls in enumerate(cells):
                 for k, ln in enumerate(ls):
@@ -109,16 +109,16 @@ class _Pen:
 
 
 # ---------------------------------------------------------------------- листы
-def _spec_pages(sheet: Any) -> list[Page]:
-    fmt = _fmt("А3")
+def spec_pages(spec: list[Any]) -> list[Page]:
+    fmt = sheet_fmt("А3")
     items: list[tuple[list[str], int]] = []
     section = None
-    for r in sheet.spec:
+    for r in spec:
         if r.section != section:
             section = r.section
             items.append((["", section, "", "", "", "", "", "", ""], 1))
         row = [str(r.pos), r.name, r.marka, r.code, r.vendor, r.unit, str(r.qty), r.mass, r.note]
-        n = max(len(_wrap(v, SPEC_COLS[i][1] - 3)) for i, v in enumerate(row))
+        n = max(len(wrap(v, SPEC_COLS[i][1] - 3)) for i, v in enumerate(row))
         items.append((row, n))
     top = fmt.inner.y1
     cap_first = int((top - 15 - FRAME_O - STAMP_H - 4) // 8)
@@ -136,7 +136,7 @@ def _spec_pages(sheet: Any) -> list[Page]:
     out = []
     for k, rows in enumerate(chunks):
         d = Drawing()
-        _Pen(d).table(fmt.inner.x0, top, list(SPEC_COLS), rows, center=(0, 5, 6, 7))
+        Pen(d).table(fmt.inner.x0, top, list(SPEC_COLS), rows, center=(0, 5, 6, 7))
         out.append(Page("Спецификация оборудования, изделий и материалов", fmt, d, small=k > 0))
     return out
 
@@ -144,9 +144,9 @@ def _spec_pages(sheet: Any) -> list[Page]:
 def _plan_page(sheet: Any, plan: roomplan.Plan) -> Page:
     legend = roomplan.legend_rows(plan)
     names = ("А3", "А2", "А1")
-    fmt, scale = _fmt("А1"), 100
+    fmt, scale = sheet_fmt("А1"), 100
     for name in names:
-        fmt = _fmt(name)
+        fmt = sheet_fmt(name)
         w = fmt.inner.x1 - fmt.inner.x0 - STAMP_W - 10
         h = fmt.inner.y1 - fmt.inner.y0 - 20
         scale = roomplan.scale_of(plan, w, h)
@@ -165,7 +165,7 @@ def _plan_page(sheet: Any, plan: roomplan.Plan) -> Page:
     d = roomplan.draw(plan, x0, y1 - plan.room.b * k, scale, routes, holds)
     if routes:                                            # без труб разрезов в комплекте нет
         d.extend(views.cut_marks(plan, x0, y1 - plan.room.b * k, scale))
-    pen = _Pen(d)
+    pen = Pen(d)
     pen.text(f"План ИТП. М 1:{scale}", fmt.inner.x0 + 6, fmt.inner.y1 - 7, 5.0)
     lx = fmt.inner.x1 - STAMP_W
     y = pen.table(lx, fmt.inner.y1 - 14, [("№", 12.0), ("Поз.", 14.0), ("Наименование", 99.0),
@@ -186,7 +186,7 @@ def _plan_page(sheet: Any, plan: roomplan.Plan) -> Page:
         notes.append(f"{len(notes) + 1}. ВНИМАНИЕ: нарушений проходов и расстановки — {len(plan.problems)}.")
     y -= 8
     for s in notes:
-        for ln in _wrap(s, STAMP_W - 4):
+        for ln in wrap(s, STAMP_W - 4):
             pen.text(ln, lx, y)
             y -= 4.5
     return Page("План ИТП. Расстановка оборудования", fmt, d)
@@ -201,10 +201,10 @@ def _fit(size: Any) -> tuple[SheetFormat, int]:
     for scale in VIEW_SCALES:
         need = size(scale)
         for name in ("А3", "А2", "А1"):
-            fmt = _fmt(name)
+            fmt = sheet_fmt(name)
             if any(w <= fmt.inner.x1 - fmt.inner.x0 - 10 and h <= fmt.inner.y1 - fmt.inner.y0 - 10 for w, h in need):
                 return fmt, scale
-    return _fmt("А1"), VIEW_SCALES[-1]
+    return sheet_fmt("А1"), VIEW_SCALES[-1]
 
 
 def _section_page(sheet: Any, plan: roomplan.Plan, scene: dict) -> Page:
@@ -239,11 +239,11 @@ def _section_page(sheet: Any, plan: roomplan.Plan, scene: dict) -> Page:
         r = boxes[-1]
         d.extend(made[-1].shifted(x0 + column(boxes[:-1])[0] + 14 - r.x0, top - r.y1))
         y = min(y, top - (r.y1 - r.y0) - gap)
-    pen = _Pen(d)
+    pen = Pen(d)
     for s in (f"1. Масштаб 1:{scale}. Отметки — от чистого пола ИТП, м; у труб — по оси.",
               "2. Номера оборудования и положение секущих плоскостей — по плану ИТП.",
               "3. Трассы предварительные; изоляция, опоры, приборы, спускники и воздушники не показаны."):
-        for ln in _wrap(s, STAMP_W - 4):
+        for ln in wrap(s, STAMP_W - 4):
             pen.text(ln, fmt.inner.x1 - STAMP_W, y)
             y -= 4.5
     names = ", ".join(f"{c.name}-{c.name}" for c in cs)
@@ -258,11 +258,11 @@ def _axon_page(sheet: Any, plan: roomplan.Plan, scene: dict) -> Page:
     v = views.axonometry(plan, scene, scale, sheet.pipe_layer)
     r = views.bounds(v)
     d = v.shifted(fmt.inner.x0 + 5 - r.x0, fmt.inner.y1 - 8 - r.y1)
-    pen = _Pen(d)
+    pen = Pen(d)
     y = fmt.inner.y0 + STAMP_H + 14
     for s in ("1. Фронтальная изометрия, без масштаба. Отметки осей труб — от чистого пола ИТП, м.",
               "2. Номера оборудования — по плану ИТП. Уклоны и опоры назначаются при рабочем проектировании трасс."):
-        for ln in _wrap(s, STAMP_W - 4):
+        for ln in wrap(s, STAMP_W - 4):
             pen.text(ln, fmt.inner.x1 - STAMP_W, y)
             y -= 4.5
     return Page("Схема трубопроводов в аксонометрии", fmt, d)
@@ -271,8 +271,8 @@ def _axon_page(sheet: Any, plan: roomplan.Plan, scene: dict) -> Page:
 def _general_page(sheet: Any, listing: list[tuple[str, str, str]]) -> Page:
     m, hy = sheet.model, sheet.hydro
     d = Drawing()
-    pen = _Pen(d)
-    fmt = _fmt("А2")
+    pen = Pen(d)
+    fmt = sheet_fmt("А2")
     x0, top = fmt.inner.x0 + 5, fmt.inner.y1 - 5
     pen.text("Ведомость рабочих чертежей основного комплекта", x0 + 92.5, top - 4, 3.5, "MC")
     y = pen.table(x0, top - 9, [("Лист", 15.0), ("Наименование", 140.0), ("Примечание", 30.0)],
@@ -296,7 +296,7 @@ def _general_page(sheet: Any, listing: list[tuple[str, str, str]]) -> Page:
     x1 = x0 + 200
     width = fmt.inner.x1 - 5 - x1
     pen.text("Основные показатели", x1 + width / 2, top - 4, 3.5, "MC")
-    rows = [["Тепловая сеть (ввод)", "Т1/Т2", "", _curve(m), f(hy.g_net, 2)]]
+    rows = [["Тепловая сеть (ввод)", "Т1/Т2", "", curve(m), f(hy.g_net, 2)]]
     for c in m.circuits:
         rows.append([c.name, "/".join(c.pipes), f(c.q_kw, 1), f"{f(c.t_supply, 0)}/{f(c.t_return, 0)}",
                      f(hy.circ[c.id].g_sec, 2)])
@@ -311,14 +311,14 @@ def _general_page(sheet: Any, listing: list[tuple[str, str, str]]) -> Page:
     pen.text("Общие указания", x1 + width / 2, y, 3.5, "MC")
     y -= 8
     for n, s in enumerate(general_notes(sheet), 1):
-        for ln in _wrap(f"{n}. {s}", width):
+        for ln in wrap(f"{n}. {s}", width):
             pen.text(ln, x1, y)
             y -= 5
         y -= 1.5
     return Page("Общие данные", fmt, d)
 
 
-def _curve(m: Any) -> str:
+def curve(m: Any) -> str:
     c = m.tech_conditions.network_curve or {}
     if not c.get("tau1"):
         return ""
@@ -335,7 +335,7 @@ def general_notes(sheet: Any) -> list[str]:
                    + (f", {extra['tso']}" if extra.get("tso") else "") + ".")
     c = tc.network_curve or {}
     if c.get("tau1"):
-        s = f"Температурный график тепловой сети {_curve(m)} °C"
+        s = f"Температурный график тепловой сети {curve(m)} °C"
         if c.get("cutoff"):
             s += f" со срезкой {f(float(c['cutoff']), 0)} °C"
         if c.get("break_point"):
@@ -373,7 +373,7 @@ def pages(sheet: Any) -> list[Page]:
     """Листы по порядку. Номера листов и основные надписи проставляются здесь же."""
     assert sheet.format is not None
     scheme = Page("Принципиальная схема", sheet.format, Drawing(), scheme=True)
-    spec = _spec_pages(sheet)
+    spec = spec_pages(sheet.spec)
     tail = []
     plan = sheet.plan
     if plan:

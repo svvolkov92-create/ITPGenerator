@@ -17,7 +17,7 @@
           {"block": "ITP_KRAN_SHAR", "role": "mu_pump_valve"}
         ]}},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
-        {"block": "ITP_VODOSCHETCHIK", "role": "mu_meter"},
+        {"block": "ITP_VODOSCHETCHIK", "role": "mu_meter", "sig": "heatmeter"},
         {"block": "ITP_FILTR", "role": "mu_filter"},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
         {"block": "ITP_KRAN_SHAR", "role": "mu_valve"},

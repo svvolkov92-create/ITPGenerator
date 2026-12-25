@@ -57,6 +57,7 @@ def scene(plan: Plan | None, piping: Piping | None, root: Path | None = None,
     shown = [p for p in pipes if len(p.xyz) > 1 and p.dn]
     tight: list[dict[str, Any]] = []
     frames = [i.rect for i in plan.items if i.kind in ("inlet", "makeup") and i.x is not None]
+    meters: list[dict] = []
     ways: list[tuple[Pipe, Any, armature.Placed]] = []          # опоры ставятся, когда известны все трубы
 
     def tube(p: Pipe, way: list[tuple[float, float, float]], spare: bool = False) -> dict[str, Any]:
@@ -66,8 +67,12 @@ def scene(plan: Plan | None, piping: Piping | None, root: Path | None = None,
                           "text": f"{p.run.code} DN {p.dn}, {p.run.start} → {p.run.end}: арматуре не хватает "
                                   f"{f(done.need, 2)} м прямой трубы"})
         ways.append((p, way, done))
+        mine = [] if spare else armature.meters(root, p, way, done, eq)
+        meters.extend(mine)
         return {"id": p.run.id, "key": p.key, "code": p.run.code, "dn": p.dn, "od": p.od, "iso": p.iso or 0,
                 "pts": way, "spare": spare, "fit": _fits(done, p, spare),
+                "sensors": [{"at": m[k], "kind": k, "axis": m["axis"], "of": m["key"]} for m in mine
+                            for k in ("te", "pe")],
                 **({} if spare else _moves(plan.routes.get(p.run.id)))}
     tubes = [tube(p, p.xyz) for p in shown]
     spare = {p.run.twin: p for p in pipes if p.run.kind == SPARE and p.run.twin is not None}
@@ -103,8 +108,17 @@ def scene(plan: Plan | None, piping: Piping | None, root: Path | None = None,
                           "run": shows.get(p.run.id, p.run.id)} for p, s in held],
             "zones": [{"key": z.key, "rect": z.rect} for z in plan.zones],
             "tight": tight, "loose": list(loose.values()),
-            "clash": clash_list(plan, pipes), "serve": hard,
+            "clash": clash_list(plan, pipes), "serve": hard, "meters": meters, "straight": _straight(meters),
             "low": armature.crossing(plan, [(p, p.xyz) for p in shown])}
+
+
+def _straight(meters: list[dict]) -> list[dict]:
+    """Расходомеры, которым не хватает прямой трубы."""
+    return [{"run": m["run"],
+             "text": f"Расходомер {m['code']} DN {m['dn']}: прямые участки до и после {f(m['have'][0], 2)} и "
+                     f"{f(m['have'][1], 2)} м, нужно {f(m['need'][0], 2)} и {f(m['need'][1], 2)} м и место под "
+                     f"датчики — удлините узел ввода примерно на {f(max(m['short'], 0.05), 2)} м"}
+            for m in meters if not m["ok"]]
 
 
 def clash_list(plan: Plan, pipes: list[Pipe]) -> list[dict]:

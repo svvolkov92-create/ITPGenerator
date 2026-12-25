@@ -33,6 +33,9 @@ POST_Z = 1.2                   # выше вместо стойки — подв
 WALL_NEAR = 0.45               # ближе к стене — кронштейн, м
 MIN_LEG = 0.4                  # на отрезке короче опора не нужна
 RHO_ISO = 100.0                # минеральная вата, кг/м³ (допущение)
+STRAIGHT = (5, 3)              # прямые участки расходомера до и после, DN, пока паспорт не подтвердил своих (с запасом)
+SENSORS = 0.2                  # место под гильзу и отбор давления рядом с расходомером, м (допущение)
+REDUCER = 0.1                  # длина перехода к расходомеру меньшего DN, м (допущение)
 PASS_H = 2.0                   # высота прохода, м (СП 510.1325800.2022, п. 7.10)
 
 
@@ -132,27 +135,66 @@ def _at(a: XYZ, b: XYZ, s: float) -> XYZ:
 
 
 Sized = tuple[El, float, bool]
+Clear = tuple[float, float]    # сколько прямой трубы нужно до и после элемента, м
 
 
-def _row(a: XYZ, b: XYZ, size: float, els: list[Sized], total: float, pack: float) -> list[Fit]:
-    """Элементы на прямом отрезке поровну, на стояке — в пределах удобной высоты, если они там помещаются."""
+def straight(root: Path, marka: str) -> tuple[tuple[int, int], bool]:
+    """Прямые участки расходомера до и после, в его DN, и подтверждены ли они руководством изготовителя."""
+    for s in json.loads((root / "library" / "fittings.json").read_text(encoding="utf-8"))["series"]:
+        if s.get("straight") and any(m["model"] == marka for m in s["models"]):
+            return (s["straight"][0], s["straight"][1]), True
+    return STRAIGHT, False
+
+
+def _clear(root: Path, p: Pipe, e: El, marka: str) -> Clear:
+    """Место у расходомера: прямые участки, переход и датчики — по ходу воды; у остальной арматуры — ничего."""
+    if e.block != "ITP_RASHODOMER":
+        return 0.0, 0.0
+    (a, b), _ = straight(root, marka)
+    red = REDUCER if p.dn and e.dn < p.dn else 0.0
+    before, after = a * e.dn / 1000 + red, b * e.dn / 1000 + red
+    return (before + SENSORS, after) if str(e.key).endswith("fe2") else (before, after + SENSORS)
+
+
+def _gaps(els: list[Sized], clear: dict[int, Clear]) -> list[float]:
+    """Наименьшие просветы: до первого элемента, между соседними, после последнего."""
+    c = [clear.get(id(e[0]), (0.0, 0.0)) for e in els]
+    return [max(END, c[0][0]), *(max(GAP, x[1], y[0]) for x, y in pairwise(c)), max(END, c[-1][1])]
+
+
+def _share(gaps: list[float], free: float) -> list[float]:
+    """Свободная длина поровну, но не меньше нужного каждому просвету."""
+    wide: set[int] = set()
+    while True:
+        rest = [i for i in range(len(gaps)) if i not in wide]
+        each = (free - sum(gaps[i] for i in wide)) / len(rest) if rest else 0.0
+        more = {i for i in rest if gaps[i] > each + 1e-9}
+        if not more:
+            return [gaps[i] if i in wide else each for i in range(len(gaps))]
+        wide |= more
+
+
+def _row(a: XYZ, b: XYZ, size: float, els: list[Sized], total: float, gaps: list[float]) -> list[Fit]:
+    """Элементы на прямом отрезке поровну (у расходомера — с прямыми участками), на стояке — в пределах удобной
+    высоты, если они там помещаются."""
     lo, hi = 0.0, size
     if a[2] != b[2]:
         z0, z1 = max(min(a[2], b[2]), service.EASY[0]), min(max(a[2], b[2]), service.EASY[1])
-        need = max(pack + 2 * END, z1 - z0)
+        need = max(total + sum(gaps), z1 - z0)
         z0 = max(min(a[2], b[2]), min(z0, max(a[2], b[2]) - need))
         lo = z0 - a[2] if b[2] > a[2] else a[2] - z0 - need
         lo, hi = max(0.0, lo), min(size, max(0.0, lo) + need)
-    free, s, out = (hi - lo - total) / (len(els) + 1), lo, []
-    for el, ln, cat in els:
+    s, out = lo, []
+    for (el, ln, cat), free in zip(els, _share(gaps, hi - lo - total), strict=False):
         s += free + ln / 2
         out.append(Fit(el, _at(a, b, s), _axis(a, b), ln, cat, span=size))
         s += ln / 2
     return out
 
 
-def fill(way: list[XYZ], els: list[Sized], anchor: str = "") -> Placed:
-    """Элементы по ходу воды на прямых отрезках. anchor: start — вплотную от начала, end — вплотную к концу."""
+def fill(way: list[XYZ], els: list[Sized], anchor: str = "", clear: dict[int, Clear] | None = None) -> Placed:
+    """Элементы по ходу воды на прямых отрезках. anchor: start — вплотную от начала, end — вплотную к концу.
+    clear — сколько прямой трубы нужно элементу; не хватает — стоит без неё, об этом скажет meters()."""
     out = Placed()
     if not els or len(way) < 2:
         return out
@@ -164,9 +206,12 @@ def fill(way: list[XYZ], els: list[Sized], anchor: str = "") -> Placed:
         return out
     a, b, size = max(legs, key=lambda x: x[2])
     total = sum(x[1] for x in els)
-    pack = total + GAP * (len(els) - 1)
-    if not anchor and pack + 2 * END <= size:                               # всё на одном отрезке — где удобнее достать
-        rows = [_row(p, q, ln, els, total, pack) for p, q, ln in legs if pack + 2 * END <= ln]
+    gaps = _gaps(els, clear or {})
+    if total + sum(gaps) > size:
+        gaps = _gaps(els, {})
+    pack = total + sum(gaps)
+    if not anchor and pack <= size:                                         # всё на одном отрезке — где удобнее достать
+        rows = [_row(p, q, ln, els, total, gaps) for p, q, ln in legs if pack <= ln]
         out.fits = min(rows, key=lambda r: (round(sum(service.height_loss(x.at[2]) for x in r) / len(r), 1),
                                             -r[0].span))
         return out
@@ -211,6 +256,7 @@ def place(root: Path, p: Pipe, way: list[XYZ], plan: Any, equipment: dict[str, d
     def sized(els: list[El]) -> list[Sized]:
         return [(e, *length(root, e, equipment.get(e.key or "", {}).get("MARKA", ""))) for e in els]
     show = [e for e in p.els if e.kind in ("el", "valve", "rdd", "pump")]
+    clear = {id(e): _clear(root, p, e, equipment.get(e.key or "", {}).get("MARKA", "")) for e in show}
     items = {i.key: i for i in plan.items if i.x is not None}
     out = Placed()
 
@@ -221,7 +267,7 @@ def place(root: Path, p: Pipe, way: list[XYZ], plan: Any, equipment: dict[str, d
         mine = [e for e in show if (e.key or "").startswith(f"{unit}.") and e.kind != "pump"]
         n = inside(way, items[unit].rect) if unit in items and mine else None
         if n is not None:
-            add(fill(way[n:n + 2], sized(mine)))
+            add(fill(way[n:n + 2], sized(mine), clear=clear))
             show = [e for e in show if e not in mine]
     n = next((i for i, e in enumerate(show) if e.kind == "pump" and e.key in items), None)
     cut = inside(way, items[show[n].key or ""].rect) if n is not None else None
@@ -230,7 +276,53 @@ def place(root: Path, p: Pipe, way: list[XYZ], plan: Any, equipment: dict[str, d
         add(fill([*way[:cut + 1], a], sized(show[:n]), "end"))
         add(fill([b, *way[cut + 1:]], sized(show[n + 1:]), "start"))
     else:
-        add(fill(way, sized([e for e in show if e.kind != "pump"])))
+        add(fill(way, sized([e for e in show if e.kind != "pump"]), clear=clear))
+    return out
+
+
+def _along(way: list[XYZ], x: Fit) -> tuple[XYZ, XYZ, float] | None:
+    """Отрезок трассы, на котором стоит элемент, и расстояние от его начала."""
+    for a, b, ln in _legs(way):
+        s = math.dist(a, x.at)
+        if abs(s + math.dist(x.at, b) - ln) < 2e-3:
+            return a, b, s
+    return None
+
+
+def meters(root: Path, p: Pipe, way: list[XYZ], done: Placed, equipment: dict[str, dict[str, str]]) -> list[dict]:
+    """Расходомеры участка: сколько прямой трубы есть и сколько нужно, где гильза термометра и отбор давления."""
+    out = []
+    for x in done.fits:
+        if x.el.block != "ITP_RASHODOMER":
+            continue
+        marka = equipment.get(x.el.key or "", {}).get("MARKA", "")
+        (a, b), sure = straight(root, marka)
+        leg = _along(way, x)
+        if leg is None:
+            continue
+        p0, p1, at = leg
+        size, red = math.dist(p0, p1), REDUCER if p.dn and x.el.dn < p.dn else 0.0
+        lo, hi = 0.0, size
+        for y in done.fits:
+            if y is not x and (o := _along([p0, p1], y)):
+                if o[2] < at:
+                    lo = max(lo, o[2] + y.len / 2)
+                else:
+                    hi = min(hi, o[2] - y.len / 2)
+        ret = str(x.el.key).endswith("fe2")                                # на обратной датчики — перед расходомером
+        have = [round(at - x.len / 2 - lo - red, 3), round(hi - at - x.len / 2 - red, 3)]
+        need = [a * x.el.dn / 1000, b * x.el.dn / 1000]
+        far = max(need[0] if ret else need[1], 0.0) + red + x.len / 2
+        low, top = (lo + 0.03, at - x.len / 2 - 0.03) if ret else (at + x.len / 2 + 0.03, hi - 0.03)
+        spots = [max(low, min(at + (-1 if ret else 1) * (far + d), top)) for d in (0.06, 0.14)]       # не на арматуре
+        taps = [_at(p0, p1, s) for s in spots]
+        sensors = [SENSORS if ret else 0.0, 0.0 if ret else SENSORS]
+        out.append({"run": p.run.id, "key": x.el.key, "code": p.run.code, "dn": x.el.dn, "pipe": p.dn,
+                    "at": x.at, "axis": x.axis,
+                    "len": x.len, "od": p.od, "need": [round(v, 3) for v in need], "times": [a, b],
+                    "have": [max(0.0, v) for v in have], "sure": sure, "marka": marka, "te": taps[0], "pe": taps[1],
+                    "ok": not x.tight and all(h + 1e-3 >= n + s for h, n, s in zip(have, need, sensors, strict=True)),
+                    "short": round(max(0.0, *(n + s - h for h, n, s in zip(have, need, sensors, strict=True))), 2)})
     return out
 
 

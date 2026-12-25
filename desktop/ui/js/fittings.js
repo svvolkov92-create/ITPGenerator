@@ -78,7 +78,7 @@ function fitCard() {
       h.err
         ? `<p class="bad" style="padding:10px 16px;margin:0">${esc(h.err)}</p>`
         : `<div class="tw"><table style="min-width:880px"><thead><tr><th class="r" style="width:64px">Поз.</th><th>Изделие и требования</th><th class="r">Кол.</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${groups}</tbody></table></div>
-    <div class="note" style="padding:0 14px 12px">Проверяются DN, температура и давление среды, у расходомеров — диапазон по всем режимам, у баков — объём и давление настройки. Паспортные Kvs и диапазоны идут в расчёт. Расходомер согласуйте с ТСО; материалы для питьевой воды и действующие документы подтверждает изготовитель. Пока без каталога: электромагнитный клапан, датчики, тепловычислитель, шкаф автоматики.
+    <div class="note" style="padding:0 14px 12px">Проверяются DN, температура и давление среды, у расходомеров — диапазон по всем режимам, у баков — объём и давление настройки. Паспортные Kvs и диапазоны идут в расчёт. Расходомер согласуйте с ТСО; материалы для питьевой воды и действующие документы подтверждает изготовитель. Пока без каталога: электромагнитный клапан, датчики автоматики, шкаф автоматики.
     <details><summary>Источники</summary>${h.sources.map(s => `${esc(s.name)} — ${esc(s.source)}`).join('; ')}.</details></div>`
     }
     ${S.fitRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.fitRes.path)}</span>${fileBtns(S.fitRes.path)}</div>` : ''}</section>`;
@@ -87,7 +87,8 @@ function applyFit(x, m) {
   const put = (c, v, keys = x.keys) => setEquipment(keys, c, v);
   put('MARKA', m.model);
   put('ZAVOD', m.vendor);
-  if (m.pn && !['tank', 'meter', 'water'].includes(x.group)) put('PN', plain(m.pn * 10, 0));
+  if (x.group === 'press') put('DIAP', `0–${plain(m.top, 1)} МПа`);
+  if (m.pn && !['tank', 'meter', 'water', 'rtd'].includes(x.group)) put('PN', plain(m.pn * 10, 0));
   put('KVS', m.kvs ? plain(m.kvs, 2) : '');
   put('MASSA', m.mass ? plain(m.mass, 2) : '');
   put('INFO', m.info);

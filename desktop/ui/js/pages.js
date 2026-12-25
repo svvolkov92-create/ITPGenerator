@@ -5,7 +5,8 @@ const P = {};
 P.object = () => {
   const p = D().project,
     t = D().tu,
-    sh = D().sheet;
+    sh = D().sheet,
+    u = D().uute;
   return `${!p.code ? '<div class="banner n"><b>С чего начать</b><span>Технические условия на этой странице → «Контуры» → «ГВС и ХВС». Схема собирается сама после каждой правки; Ctrl+K — поиск по проекту.</span></div>' : ''}<div class="ph"><div><h1>Объект и технические условия</h1><p>Метка стоит только у значений не из ручного ввода: ${legend}</p></div>
   <button class="btn" data-tupdf${approved() ? ' disabled' : ''} title="Номер ТУ, давления, график, нагрузки — из текстового PDF; каждое значение со страницей и фрагментом для проверки. Можно перетащить файл в окно.">ТУ из PDF…</button>
   <div class="vin" style="width:auto"><span class="muted nw">Давление в</span><select class="inp" id="punit" style="width:auto">${opts(Object.keys(PK), punit)}</select></div></div>
@@ -40,7 +41,14 @@ P.object = () => {
   ${fld('Схема присоединения отопления', `<select data-s="tu.reqHeat"><option value="independent"${t.reqHeat === 'independent' ? ' selected' : ''}>Независимая</option><option value="dependent"${t.reqHeat === 'dependent' ? ' selected' : ''}>Зависимая</option><option value=""${!t.reqHeat ? ' selected' : ''}>Не задана</option></select>`, 'tu')}
   ${fld('Схема ГВС', `<select data-s="tu.reqGvs"><option value=""${!t.reqGvs ? ' selected' : ''}>Не задана</option><option value="M20"${t.reqGvs === 'M20' ? ' selected' : ''}>Одноступенчатая</option><option value="M21"${t.reqGvs === 'M21' ? ' selected' : ''}>Двухступенчатая смешанная</option></select>`, 'tu')}
   ${fld('Нагрузка по ТУ: отопление / ГВС макс.', `<input data-p="tu.qHeat" value="${vv(t.qHeat)}"><input data-p="tu.qGvs" value="${vv(t.qGvs)}"><span class="u">кВт</span>`, 'tu', 'для сверки с контурами')}
-  ${fld('Требования к учёту', txt('tu.meter', t.meter), 'tu')}
+  </div></section>
+  <section class="card"><h2>Узел учёта тепловой энергии <small>для проекта УУТЭ, шаг «Выпуск»</small></h2><div class="cb">
+  ${fld('Требования ТСО к учёту', txt('tu.meter', t.meter), 'tu')}
+  ${fld('Договор теплоснабжения', txt('uute.contract', u.contract), 'in', 'номер и дата')}
+  ${fld('Граница балансовой принадлежности', txt('uute.boundary', u.boundary), 'in', 'по акту разграничения')}
+  ${fld('Труба от границы до узла учёта', num('uute.boundaryM', u.boundaryM ?? '', 'м'), 'in', 'для потерь; 0 — узел стоит на границе')}
+  ${fld('Температура воздуха в здании', num('uute.tIn', u.tIn, '°C'), 'in', 'для месячного теплопотребления')}
+  ${fld('Передача данных в ТСО', txt('uute.remote', u.remote), 'in', 'например, GSM-модем')}
   </div></section>
   <section class="card"><h2>Лист схемы <small>основная надпись, ГОСТ Р 21.101 форма 3</small></h2><div class="cb">
   ${fld('Формат', `<select data-s="sheet.format">${opts(FORMATS, sh.format)}</select>`, 'in', 'авто — наименьший по ГОСТ 2.301, куда помещается схема')}
@@ -310,6 +318,7 @@ P.docs = () => {
       <details class="dn"${S.doneOpen ? ' open' : ''}><summary>Готово: ${ready.length}</summary>${ready.map(rdRow).join('')}</details></section></div></div>
   ${repBanner()}
   ${specBanner()}
+  ${uuteBanner()}
   ${docs10()}
   ${blk ? `<div class="banner w"><b>Документы пока не собрать</b><span>${g.state !== 'ok' ? 'Схема не собрана — см. панель схемы.' : 'Есть ошибки в исходных данных — см. «Проверки».'}</span></div>` : ''}
   ${

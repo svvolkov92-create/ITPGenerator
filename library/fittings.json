@@ -1,5 +1,5 @@
 {
- "note": "Каталоги арматуры, приборов учёта и КИП российских изготовителей и поставщиков. pn — МПа; pt — допустимое давление от температуры [°C, МПа]; kvs, qmin, qn, qmax — м³/ч; len — мм; mass — кг; scales — верхние пределы шкал. t_max: null — в источнике нет.",
+ "note": "Каталоги арматуры, приборов учёта и КИП российских изготовителей и поставщиков. pn — МПа; pt — допустимое давление от температуры [°C, МПа]; kvs, qmin, qn, qmax — м³/ч; len — мм; mass — кг; scales — верхние пределы шкал. t_max: null — в источнике нет; straight — прямые участки расходомера до и после, DN; ch — входы тепловычислителя: расход, температура, давление; dt — наименьшая разность температур, °C; arch — записей в архиве: часовом, суточном, месячном; top — верхний предел, МПа.",
  "series": [
   {"group": "ball", "vendor": "LD (ЧелябинскСпецГражданСтрой)", "series": "LD КШ.Ц.Ф", "title": "Кран шаровой стальной, стандартный проход", "t_max": 200, "join": "фланцевый", "source": "Каталог шаровых кранов LD для воды", "url": "https://rem-prim.ru/resources/files/catalog/valves/LD_A5_Water.pdf", "models": [
    {"model": "LD КШ.Ц.Ф.015.040.Н/П.02", "dn": 15, "pn": 4.0, "len": 120, "mass": 1.8},
@@ -203,7 +203,7 @@
    {"model": "ПРЭМ-150, класс C1", "dn": 150, "pn": 1.6, "qmin": 2.52, "qmax": 630, "len": 314, "mass": 28.6},
    {"model": "ПРЭМ-150, класс B1", "dn": 150, "pn": 1.6, "qmin": 1.4, "qmax": 630, "len": 314, "mass": 28.6}
   ]},
-  {"group": "meter", "vendor": "Взлёт", "series": "ЭР Лайт М", "title": "Расходомер электромагнитный", "t_max": 150, "join": "фланцевый", "source": "Руководство ВЗЛЕТ ЭР Лайт М (диапазон 1:250, прямой поток)", "url": "https://energycomfort.ru/wp-content/uploads/2026/08/Rashodomery-Vzlet-chast-1.pdf", "models": [
+  {"group": "meter", "vendor": "Взлёт", "series": "ЭР Лайт М", "straight": [3, 1], "title": "Расходомер электромагнитный", "t_max": 150, "join": "фланцевый", "source": "Руководство ВЗЛЕТ ЭР Лайт М (диапазон 1:250, прямой поток)", "url": "https://energycomfort.ru/wp-content/uploads/2026/08/Rashodomery-Vzlet-chast-1.pdf", "models": [
    {"model": "ВЗЛЕТ ЭР Лайт М DN 20", "dn": 20, "pn": 1.6, "qmin": 0.045, "qmax": 11.32, "len": 105, "mass": 3.6},
    {"model": "ВЗЛЕТ ЭР Лайт М DN 25", "dn": 25, "pn": 1.6, "qmin": 0.071, "qmax": 17.69, "len": 115, "mass": 3.8},
    {"model": "ВЗЛЕТ ЭР Лайт М DN 32", "dn": 32, "pn": 1.6, "qmin": 0.116, "qmax": 28.98, "len": 135, "mass": 5.6},
@@ -226,6 +226,29 @@
   ]},
   {"group": "thermo", "vendor": "Росма", "series": "БТ-51.211", "title": "Термометр биметаллический осевой, корпус 100 мм, класс 1,5, с латунной гильзой G½", "t_max": null, "join": "G½", "source": "Сайт Росма, серия 211", "url": "https://rosma.spb.ru/termometers/seriya_211_obschetehnicheskie_tylnoe/", "models": [
    {"model": "БТ-51.211", "scales": [60, 100, 120, 160, 200, 250]}
+  ]},
+  {"group": "calc", "vendor": "Термотроник", "series": "ТВ7", "title": "Тепловычислитель", "t_max": null, "join": "", "source": "Руководство по эксплуатации РЭПР.407290.007 РЭ, ред. 2.08", "url": "https://gigaterm.ru/assets/img/docs/vychisliteli/re_TV7.pdf", "power": "литиевая батарея 3,6 В или внешний источник 10–16 В постоянного тока", "links": "USB, RS-232; по заказу Ethernet или RS-485", "dt": 2, "arch": [1440, 200, 60], "gab": "210×160×65", "models": [
+   {"model": "ТВ7-01", "ch": [4, 2, 0]},
+   {"model": "ТВ7-04.1", "ch": [4, 2, 3]},
+   {"model": "ТВ7-03", "ch": [6, 6, 0]},
+   {"model": "ТВ7-04", "ch": [6, 6, 5]}
+  ]},
+  {"group": "calc", "vendor": "Теплоком", "series": "ВКТ-9", "title": "Тепловычислитель", "t_max": null, "join": "", "source": "Руководство по эксплуатации ВКТ-9, ред. 1.07", "url": "https://teplocom-sale.ru/upload/medialibrary/519/zh7iyiqe6refhe9d1yzxtgw4xbsif5s5/Rukovodstvo_po_ekspluatatsii_VKT_9_2025_ver1.07.pdf", "power": "литиевый элемент 3,6 В или внешний источник 10–30 В постоянного тока", "links": "RS-232, USB; RS-485 — по заказу", "dt": 2, "arch": [1488, 730, 48], "gab": "197×145×65", "models": [
+   {"model": "ВКТ-9-01", "ch": [3, 3, 3], "mass": 0.75},
+   {"model": "ВКТ-9-02", "ch": [6, 6, 6], "mass": 0.75}
+  ]},
+  {"group": "calc", "vendor": "Взлёт", "series": "ТСРВ-043", "title": "Тепловычислитель", "t_max": null, "join": "", "source": "Руководство по эксплуатации ВЗЛЕТ ТСРВ, исполнение ТСРВ-043, часть 1", "url": "https://vzljot.ru/files/docs/Uchet_tepl_energ/tsr043/re1_tsrv_043_doc3_1.pdf", "power": "внешний источник 22–29 В постоянного тока, встроенная батарея 3,6 В", "links": "RS-232, RS-485, Modbus RTU", "dt": 3, "arch": [1440, 186, 48], "gab": "190×125×80", "models": [
+   {"model": "ВЗЛЕТ ТСРВ-043", "ch": [6, 5, 4], "mass": 1.0}
+  ]},
+  {"group": "rtd", "vendor": "Интэп", "series": "КТСП-Н", "title": "Комплект платиновых термопреобразователей сопротивления", "t_max": 160, "join": "в защитной гильзе", "source": "Описание типа, госреестр 38878-17", "url": "https://www.pover.ru/spravochnik-sredstv-izmerenij/38878-17-komplekty-termopreobrazovateley-soprotivleniya-ktsp/", "models": [
+   {"model": "КТСП-Н, Pt100, класс 2", "cls": 2, "dt": 3, "pn": 1.6},
+   {"model": "КТСП-Н, Pt100, класс 1", "cls": 1, "dt": 3, "pn": 1.6}
+  ]},
+  {"group": "press", "vendor": "НПК «ВИП»", "series": "СДВ-И «Коммуналец»", "title": "Преобразователь избыточного давления, 4–20 мА, погрешность ±0,5 %", "t_max": null, "join": "М20×1,5, через трубку-петлю и кран", "source": "Руководство по эксплуатации АГБР.406239.001-06 РЭ (среда у штуцера — до 125 °C)", "url": "https://cryptostore.ru/desktop_app/agbr.406239.001_06_re_ot_21.07.20.pdf", "models": [
+   {"model": "СДВ-И-М(0,6)-М20×1,5", "top": 0.6},
+   {"model": "СДВ-И-М(1,0)-М20×1,5", "top": 1.0},
+   {"model": "СДВ-И-М(1,6)-М20×1,5", "top": 1.6},
+   {"model": "СДВ-И-М(2,5)-М20×1,5", "top": 2.5}
   ]}
  ]
 }

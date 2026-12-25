@@ -19,12 +19,15 @@ from generators.dxf import (
     calctable,
     fitselect,
     fixes,
+    metering,
     piping,
     pressures,
     pumpselect,
     reducers,
     roomplan,
     tasks,
+    uute,
+    uutesheets,
     valveselect,
 )
 from generators.dxf.answers import match_catalog, read_answers, reconcile
@@ -141,6 +144,7 @@ class Engine:
             "movable": movables(sheet),
             "room": roomplan.as_dict(plan) if plan else None,
             "scene": sheet.scene,
+            "uute": metering.remarks(sheet, self.root) if sheet.hydro and sheet.pipes else [],
             "pipes": piping.as_dict(sheet.pipes, sheet.hydro) if sheet.pipes and sheet.hydro else None,
             "press": pressures.as_dict(sheet.press, sheet.pipes, sheet.hydro, reducers.places(sheet.all, self.manifest))
             if sheet.press and sheet.pipes and sheet.hydro else None,
@@ -278,6 +282,21 @@ class Engine:
         out = write_report(sheet, Path(path), VERSION)
         return {"path": str(out), "folder": str(out.parent)}
 
+    def uute(self, model: dict, path: str, kind: str) -> dict:
+        """Проект узла учёта тепловой энергии: kind — docx (записка) или dxf (чертежи)."""
+        if kind not in ("docx", "dxf"):
+            raise UserError("Проект узла учёта выгружается в Word или DXF.", "format")
+        out = self._uute(self._sheet(_model(model)), Path(path), kind)
+        return {"path": str(out), "folder": str(out.parent)}
+
+    def _uute(self, sheet: Any, path: Path, kind: str) -> Path:
+        out = path if path.suffix.lower() == f".{kind}" else path.with_name(f"{path.name}.{kind}")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        if kind == "docx":
+            return uute.write(sheet, self.root, out, VERSION)
+        build_doc(uutesheets.build(sheet, self.root), self.lib_dxf, album=True).saveas(out)
+        return out
+
     def hx_select(self, model: dict) -> dict:
         """Теплообменники схемы с предварительным подбором по каталогу Ридан НН."""
         return hx_as_dict(self._sheet(_model(model)), self.root)
@@ -315,11 +334,11 @@ class Engine:
         return {"path": str(out), "folder": str(out.parent), "count": n}
 
     def release(self, model: dict, project: dict, folder: str, name: str, skip: list[str] | None = None,
-                kinds: list[str] | None = None) -> dict:
+                kinds: list[str] | None = None, uute_set: bool = False) -> dict:
         """Комплект выпуска в одну папку: схема DXF, спецификация, протокол проверок, опросные листы,
         расчётная записка и файл проекта той же версии. skip — что не нужно: scheme (с протоколом
         проверок), spec, report, protocols, questionnaires, project. kinds — задания смежникам: выдаются
-        вместе с комплектом, номер выдачи записывается и в файл проекта."""
+        вместе с комплектом, номер выдачи записывается и в файл проекта. uute_set — добавить проект узла учёта."""
         off = set(skip or ())
         m = _model(model)
         sheet = self._sheet(m)
@@ -357,6 +376,9 @@ class Engine:
             files.append(str(valveselect.write_protocol(sheet, self.root, path, VERSION)[0]))
             path = base / f"{code} протокол подбора арматуры и приборов.docx"
             files.append(str(fitselect.write_protocol(sheet, self.root, path, VERSION)[0]))
+        if uute_set:
+            files += [str(self._uute(sheet, base / f"{code} УУТЭ {name}", kind))
+                      for name, kind in (("записка", "docx"), ("чертежи", "dxf"))]
         issued: dict = {}
         if kinds:
             r = self.tasks_issue(model, kinds, str(base), project.get("tasks"))
@@ -510,7 +532,7 @@ class Engine:
                                                     "tasks_issue": self.tasks_issue, "tasks_diff": self.tasks_diff,
                                                     "changes": self.changes, "try_fix": self.try_fix,
                                                     "update_get": self.update_get, "update_run": self.update_run,
-                                                    "report": self.report,
+                                                    "report": self.report, "uute": self.uute,
                                                     "release": self.release,
                                                     "hx_select": self.hx_select, "hx_protocol": self.hx_protocol,
                                                     "pump_select": self.pump_select,

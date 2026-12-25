@@ -161,7 +161,7 @@ function setPath(path, val) {
   o[ks.at(-1)] = val;
 }
 const toNum = (v, unit = '') => parseQty(v, unit);
-const OPTIONAL = new Set(['gvs.hcwMax']); // поле можно очистить: значение не задано
+const OPTIONAL = new Set(['gvs.hcwMax', 'uute.boundaryM']); // поле можно очистить: значение не задано
 function bad(e) {
   e.classList.add('inv');
   toast(`Не понял значение «${e.value}». Можно число, выражение (2×180+40) или число с единицей (7 кгс/см²).`, 5000);

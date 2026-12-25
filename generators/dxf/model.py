@@ -234,6 +234,16 @@ class Room(_Open):
     nodes: dict[str, Point3] = Field(default_factory=dict)     # сдвинутые тройники, врезки и выходы к системам
 
 
+class Metering(_Open):
+    """Проект узла учёта тепловой энергии: то, чего нет в расчёте ИТП."""
+    contract: str = ""                       # договор теплоснабжения: номер и дата
+    boundary: str = ""                       # граница балансовой принадлежности
+    boundary_m: float | None = Field(default=None, ge=0, le=5000)     # труба от границы до узла учёта, м
+    t_in: float = Field(default=20, ge=5, le=30)       # расчётная температура воздуха в здании, °C
+    remote: str = ""                         # передача данных в ТСО
+    demands: str = ""                        # требования ТСО к учёту
+
+
 class Revision(_Open):
     """Изменение после выпуска: строка основной надписи и облака на схеме."""
     no: int = Field(ge=1)
@@ -260,6 +270,7 @@ class ProjectModel(_Open):
     pipe_dn: dict[str, int] = Field(default_factory=dict)                       # DN участков, выбранные инженером
     room: Room | None = None                                                    # помещение ИТП
     revisions: list[Revision] = Field(default_factory=list)                     # изменения после выпуска
+    metering: Metering = Field(default_factory=Metering)                        # проект узла учёта (УУТЭ)
 
     @field_validator("pipe_len")
     @classmethod

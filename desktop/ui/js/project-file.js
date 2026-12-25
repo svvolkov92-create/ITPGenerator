@@ -55,6 +55,7 @@ function fromFile(p) {
   for (const k of ['meters', 'revisions']) d[k] = Array.isArray(p[k]) ? p[k] : [];
   for (const k of ['shifts', 'tasks', 'pipeLen', 'pipeDn']) d[k] = p[k] && typeof p[k] === 'object' ? p[k] : {};
   d.room = p.room || null;
+  d.uute = {...EXAMPLE().uute, ...(p.uute || {})};
   d.review = Array.isArray(p.review) ? p.review : [];
   d.log = Array.isArray(p.log) ? p.log : [];
   d.versions = Array.isArray(p.versions) ? p.versions : [];
@@ -89,6 +90,7 @@ async function openPath(path) {
       S.olRes =
       S.relRes =
       S.repRes =
+      S.uuteRes =
       S.hxRes =
       S.hx =
       S.pmpRes =
@@ -116,6 +118,7 @@ function startProject(d, dirty = false, step = 'object') {
     S.olRes =
     S.relRes =
     S.repRes =
+    S.uuteRes =
     S.hxRes =
     S.hx =
     S.pmpRes =
@@ -228,6 +231,23 @@ async function doExport() {
     toast('Экспорт выполнен');
   } catch (e) {
     toast('Экспорт не выполнен: ' + e.message, 6000);
+  }
+}
+/** Проект узла учёта: записка Word или чертежи DXF. */
+async function doUute(kind) {
+  if (S.gen.state !== 'ok') return toast('Проект узла учёта строится по собранной схеме — сначала устраните ошибку схемы', 5000);
+  const path = await askPath(
+    baseName(kind === 'docx' ? 'УУТЭ записка' : 'УУТЭ чертежи'),
+    kind,
+    kind === 'docx' ? 'Документ Word' : 'Чертёж DXF',
+  );
+  if (!path) return;
+  try {
+    S.uuteRes = await call('uute', {model: toModel(), path, kind});
+    toast('Проект узла учёта записан');
+    if (S.step === 'docs') renderPage();
+  } catch (e) {
+    toast('Проект узла учёта не записан: ' + e.message, 7000);
   }
 }
 /** Только спецификация: Word или Excel. */

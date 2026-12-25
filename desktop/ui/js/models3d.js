@@ -639,6 +639,22 @@ function v3Fit(k, f, pipe) {
     k.rod(P(-L * 0.45), P(L * 0.45), big * 1.4, body);
   }
 }
+/** Датчики узла учёта: гильза с термопреобразователем или отбор давления с краном и петлёй. */
+function v3Sensor(k, x, r, meter) {
+  const c = v3p(...x.at),
+    u = x.axis === 2 ? v3dir(meter?.look || [0, 1, 0]) : new V3.T.Vector3(0, 1, 0),
+    P = d => c.clone().addScaledVector(u, d),
+    zinc = v3Paint('zinc'),
+    dark = v3Paint('dark');
+  k.rod(P(r * 0.9), P(r + 0.03), 0.014, v3Paint('steel'), undefined, 16);
+  k.rod(P(r + 0.03), P(r + 0.1), x.kind === 'te' ? 0.006 : 0.008, zinc, undefined, 10);
+  if (x.kind === 'te') k.rod(P(r + 0.1), P(r + 0.145), 0.024, dark, undefined, 20);
+  else {
+    k.ball(P(r + 0.05), 0.014, v3Paint('steel'));
+    k.rod(P(r + 0.1), P(r + 0.18), 0.015, zinc, undefined, 16);
+    k.rod(P(r + 0.18), P(r + 0.2), 0.01, dark, undefined, 12);
+  }
+}
 /** Длина перехода за арматурой, м: труба другого диаметра. */
 const v3Cone = (f, pipe) =>
   (Math.abs(f.od / 2000 - pipe) > 1e-3 ? Math.min(0.06, 0.02 + Math.abs(f.od / 1000 - 2 * pipe)) : 0) +

@@ -520,3 +520,4 @@ aside.card2[hidden],.pane:not(.carded) .cres{display:none}.taph{flex:1 1 0;min-w
 .v3.full .v3host{flex:1;height:auto}
 /* подбор арматуры: изготовитель у каждой группы */
 .fitg{display:flex;align-items:center;justify-content:space-between;gap:12px}.fitg select{width:auto;max-width:280px;font-weight:400}
+.uut{display:inline}.uut summary{display:inline;cursor:pointer;color:var(--acc-ink)}.uut div{margin:4px 0}

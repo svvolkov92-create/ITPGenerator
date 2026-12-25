@@ -8,7 +8,6 @@
       "legs": [{"dir": "R", "items": [
         {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$net_sup"}},
         {"block": "ITP_ZADVIZHKA", "role": "inlet_valve"},
-        {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "drain_valve"}},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
         {"block": "ITP_GRYAZEVIK", "role": "mud"},
         {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
@@ -18,6 +17,7 @@
         {"tap": {"block": "ITP_DATCHIK", "role": "te1", "attrs": {"TAG": "TE", "NAIM": "Термопреобразователь сопротивления"}, "sig": "heatmeter"}},
         {"tap": {"block": "ITP_DATCHIK", "role": "pe1", "attrs": {"TAG": "PT", "NAIM": "Преобразователь давления"}, "sig": "heatmeter"}},
         {"block": "ITP_KRAN_SHAR", "role": "meter_valve_1"},
+        {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "drain_valve"}},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
         {"block": "ITP_RDD", "role": "rdd", "if": "$rdd_supply"},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}, "if": "$rdd_supply"},
@@ -30,7 +30,6 @@
       "legs": [{"dir": "R", "items": [
         {"block": "ITP_MARKA_TRUB", "attrs": {"CODE": "$net_ret"}},
         {"block": "ITP_ZADVIZHKA", "role": "inlet_valve"},
-        {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "drain_valve"}},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
         {"tap": {"block": "ITP_TERMOMETR", "role": "ti"}},
         {"block": "ITP_KRAN_SHAR", "role": "meter_valve_2"},
@@ -38,6 +37,7 @@
         {"tap": {"block": "ITP_DATCHIK", "role": "te2", "attrs": {"TAG": "TE", "NAIM": "Термопреобразователь сопротивления"}, "sig": "heatmeter"}},
         {"tap": {"block": "ITP_DATCHIK", "role": "pe2", "attrs": {"TAG": "PT", "NAIM": "Преобразователь давления"}, "sig": "heatmeter"}},
         {"block": "ITP_KRAN_SHAR", "role": "meter_valve_2"},
+        {"tap": {"block": "ITP_SPUSKNIK", "side": "D", "role": "drain_valve"}},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}},
         {"block": "ITP_RDD", "role": "rdd", "if": "$rdd_return"},
         {"tap": {"block": "ITP_MANOMETR", "role": "pi"}, "if": "$rdd_return"},

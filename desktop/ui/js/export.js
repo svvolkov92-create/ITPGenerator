@@ -383,6 +383,9 @@ function bindPage10(pg) {
   pg.querySelectorAll('[data-spf]').forEach(b => {
     b.onclick = () => doSpec(b.dataset.spf);
   });
+  pg.querySelectorAll('[data-uute]').forEach(b => {
+    b.onclick = () => doUute(b.dataset.uute);
+  });
   pg.querySelectorAll('[data-ol1]').forEach(b => {
     b.onclick = doQuestionnaires;
   });

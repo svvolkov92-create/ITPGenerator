@@ -30,6 +30,8 @@ def _apply(items: list[dict]) -> dict:
             e |= {"MARKA": m["model"], "ZAVOD": m["vendor"], "CAT": "1"}
             if m.get("kvs"):
                 e["KVS"] = str(m["kvs"]).replace(".", ",")
+            if x["group"] == "press":
+                e["DIAP"] = f"0–{m['top']} МПа".replace(".", ",")
             if x["group"] == "tank":
                 e["V"] = str(m["v"])
             if x["group"] in ("meter", "water") or k in x["dn_keys"]:

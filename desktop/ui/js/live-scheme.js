@@ -51,6 +51,7 @@ async function runGen() {
       room: r.room,
       press: r.press,
       scene: r.scene,
+      uute: r.uute,
       pages: r.pages || [],
     });
     S.gen.pipes = r.pipes;
