@@ -22,6 +22,10 @@ def plain(r: dict) -> str:
     return json.dumps({k: v for k, v in r.items() if k != "ms"}, ensure_ascii=False, sort_keys=True)
 
 
+def places(r: dict) -> dict:
+    return {i["key"]: {"x": i["x"], "y": i["y"], "rot": i["rot"]} for i in r["room"]["items"] if i["x"] is not None}
+
+
 @pytest.fixture
 def built(monkeypatch):
     """Счётчик настоящих сборок схемы."""
@@ -58,7 +62,7 @@ def test_edits_and_return_give_the_same_as_from_scratch():
 def test_same_drawing_is_not_sent_twice():
     e = Engine(ROOT)
     first = e.generate(model())
-    items = {i["key"]: {"x": i["x"], "y": i["y"], "rot": i["rot"]} for i in first["room"]["items"] if i["x"] is not None}
+    items = places(first)
     again = e.generate(model(items=items), have=first["svg_key"])
     assert first["svg"] and again["svg"] == "" and again["svg_key"] == first["svg_key"]
     m = model()
@@ -71,9 +75,10 @@ def test_same_drawing_is_not_sent_twice():
 def test_moved_equipment_is_traced_again():
     e = Engine(ROOT)
     r = e.generate(model())
-    items = {i["key"]: {"x": i["x"], "y": i["y"], "rot": i["rot"]} for i in r["room"]["items"] if i["x"] is not None}
+    items = places(r)
     items["C1.hx"]["x"] += 0.3
-    assert [t["pts"] for t in e.generate(model(items=items))["scene"]["tubes"]] != [t["pts"] for t in r["scene"]["tubes"]]
+    moved = e.generate(model(items=items))
+    assert [t["pts"] for t in moved["scene"]["tubes"]] != [t["pts"] for t in r["scene"]["tubes"]]
 
 
 def test_memory_is_bounded():
