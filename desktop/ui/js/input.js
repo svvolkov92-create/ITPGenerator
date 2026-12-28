@@ -283,14 +283,20 @@ function logDiff(a, b, why) {
     keys = new Set([...Object.keys(fa), ...Object.keys(fb)]),
     idx = fieldIndex(),
     skipC = out.length > 0;
+  let docs = false;
   for (const k of keys) {
     if (fa[k] === fb[k] || (skipC && k.startsWith('circuits.'))) continue;
+    if (k.startsWith('docs.')) {
+      docs = true; // ссылки и отметки о документах: одна запись на действие, без адресов
+      continue;
+    }
     if (k.startsWith('checked.')) {
       out.push({w: why || 'Проверка параметров', a: fa[k] ? 'проверено' : '—', b: fb[k] ? 'проверено' : '—'});
       continue;
     }
     out.push({w: pathLabel(k, fa[k] === undefined ? b : a, idx), a: show(fa[k]), b: show(fb[k])});
   }
+  if (docs) out.push({w: why || 'Документы изготовителей', a: '—', b: 'изменено'});
   if (!out.length) return;
   const t = Date.now(),
     r = S.role === 'gip' ? 'ГИП' : 'Инженер',

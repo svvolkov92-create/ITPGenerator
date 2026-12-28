@@ -117,6 +117,16 @@ fn open_file(path: String) -> Result<(), String> {
     tauri_plugin_opener::open_path(&path, None::<&str>).map_err(|e| e.to_string())
 }
 
+/// Открыть ссылку на документ изготовителя в браузере. Только адреса сайтов: файлы и программы по ссылке не запускаются.
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    let web = url.starts_with("https://") || url.starts_with("http://");
+    if !web || url.chars().any(|c| c.is_control()) {
+        return Err("ссылка должна начинаться с https:// или http://".into());
+    }
+    tauri_plugin_opener::open_url(&url, None::<&str>).map_err(|e| e.to_string())
+}
+
 /// Закрыть программу: после запуска установщика новой версии (Drop закрывает модуль схемы).
 #[tauri::command]
 fn quit(app: tauri::AppHandle) {
@@ -128,7 +138,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(EngineState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![engine, open_file, quit])
+        .invoke_handler(tauri::generate_handler![engine, open_file, open_url, quit])
         .build(tauri::generate_context!())
         .expect("не удалось запустить ИТП-Конструктор")
         .run(|app, event| {

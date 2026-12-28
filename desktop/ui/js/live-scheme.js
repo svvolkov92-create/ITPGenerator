@@ -192,7 +192,7 @@ function renderCard() {
     return;
   }
   const spec = sel.type === 'el' && sel.e.pos ? S.gen.spec.find(r => String(r.pos) === sel.e.pos) : null;
-  el.innerHTML = SchemeView.cardHtml(sel, spec, true) + quickEdit(spec) + cardActions(sel, spec);
+  el.innerHTML = SchemeView.cardHtml(sel, spec, true) + quickEdit(spec) + dcCard(spec) + cardActions(sel, spec);
   el.querySelector('[data-pk-x]').onclick = () => {
     view._sel = null;
     renderCard();

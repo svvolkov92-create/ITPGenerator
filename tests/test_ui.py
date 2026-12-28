@@ -80,7 +80,8 @@ def app(server, browser):
 
 
 STEPS = {"object": "Объект", "circuits": "Контуры", "gvs": "ГВС", "calc": "Расчёт", "pick": "Подбор",
-         "pipes": "Гидравлика", "regimes": "Режимы", "room": "Помещение", "check": "Проверки", "docs": "Выпуск"}
+         "pipes": "Гидравлика", "regimes": "Режимы", "room": "Помещение", "check": "Проверки", "docs": "Выпуск",
+         "eqdocs": "Документы"}
 CELLS = "() => [...document.querySelectorAll('#calcT [data-tr]')].map(b => b.textContent)"
 SHOWN = """rid => D().circuits.flatMap(c => {
   const x = S.gen.calc.regimes[rid][c.id];
@@ -430,3 +431,38 @@ def test_fittings_are_picked_and_reach_the_spec(app):
     app.p.click("#bUndo")
     app.settle()
     assert app.js("() => S.gen.spec.filter(r => r.marka).length") == 0
+
+
+def test_manufacturer_documents(app, tmp_path):
+    app.change("const k = rowByKey('C1.pump').keys; setEquipment(k, 'MARKA', 'RV 65-160/2'); "
+               "setEquipment(k, 'ZAVOD', 'Ридан')")
+    app.step("pick")
+    ready = "() => S.dc?.sig === dcSig() && S.dc.items.length"
+    app.p.wait_for_function(ready)
+    app.p.click("tr[data-pk='C1.pump']")
+    app.p.wait_for_selector(".dcb")
+    assert app.p.locator(".dcb a[data-url='https://ridan.ru/product/015P2019/docs']").count() == 1
+    app.p.click("[data-dcadd]")
+    app.p.fill("#dcN", "Протокол испытаний")
+    app.p.fill("#dcU", "javascript:alert(1)")
+    app.p.click("[data-dcsave]")
+    assert app.js("() => D().docs") is None                     # не ссылка — не добавлена
+    app.p.fill("#dcU", "https://example.com/p.pdf")
+    app.p.click("[data-dcsave]")
+    app.p.wait_for_selector(".dcb a[data-url='https://example.com/p.pdf']")
+    app.settle()
+    app.step("eqdocs")
+    app.p.wait_for_function(ready)
+    before = app.p.locator("[data-dcseen]").count()
+    app.p.locator("[data-dcseen]").first.click()
+    app.p.wait_for_function("() => S.dc?.groups.some(g => g.docs.some(d => d.state === 'seen'))")
+    app.settle()
+    app.p.wait_for_function(ready)
+    assert app.p.locator("[data-dcseen]").count() == before and app.p.locator("[data-dcdel]").count() == 1
+    app.p.fill("#dcQ", "нет такого")
+    assert "Ничего не найдено" in app.p.inner_text("#dcB")
+    app.p.fill("#dcQ", "015P2019")
+    assert app.p.locator("#dcB tr").count() > 3
+    path = str(tmp_path / "r.xlsx")
+    app.js("p => { askPath = async () => p; return dcRegister(); }", path)
+    assert "Реестр сохранён" in app.p.inner_text("#page") and (tmp_path / "r.xlsx").exists()

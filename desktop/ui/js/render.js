@@ -35,6 +35,8 @@ function renderChrome() {
   if (rdE) badge.docs = ['e', rdE];
   badge.verify = vfBadge();
   done.verify = g.state === 'ok' && !!S.vf && !badge.verify;
+  badge.eqdocs = dcBadge();
+  done.eqdocs = g.state === 'ok' && !!S.dc?.groups.length && !badge.eqdocs;
   done.room = !!d.room;
   done.pipes = !!g.pipes?.rows?.length && g.pipes.rows.every(x => x.len !== null);
   let n = 0;
@@ -420,6 +422,7 @@ function bindPage() {
       renderPage();
     };
   bindCalc(pg);
+  bindDocs(pg);
   pg.querySelectorAll('[data-reg]').forEach(b => {
     b.onclick = () => {
       S.regime = b.dataset.reg;

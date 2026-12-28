@@ -215,6 +215,7 @@ const MODE_DEF = {
   room: 'data',
   pipes: 'split',
   docs: 'data',
+  eqdocs: 'data',
 };
 
 const S = {
@@ -289,6 +290,7 @@ const STEPS = [
   ['room', 'Помещение'],
   ['pipes', 'Гидравлика'],
   ['verify', 'Проверка параметров'],
+  ['eqdocs', 'Документы'],
   ['g', 'Выпуск'],
   ['docs', 'Выпуск'],
 ];

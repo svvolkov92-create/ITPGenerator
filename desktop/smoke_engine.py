@@ -54,6 +54,12 @@ with tempfile.TemporaryDirectory() as d:
     rep = call("report", model=model, path=str(Path(d) / "Записка.docx"))
     assert Path(rep["path"]).stat().st_size > 0
     print("report ok")
+    x = next(i for i in call("fit_select", model=model)["items"] if any(m["best"] for m in i["models"]))
+    best = next(m for m in x["models"] if m["best"])
+    eq = {**model.get("equipment", {}), **{k: {"MARKA": best["model"], "ZAVOD": best["vendor"]} for k in x["keys"]}}
+    assert call("documents", model={**model, "equipment": eq})["items"]
+    reg = call("docs_register", model={**model, "equipment": eq}, path=str(Path(d) / "Реестр.xlsx"))
+    print("documents ok", reg["count"])
     hx = call("hx_select", model=model)
     assert hx["items"] and all(any(m["best"] for m in x["models"]) for x in hx["items"])
     pr = call("hx_protocol", model=model, path=str(Path(d) / "Протокол.docx"))

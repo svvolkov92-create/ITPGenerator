@@ -17,6 +17,7 @@ from pydantic import ValidationError
 
 from generators.dxf import (
     calctable,
+    eqdocs,
     fitselect,
     fixes,
     metering,
@@ -48,7 +49,7 @@ from generators.dxf.report import write_report
 from generators.dxf.spec import write_docx, write_xlsx
 from generators.dxf.svgview import LAYER_GROUPS, render_svg
 
-from . import VERSION, update, userlib
+from . import VERSION, netdocs, update, userlib
 
 FILE_FORMAT = "itp-constructor-project"
 SHEETS_KEPT = 4                 # отмена и возврат, сравнение вариантов — без новой сборки
@@ -201,17 +202,10 @@ class Engine:
 
     # ------------------------------------------------------------------ обновление программы
     def update_get(self, version: str) -> dict:
-        return self._update(lambda: update.download(version))
+        return self._net(lambda: update.download(version))
 
     def update_run(self, version: str) -> dict:
-        return self._update(lambda: update.run(version))
-
-    @staticmethod
-    def _update(fn: Callable[[], dict]) -> dict:
-        try:
-            return fn()
-        except ValueError as exc:
-            raise UserError(str(exc), "net") from exc
+        return self._net(lambda: update.run(version))
 
     def export(self, model: dict, path: str) -> dict:
         """Схема DXF + спецификация XLSX + протокол проверок рядом, с одним именем."""
@@ -337,6 +331,42 @@ class Engine:
     def verify(self, model: dict) -> dict:
         """Проверка параметров: что сходится, что проверить, чего не хватает."""
         return verify.as_dict(self._sheet(_model(model)), self.root)
+
+    # ------------------------------------------------------------------ документы изготовителей
+    def documents(self, model: dict, extra: dict | None = None) -> dict:
+        """Паспорта, руководства, сертификаты на подобранное оборудование. extra — свои ссылки и отметки из проекта."""
+        return eqdocs.as_dict(self._sheet(_model(model)), self.root, extra)
+
+    def docs_register(self, model: dict, path: str, extra: dict | None = None) -> dict:
+        """Реестр документов XLSX."""
+        out, n = eqdocs.write_register(self._sheet(_model(model)), self.root, Path(path), extra, VERSION)
+        if not n:
+            out.unlink()
+            raise UserError("Реестр пуст: оборудование ещё не подобрано.", "empty")
+        return {"path": str(out), "folder": str(out.parent), "count": n}
+
+    def docs_files(self, code: str) -> dict:
+        """Список файлов со страницы артикула изготовителя."""
+        return self._net(lambda: {"files": netdocs.article_files(self.root, code)})
+
+    def docs_check(self, url: str) -> dict:
+        return netdocs.check(url)
+
+    def docs_get(self, url: str, folder: str, item: str, name: str) -> dict:
+        """Один документ — в папку folder/item. По одному за запрос: между файлами программа отвечает на остальное."""
+        def run() -> dict:
+            return {"path": str(netdocs.download(url, Path(folder) / netdocs.safe(item), name))}
+        try:
+            return self._net(run)
+        except OSError as exc:
+            raise UserError(f"файл не записан: {exc}", "file") from exc
+
+    @staticmethod
+    def _net(fn: Callable[[], dict]) -> dict:
+        try:
+            return fn()
+        except ValueError as exc:
+            raise UserError(str(exc), "net") from exc
 
     def release(self, model: dict, project: dict, folder: str, name: str, skip: list[str] | None = None,
                 kinds: list[str] | None = None, uute_set: bool = False) -> dict:
@@ -545,7 +575,10 @@ class Engine:
                                                     "valve_select": self.valve_select,
                                                     "valve_protocol": self.valve_protocol,
                                                     "fit_select": self.fit_select, "fit_protocol": self.fit_protocol,
-                                                    "verify": self.verify, "parse_tu": self.parse_tu,
+                                                    "verify": self.verify, "documents": self.documents,
+                                                    "docs_register": self.docs_register,
+                                                    "docs_files": self.docs_files, "docs_check": self.docs_check,
+                                                    "docs_get": self.docs_get, "parse_tu": self.parse_tu,
                                                     "catalog_get": self.catalog_get, "catalog_put": self.catalog_put,
                                                     "catalog_match": self.catalog_match,
                                                     "settings_get": self.settings_get,

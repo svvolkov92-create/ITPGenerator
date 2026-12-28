@@ -42,7 +42,7 @@ P.pick = () => {
   const editor = r => {
     const k0 = r.keys[0],
       w = r.calc?.warnings || [];
-    return `<tr class="pe"><td></td><td colspan="6"><div class="peg">${r.fields
+    return `<tr class="pe"><td></td><td colspan="7"><div class="peg">${r.fields
       .map(
         f => `<label class="pf2"><span>${esc(f.label)}</span>
       <span class="vin"><input class="${f.code in EQ_DEC ? '' : 't'}" data-eq="${f.code}|${esc(k0)}"${f.code in EQ_DEC ? ` data-eqn="1"` : ''} value="${esc(f.value)}" placeholder="${esc(f.calc ? 'расчёт ' + f.calc : '')}"><span class="u">${esc(f.unit)}</span></span></label>`,
@@ -52,6 +52,7 @@ P.pick = () => {
       ${w.map(x => `<div class="kw">${esc(x)}</div>`).join('')}
       ${pumpGraph(r)}
       ${catBlock(r)}
+      ${dcBlock(r)}
       <div class="pea"><span class="sub">Элементы схемы: ${r.keys.map(esc).join(', ')}</span><span style="flex:1"></span>
       <button class="btn sm" data-pkshow="${r.pos}">Показать на схеме</button><button class="btn sm" data-pkclr="${esc(k0)}"${approved() ? ' disabled' : ''}>Очистить подбор</button></div></td></tr>`;
   };
@@ -61,14 +62,14 @@ P.pick = () => {
     const id = `eq:${r.section}`,
       sec = rows.filter(x => x.section === r.section);
     if (r.section !== last) {
-      body += `<tr class="sec"><td colspan="7">${foldBtn(id, esc(r.section), pickedOf(sec).text, isOpen(id) || wanted(sec))}</td></tr>`;
+      body += `<tr class="sec"><td colspan="8">${foldBtn(id, esc(r.section), pickedOf(sec).text, isOpen(id) || wanted(sec))}</td></tr>`;
       last = r.section;
     }
     if (!isOpen(id) && !wanted(sec)) continue;
     const st = STATUS[r.status] || STATUS.pre,
       open = S.pickOpen && r.keys.includes(S.pickOpen);
     body += `<tr class="pk${open ? ' on' : ''}" data-pos="${esc(r.pos)}" data-pk="${esc(r.keys[0] || '')}"><td class="r" style="font-weight:600">${r.pos}</td><td><div>${esc(r.name)}</div>${r.summary ? `<div class="sub">${esc(r.summary)}</div>` : ''}</td>
-      <td>${esc(r.marka || '—')}</td><td>${esc(r.vendor || '—')}</td><td class="r">${r.qty}</td><td><span class="pill ${st[1]}">${st[0]}</span></td><td class="r"><span class="chev">${open ? '▾' : '▸'}</span></td></tr>${open ? editor(r) : ''}`;
+      <td>${esc(r.marka || '—')}</td><td>${esc(r.vendor || '—')}</td><td class="r">${r.qty}</td><td><span class="pill ${st[1]}">${st[0]}</span></td><td>${dcBadges(r)}</td><td class="r"><span class="chev">${open ? '▾' : '▸'}</span></td></tr>${open ? editor(r) : ''}`;
   }
   return `<div class="ph"><div><h1>Подбор оборудования</h1><p>Марка, изготовитель и параметры принятого оборудования. Пустое поле — по расчёту (серым). В поле можно писать с единицами: «6 бар», «DN 25».</p></div>
     ${foldAll()}<button class="btn" id="bOl2"${!g.questionnaires ? ' disabled' : ''}>Опросные листы (${g.questionnaires || 0})…</button>
@@ -84,7 +85,7 @@ P.pick = () => {
       !(isOpen('eq') || wanted(rows))
         ? ''
         : rows.length
-          ? `<table style="min-width:900px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Наименование и техническая характеристика</th><th>Тип, марка</th><th>Изготовитель</th><th class="r">Кол.</th><th style="width:130px">Подбор</th><th style="width:30px"></th></tr></thead><tbody>${body}</tbody></table>`
+          ? `<table style="min-width:1040px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Наименование и техническая характеристика</th><th>Тип, марка</th><th>Изготовитель</th><th class="r">Кол.</th><th style="width:130px">Подбор</th><th style="width:150px">Документы</th><th style="width:30px"></th></tr></thead><tbody>${body}</tbody></table>`
           : '<p class="muted" style="padding:14px">Позиции появятся после сборки схемы.</p>'
     }</div>
     <div class="note" style="padding:0 14px 12px">Щелчок по строке — поля подбора. Значение записывается всем элементам позиции. Подобранное оборудование важнее расчёта: схема и спецификация пересобираются по нему.</div></section>`;
