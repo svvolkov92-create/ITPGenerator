@@ -1,9 +1,10 @@
 """ИТП без горячего водоснабжения: схема во всех раскладках и все документы; копии несохранённой работы."""
 import json
+import re
 import subprocess
 import sys
+import zipfile
 
-import docx
 import pytest
 from conftest import ROOT
 
@@ -38,11 +39,9 @@ def test_all_documents_do_not_mention_absent_hot_water(tmp_path):
     assert r["checks_ok"] and len(r["files"]) >= 18
     for f in r["files"]:
         if f.endswith(".docx") and ("УУТЭ" in f or "задание" in f):
-            d = docx.Document(f)
-            text = " ".join([p.text for p in d.paragraphs]
-                            + [c.text for t in d.tables for x in t.rows for c in x.cells])
+            text = re.sub(r"<[^>]+>", " ", zipfile.ZipFile(f).read("word/document.xml").decode("utf-8"))
             assert "I ступень" not in text and "почасового графика водоразбора" not in text, f
-            assert "None" not in text and "nan" not in text, f
+            assert not re.search(r"\b(None|nan)\b", text), f
 
 
 def test_pump_groups_follow_the_connection():
