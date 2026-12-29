@@ -31,7 +31,7 @@ jobs:
 
       - name: Модуль схемы (PyInstaller)
         run: |
-          pip install ezdxf pydantic numpy openpyxl pillow pypdf pyinstaller
+          pip install ezdxf pydantic "numpy<2.6" openpyxl pillow pypdf pyinstaller
           cd desktop
           pyinstaller itp-engine.spec --noconfirm --distpath ../dist-engine --workpath ../build-engine
 
