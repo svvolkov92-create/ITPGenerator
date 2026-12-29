@@ -198,7 +198,7 @@ def as_dict(sheet: Any, root: Path) -> dict:
         e = eq.get(t.key, {})
         items.append({"key": t.key, "kind": t.kind, "title": t.title, "pos": row.pos if row else None, "ready": t.ready,
                       "why": t.why, "params": t.params, "models": t.models, "marka": e.get("MARKA", ""),
-                      "vendor": e.get("ZAVOD", ""), "predv": e.get("PREDV", "")})
+                      "vendor": e.get("ZAVOD", ""), "predv": e.get("PREDV", ""), "done": e.get("PODTV", "")})
     return {"items": items, "sources": [{"name": f"Ридан {cat[k]['series']}", "source": cat[k]["source"],
                                          "url": cat[k]["url"], "count": len(cat[k]["models"])}
                                         for k in SERIES]}

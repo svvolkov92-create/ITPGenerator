@@ -186,7 +186,7 @@ const WZ_F = [
     ['tu.cut', 'Срезка графика', 'n', 0, '°C'],
     ['tu.brk', 'Точка излома', 'n', 1, '°C'],
     ['tu.qHeat', 'Нагрузка отопления по ТУ', 'n', 1, 'кВт'],
-    ['tu.qGvs', 'Нагрузка ГВС по ТУ', 'n', 1, 'кВт'],
+    ['tu.qGvs', 'Нагрузка ГВС по ТУ', 'n', 0, 'кВт'],
     [
       'tu.reqHeat',
       'Схема присоединения отопления',
@@ -202,6 +202,17 @@ const WZ_F = [
   ],
   null,
   [
+    [
+      'gvs.on',
+      'ГВС готовится в этом ИТП',
+      'sel',
+      1,
+      '',
+      [
+        [true, 'Да'],
+        [false, 'Нет — только отопление и вентиляция'],
+      ],
+    ],
     ['gvs.qmax', 'Нагрузка ГВС максимальная', 'n', 1, 'кВт'],
     ['gvs.qavg', 'Нагрузка ГВС средняя', 'n', 1, 'кВт'],
     ['gvs.circ', 'Теплопотери циркуляции', 'n', 0, 'кВт'],
@@ -220,6 +231,8 @@ const WZ_F = [
     ],
   ],
 ];
+/** Поля шага мастера: без ГВС вопросов о ней нет, а нагрузка ГВС по ТУ — не обязательна: о ней узнаём последним шагом. */
+const wzFields = (i, d) => (i === 3 && !d.gvs.on ? WZ_F[i].slice(0, 1) : WZ_F[i]);
 const WZ_C = [
   ['name', 'Наименование', 't'],
   ['type', 'Тип', 'sel', Object.keys(MAP.type)],
@@ -279,7 +292,7 @@ function wzDraw() {
       .join('')}
     <p class="sub">Остальное у контура (схема присоединения, резервирование ТО и насосов, Pдоп) — на шаге «Контуры». Трубопроводы — Т1n/Т2n по номеру контура.</p>`;
   } else {
-    body = WZ_F[i]
+    body = wzFields(i, d)
       .map(f => {
         const hp = HINTS[f[0].replace(/\.\d$/, '')],
           e = er[f[0]];
@@ -359,6 +372,13 @@ function wzDraw() {
       wzDraw();
     };
   });
+  const on = q('[data-w="gvs.on"]');
+  if (on)
+    on.onchange = () => {
+      wzRead();
+      w.err = {};
+      wzDraw();
+    };
   b.onkeydown = e => {
     if (e.key === 'Enter' && e.target.matches('input')) {
       e.preventDefault();
@@ -383,7 +403,7 @@ function wzRead() {
   };
   m.querySelectorAll('[data-w]').forEach(el => {
     const p = el.dataset.w;
-    if (el.tagName === 'SELECT') setPathOn(d, p, p === 'gvs.zones' ? +el.value : el.value);
+    if (el.tagName === 'SELECT') setPathOn(d, p, p === 'gvs.zones' ? +el.value : p === 'gvs.on' ? el.value === 'true' : el.value);
     else if (el.dataset.u !== undefined) num1(el, v => setPathOn(d, p, v), p);
     else setPathOn(d, p, el.value.trim());
   });
@@ -415,14 +435,14 @@ function wzCheck() {
       if (Number.isFinite(c.q) && c.q <= 0) er[`circuits.${k}.q`] = 'нагрузка больше нуля';
       if (Number.isFinite(c.t1) && Number.isFinite(c.t2) && c.t1 <= c.t2) er[`circuits.${k}.t2`] = 'температура обратной ниже подачи';
     });
-  } else for (const f of WZ_F[i]) if (f[3]) need(f[0]);
+  } else for (const f of wzFields(i, d)) if (f[3]) need(f[0]);
   const t = d.tu;
   if (i === 1) {
     if (t.p1[0] > 2.5) er['tu.p1.0'] = 'Больше 2,5 МПа — проверьте единицы: можно писать «7 кгс/см²»';
     if (t.p1[0] && t.p2[0] && t.p1[0] <= t.p2[0]) er['tu.p2.0'] = 'P2 должно быть меньше P1';
     if (t.tau1 && t.tau2 && t.tau1 <= t.tau2) er['tu.tau2'] = 'τ2 должна быть ниже τ1';
   }
-  if (i === 3 && d.gvs.qavg > d.gvs.qmax) er['gvs.qavg'] = 'Средняя нагрузка больше максимальной';
+  if (i === 3 && d.gvs.on && d.gvs.qavg > d.gvs.qmax) er['gvs.qavg'] = 'Средняя нагрузка больше максимальной';
   return !Object.keys(er).length;
 }
 function wzFinish() {

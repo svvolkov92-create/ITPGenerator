@@ -236,10 +236,6 @@ const HY_TAB = {
           : '<p class="muted" style="padding:12px 16px;margin:0">Нужны давления P1 и P2 по ТУ и длины труб.</p>'
       }</section>${circ ? `<div class="rgrid">${circ}</div>` : ''}`;
   },
-  c() {
-    const L = S.gen.press?.checks || [];
-    return `<section class="card">${L.map(c => `<div class="chk"><span class="lvl ${c.level}">${{e: 'Ошибка', w: 'Внимание', o: 'Выполнено'}[c.level]}</span><div><b style="font-weight:500">${esc(c.title)}</b><p>${esc(c.text)}</p>${fixList(c)}</div><span></span></div>`).join('')}</section>`;
-  },
 };
 P.pipes = () => {
   const ok = S.gen.state === 'ok',
@@ -281,14 +277,13 @@ P.pipes = () => {
       ['u', 'Участки', t.rows.length],
       ['t', 'Переходы', (p?.reducers || []).reduce((a, x) => a + x.down + x.up, 0)],
       ['b', 'Увязка', ''],
-      ['c', 'Проверки', bad],
     ];
   return `<div class="ph" style="align-items:center"><div>${title}</div><span style="flex:1"></span><div class="seg" role="group" aria-label="Режим">${Object.entries(
     HY_REG,
   )
     .map(([k, n]) => seg(`data-hyreg="${k}"`, h.r === k, p && Object.keys(p.states).length && !has(k), n))
     .join('')}</div>${nets}</div>
-  ${hint}${kp}<div class="tabs hyt" role="tablist">${tabs.map(([k, n, c]) => `<button role="tab" aria-selected="${h.tab === k}" class="${h.tab === k ? 'on' : ''}" data-hytab="${k}">${n}${c ? ` <small>${c}</small>` : ''}</button>`).join('')}</div>${HY_TAB[h.tab]()}`;
+  ${hint}${kp}<div class="tabs hyt" role="tablist">${tabs.map(([k, n, c]) => `<button role="tab" aria-selected="${h.tab === k}" class="${h.tab === k ? 'on' : ''}" data-hytab="${k}">${n}${c ? ` <small>${c}</small>` : ''}</button>`).join('')}<span style="flex:1"></span><button class="link" data-vfgo="Гидравлика">Замечаний: ${bad}</button></div>${HY_TAB[h.tab]()}`;
 };
 function showRun(key) {
   const p = S.gen.pipes?.rows.find(x => x.key === key),
@@ -378,7 +373,6 @@ function bindPipes(pg) {
       touch(true, e.value ? `DN участка: ${e.value}` : 'DN участка — автоматически');
     };
   });
-  bindFixes(pg);
   pg.querySelectorAll('[data-plr]').forEach(r => {
     r.onclick = () => showRun(r.dataset.plr);
   });
@@ -406,9 +400,6 @@ function bindPage08(pg) {
   });
   pg.querySelectorAll('[data-release]').forEach(b => {
     b.onclick = doRelease;
-  });
-  pg.querySelectorAll('[data-act8="save"]').forEach(b => {
-    b.onclick = () => saveProject(false);
   });
   pg.querySelectorAll('[data-vcmp]').forEach(b => {
     b.onclick = () => compareVersion(+b.dataset.vcmp);
@@ -519,29 +510,16 @@ P.regimes = () => {
     <div class="note" style="padding:0 16px 12px">Δp доп = z·(P1 − Pнас), давления абсолютные. z серым — допущение ${fmt(D().cfg.cavZ, 2)} до подбора клапана; впишите паспортное.</div>`
       : '<p class="muted" style="padding:0 16px 12px">Нужны давления P1 и P2 по ТУ.</p>'
   }</section>`;
-  // расходомер
+  // расходомер: здесь только проверка, прибор принимается в «Подборе»
   const m = a.meter,
-    cur = +(D().equipment['INLET.fe1']?.DN || 0),
-    sel = S.metDn || cur || m.pick || m.dn_speed,
-    md = m.meters.find(x => x.dn === +sel) || m.meters[0];
+    cur = +(D().equipment['INLET.fe1']?.DN || 0);
   const met = `<section class="card"><h2>Расходомер узла учёта <small>${cur ? `принят DN ${cur}` : 'DN не принят'}</small></h2><div class="rgrid"><div class="cb">
     ${fld('DN по скорости не более 2 м/с', calcOut(m.dn_speed ?? '—', ''), 'pre', 'прежняя оценка, без проверки летнего расхода')}
     ${fld('DN по диапазону режимов', calcOut(m.pick ?? 'нет', ''), 'calc', 'покрывает все режимы, скорость до 3 м/с')}
-    ${fld(
-      'Прибор',
-      `<select id="metDn">${opt2(
-        m.meters.map(x => [x.dn, `DN ${x.dn}${x.ok ? '' : ' — не покрывает'}`]),
-        md.dn,
-      )}</select>`,
-    )}
-    ${fld('Gmin прибора', `<input data-met="gmin" value="${md.src === 'pick' ? plain(md.gmin, 3) : ''}" placeholder="${plain(md.gmin, 2)}"><span class="u">м³/ч</span>`, md.src, md.src === 'pick' ? 'по паспорту' : 'серым — допущение, впишите паспортное')}
-    ${fld('Gmax прибора', `<input data-met="gmax" value="${md.src === 'pick' ? plain(md.gmax, 3) : ''}" placeholder="${plain(md.gmax, 1)}"><span class="u">м³/ч</span>`, md.src)}
-    ${fld('Скорость при наибольшем расходе', calcOut(fmt(md.v, 2), 'м/с'), 'calc')}
-    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm pri" data-metset="${md.dn}"${off}${cur === md.dn ? ' disabled' : ''}>Принять DN ${md.dn} на Т1 и Т2</button>${md.src === 'pick' ? `<button class="btn sm" data-metclr="${md.dn}"${off}>Убрать паспортные</button>` : ''}</div></div>
+    <div style="margin-top:10px"><button class="btn sm" data-go="pick">${cur ? 'Изменить' : 'Принять'} в «Подборе»</button></div></div>
     <div class="rch">${m.svg}</div></div>
     <div class="banner ${m.ok ? 'o' : 'w'}" style="margin:0 16px 12px"><span>${esc(m.text)}</span></div>${m.notes.map(n => `<p class="note" style="padding:0 16px 8px;margin:0">${esc(n)}</p>`).join('')}</section>`;
-  if (Object.keys(S.gen.press?.states || {}).length)
-    return `${head}<div class="banner n"><b>Давление по элементам</b><span>Теперь на шаге «Гидравлика»: по каждому участку и во всех режимах.</span><button class="btn sm" data-go="pipes">Открыть</button></div>${gvs}${met}${cav}`;
+  if (Object.keys(S.gen.press?.states || {}).length) return `${head}${gvs}${met}${cav}`;
   return `${head}<section class="card"><div class="bar"><b style="font-weight:600">Давление от ввода до выхода</b><span style="flex:1"></span>
       ${ids.length ? `<select class="inp" id="pzId" style="width:auto">${opt2(ids, S.pzId)}</select><div class="tabs">${regs.map(x => `<button class="${x.regime === S.pzReg ? 'on' : ''}" data-pzr="${x.regime}">${esc(x.regime_name)}</button>`).join('')}</div>` : ''}</div>${pz}</section>
     ${gvs}${met}${cav}`;

@@ -11,12 +11,92 @@ function toast(msg, ms = 3200) {
   }, ms);
 }
 const FILTER = [{name: 'Проект ИТП-Конструктора', extensions: ['itp']}];
-async function confirmDiscard() {
-  if (!S.dirty) return true;
-  const msg = 'В проекте есть несохранённые изменения. Продолжить без сохранения?';
-  return TAURI
-    ? await TAURI.dialog.ask(msg, {title: 'ИТП-Конструктор', kind: 'warning', okLabel: 'Продолжить', cancelLabel: 'Отмена'})
-    : true;
+/** Несохранённая работа: сохранить, бросить или вернуться. true — можно продолжать. */
+function confirmDiscard() {
+  if (!S.dirty) return Promise.resolve(true);
+  return new Promise(done => {
+    const b = modal(`<div class="mh"><h2>Сохранить изменения?</h2></div>
+      <div class="mb"><p style="margin:0">В проекте «${esc(D().project.code || 'без шифра')}» есть несохранённые изменения. Без сохранения они пропадут.</p></div>
+      <div class="mf"><button class="btn" data-cd="drop">Не сохранять</button><span style="flex:1"></span><button class="btn" data-cd="">Отмена</button><button class="btn pri" data-cd="save">Сохранить</button></div>`);
+    const end = ok => {
+      watch.disconnect();
+      done(ok);
+    };
+    // окно закрыли по Esc или щелчком мимо — это «Отмена»
+    const watch = new MutationObserver(() => $('#modal').hidden && end(false));
+    watch.observe($('#modal'), {attributes: true, attributeFilter: ['hidden']});
+    b.querySelectorAll('[data-cd]').forEach(x => {
+      x.onclick = async () => {
+        watch.disconnect();
+        const k = x.dataset.cd;
+        closeModal();
+        end(k === 'save' ? await saveProject(false) : k === 'drop');
+      };
+    });
+    b.querySelector('[data-cd="save"]').focus();
+  });
+}
+
+/* ---------- копия на случай сбоя ---------- */
+const DRAFT = {id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, sig: '', busy: false};
+const DRAFT_MS = 10000;
+/** Копия несохранённой работы: отдельно от файла инженера, раз в 10 секунд и только если что-то изменилось. */
+async function draftTick() {
+  if (DRAFT.busy) return;
+  const sig = S.dirty ? JSON.stringify(D()) : '';
+  if (sig === DRAFT.sig) return;
+  DRAFT.busy = true;
+  try {
+    if (sig) await call('draft_put', {draft: DRAFT.id, project: D(), path: S.path || ''});
+    else await call('draft_drop', {draft: DRAFT.id});
+    DRAFT.sig = sig;
+    DRAFT.err = '';
+  } catch (e) {
+    if (DRAFT.err !== e.message) toast('Копия на случай сбоя не записана: ' + e.message, 7000); // один раз на причину
+    DRAFT.err = e.message;
+  } finally {
+    DRAFT.busy = false;
+  }
+}
+/** При запуске: предложить работу, которую прошлый запуск не успел сохранить. */
+async function draftOffer() {
+  const L = (await call('draft_list')).items;
+  if (!L.length) return;
+  const b = modal(
+    `<div class="mh"><h2>Есть несохранённая работа</h2><button class="x" data-mx aria-label="Закрыть">×</button></div>
+    <div class="mb"><p class="sub" style="margin-top:0">Прошлый раз программа закрылась, не сохранив изменения. Копия снята автоматически, файл проекта не тронут.</p>
+    ${L.map(
+      (x, i) => `<div class="tpr"><div><b>${esc(x.code || 'без шифра')}${x.name ? ` · ${esc(x.name)}` : ''}</b>
+      <div class="sub">${esc(new Date(x.at * 1000).toLocaleString('ru-RU'))} · ${esc(x.path || 'в файл не сохранялся')}${x.newer ? ' · <span class="bad">файл проекта новее копии</span>' : ''}</div></div>
+      <button class="btn sm pri" data-dr="${i}">Восстановить</button><button class="link" data-drx="${i}">Удалить копию</button></div>`,
+    ).join('')}</div>
+    <div class="mf"><span class="sub">Если закрыть окно, копии останутся до следующего запуска.</span><span style="flex:1"></span><button class="btn" data-mx>Позже</button></div>`,
+    true,
+  );
+  b.querySelectorAll('[data-dr]').forEach(q => {
+    q.onclick = async () => {
+      const x = L[+q.dataset.dr];
+      try {
+        const r = await call('draft_load', {draft: x.id});
+        closeModal();
+        startProject(r.project, true, 'home');
+        S.path = r.path || null;
+        await draftTick(); // сначала своя копия, потом удаляем прежнюю
+        if (DRAFT.sig) await call('draft_drop', {draft: x.id});
+        renderChrome();
+        toast('Работа восстановлена. Сохраните проект — Ctrl+S', 6000);
+      } catch (e) {
+        toast('Не восстановлено: ' + e.message, 7000);
+      }
+    };
+  });
+  b.querySelectorAll('[data-drx]').forEach(q => {
+    q.onclick = async () => {
+      await call('draft_drop', {draft: L[+q.dataset.drx].id}).catch(e => toast(e.message, 6000));
+      closeModal();
+      draftOffer();
+    };
+  });
 }
 async function saveProject(as = false) {
   let path = S.path;
@@ -279,6 +359,7 @@ async function doQuestionnaires() {
 
 /* ---------- навигация и окно ---------- */
 function go(step) {
+  if (step === 'check') step = 'verify'; // до 0.30 замечаний было два списка
   if (step === 'ready') step = 'docs'; // до 0.16 готовность была отдельным шагом: адреса и ссылки прежние
   if (step !== S.step) S.nav = {}; // раскрытые вручную этапы меню — до перехода
   if (!P[step]) step = 'object';
@@ -445,7 +526,7 @@ document.addEventListener('keydown', e => {
 $('#bWin').onclick = openSchemeWindow;
 $('#bUndo').onclick = undo;
 $('#bRedo').onclick = redo;
-$('#hRv').onclick = () => go('check');
+$('#hRv').onclick = () => go('verify');
 $('#page').addEventListener('paste', onPaste);
 bindSmartInputs($('#page'));
 applyUi();
@@ -490,6 +571,8 @@ if (TAURI?.window?.getCurrentWindow) {
       ev.preventDefault();
       return;
     }
+    clearInterval(DRAFT.timer);
+    await call('draft_drop', {draft: DRAFT.id}).catch(() => {}); // копия не удалилась — её предложат при запуске
     const sw = await TAURI.webviewWindow.WebviewWindow.getByLabel('scheme'); // окно схемы без главного не нужно
     if (sw) await sw.destroy();
   });

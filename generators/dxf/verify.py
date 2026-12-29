@@ -48,9 +48,7 @@ def _hx(sheet: Any, root: Path) -> list[Param]:
             v = max(cur["v_heat"], cur["v_cold"])
             out.append(Param(f"{key}:v", *at, "Скорость в патрубках", f"{f(v, 1)} м/с", f"не более {f(v_max, 1)} м/с",
                              OK if v <= v_max else BAD, "", "pick", pos))
-        out.append(Param(f"{key}:marka", *at, "Марка", x["marka"], "расчёт изготовителя", CHECK if x["predv"] else OK,
-                         "подбор предварительный: потери давления и площадь подтвердить опросным листом"
-                         if x["predv"] else "", "pick", pos))
+        out.append(Param(f"{key}:marka", *at, "Марка", x["marka"], "", OK, x["done"], "pick", pos))
     return out
 
 
@@ -86,8 +84,7 @@ def _pumps(sheet: Any, root: Path) -> list[Param]:
                     "корпус — нержавеющая сталь, бронза или латунь: уточнить исполнение"
                 out.append(Param(f"{key}:body", group, title, "Корпус для горячей воды", x["marka"],
                                  "стойкий к коррозии", CHECK, hot, "pick", pos))
-        out.append(Param(f"{key}:marka", group, title, "Марка", x["marka"], "подтверждение изготовителя",
-                         CHECK if x["predv"] else OK, "подбор предварительный" if x["predv"] else "", "pick", pos))
+        out.append(Param(f"{key}:marka", group, title, "Марка", x["marka"], "", OK, x["done"], "pick", pos))
     return out
 
 
@@ -114,8 +111,7 @@ def _valves(sheet: Any, root: Path) -> list[Param]:
             out.append(Param(f"{key}:flow", group, title, "Пропускная способность", "—", "не меньше расчётной", CHECK,
                              "диаметр седла и коэффициент расхода — из паспорта, в открытом каталоге их нет", "pick",
                              pos))
-        out.append(Param(f"{key}:marka", group, title, "Марка", t["marka"], "подтверждение изготовителя",
-                         CHECK if t["predv"] else OK, "подбор предварительный" if t["predv"] else "", "pick", pos))
+        out.append(Param(f"{key}:marka", group, title, "Марка", t["marka"], "", OK, t["done"], "pick", pos))
     for c in sheet.analysis.cavitation:
         sure = c.z_src == "pick"
         out.append(Param(f"{c.key}:cav", group, c.title, f"Кавитация, {c.regime}", f"{f(c.dp, 0)} кПа",
@@ -177,17 +173,33 @@ def _hydraulics(sheet: Any) -> list[Param]:
                   LEVEL[c.level], c.text, "pipes") for c in checks]
 
 
+def _confirmed(sheet: Any) -> list[Param]:
+    """Подбор по каталогу до ответа изготовителей — одной строкой на все позиции."""
+    rows = [r for r in sheet.spec if any(sheet.model.equipment.get(k, {}).get("PREDV") for k in r.keys)]
+    if not rows:
+        return []
+    wait = [str(r.pos) for r in rows if r.status == "pre"]
+    return [Param("confirm", "Подтверждение изготовителей", "Подбор по каталогу", "Ответы на опросные листы",
+                  f"{len(rows) - len(wait)} из {len(rows)}", "все позиции", CHECK if wait else OK,
+                  f"ждут ответа поз. {', '.join(wait)}" if wait else "", "pick")]
+
+
 def _elements(sheet: Any, seen: set[str]) -> list[Param]:
-    """Предупреждения расчёта по элементам, которых ещё нет в списке."""
+    """Предупреждения расчёта, которых ещё нет в списке: по элементам, контурам и зонам."""
     out: list[Param] = []
     names = {k: r.name for r in sheet.spec for k in r.keys}
+    own: set[tuple[str, str]] = set()
     for i in sheet.d.inserts:
         ec, key = i.meta.get("calc"), i.meta.get("key") or ""
         for w in ec.warnings if ec else []:
-            if w not in seen:
-                seen.add(w)
-                out.append(Param(f"{key}:{w[:40]}", "Расчёт элементов", names.get(key, key), "Замечание расчёта",
+            if w not in seen and (key, w) not in own:
+                own.add((key, w))
+                out.append(Param(f"{key}:{w[:60]}", "Расчёт элементов", names.get(key, key), "Замечание расчёта",
                                  "", "", CHECK, w, "calc", i.attrs.get("POS", "")))
+    known = seen | {w for _, w in own}
+    for w in sheet.hydro.all_warnings():
+        if w not in known:
+            out.append(Param(f"calc:{w[:60]}", "Расчёт элементов", "", "Замечание расчёта", "", "", CHECK, w, "calc"))
     return out
 
 
@@ -225,7 +237,7 @@ def _assumed(sheet: Any) -> list[Param]:
 
 
 def params(sheet: Any, root: Path) -> list[Param]:
-    out = [*_hx(sheet, root), *_pumps(sheet, root), *_valves(sheet, root), *_fittings(sheet, root)]
+    out = [*_confirmed(sheet), *_hx(sheet, root), *_pumps(sheet, root), *_valves(sheet, root), *_fittings(sheet, root)]
     if sheet.pipes:
         out += _metering(sheet, root)
     out += [*_hydraulics(sheet), *_room(sheet)]

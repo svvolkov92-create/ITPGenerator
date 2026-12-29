@@ -104,7 +104,8 @@ def test_neighbour_runs_meet_at_the_same_height(sheet):
             for n, at in ((p.run.a, p.xyz[0]), (p.run.b, p.xyz[-1])):
                 ends.setdefault(n, []).append(at)
     joints = [v for v in ends.values() if len(v) > 1]
-    assert joints
+    if not joints:                          # один контур без ГВС: труба идёт от ввода к нему без ответвлений
+        assert len(sheet.hydro.circ) + len(sheet.hydro.zones) == 1
     for v in joints:
         assert max(math.dist(v[0], q) for q in v) < 0.02
 

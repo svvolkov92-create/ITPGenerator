@@ -136,6 +136,7 @@ const EXAMPLE = () => ({
     },
   ],
   gvs: {
+    on: true,
     qmax: 380,
     qavg: 140,
     th: 65,
@@ -207,7 +208,7 @@ const MODE_DEF = {
   object: 'split',
   circuits: 'split',
   gvs: 'split',
-  check: 'data',
+  verify: 'data',
   scheme: 'split',
   calc: 'split',
   regimes: 'data',
@@ -230,8 +231,6 @@ const S = {
   modeBy: {},
   zoom: 1,
   circuit: null,
-  specTab: 'spec',
-  specFilter: 'all',
   gen: {
     state: 'start',
     svg: '',
@@ -269,7 +268,6 @@ const S = {
   chg: null,
   nav: {},
   help: {},
-  doneOpen: false,
   relSel: null,
 };
 const D = () => S.d;
@@ -281,7 +279,6 @@ const STEPS = [
   ['object', 'Объект и ТУ'],
   ['circuits', 'Контуры'],
   ['gvs', 'ГВС и ХВС'],
-  ['check', 'Проверки'],
   ['g', 'Решения и расчёт'],
   ['scheme', 'Схема'],
   ['calc', 'Расчёт'],
@@ -289,9 +286,9 @@ const STEPS = [
   ['pick', 'Подбор'],
   ['room', 'Помещение'],
   ['pipes', 'Гидравлика'],
-  ['verify', 'Проверка параметров'],
   ['eqdocs', 'Документы'],
-  ['g', 'Выпуск'],
+  ['g', 'Проверка и выпуск'],
+  ['verify', 'Проверки'],
   ['docs', 'Выпуск'],
 ];
 
@@ -313,7 +310,7 @@ function decisions() {
     : rho >= 0.2 && rho <= 1
       ? 'Двухступенчатая смешанная (M21)'
       : 'Одноступенчатая (M20)';
-  return [
+  const list = [
     {
       k: 'scheme.heating',
       r: 'R-TU-01',
@@ -347,6 +344,7 @@ function decisions() {
       opts: null,
     },
   ];
+  return hasGvs() ? list : list.filter(x => x.k !== 'scheme.gvs');
 }
 const decided = k => {
   const x = decisions().find(z => z.k === k);
@@ -359,6 +357,7 @@ function connOf(c) {
   return v.includes('M11') ? 'dependent' : v.includes('M12') ? 'direct' : 'independent';
 }
 function templateId() {
+  if (!hasGvs()) return 'IND_HEAT';
   return decided('scheme.gvs').includes('M21') ? 'IND_GVS2M' : 'IND_GVS1';
 }
 function toModel() {
@@ -387,7 +386,7 @@ function toModel() {
         break_t_out: d.tu.brkT,
         table: d.tu.table,
       },
-      required_scheme: {heating: d.tu.reqHeat || null, gvs: d.tu.reqGvs || null},
+      required_scheme: {heating: d.tu.reqHeat || null, gvs: (hasGvs() && d.tu.reqGvs) || null},
       rdd: !!d.tu.rdd,
       p1: d.tu.p1[0],
       p2: d.tu.p2[0],
@@ -419,21 +418,23 @@ function toModel() {
       volume_l: c.v,
       p_allow_mpa: c.pa || null,
     })),
-    gvs: {
-      q_max_kw: d.gvs.qmax,
-      q_avg_kw: d.gvs.qavg,
-      t_hot: d.gvs.th,
-      t_cold_winter: d.gvs.tcw,
-      t_cold_summer: d.gvs.tcs,
-      circ_pump_redundancy: MAP.pump[d.gvs.circPump],
-      q_circ_kw: d.gvs.circ,
-      q_includes_circ: !!d.gvs.inclCirc,
-      h_cold_m: d.gvs.hcw,
-      h_cold_max_m: d.gvs.hcwMax || null,
-      h_required_m: d.gvs.hreq,
-      dp_circ_kpa: d.gvs.dpCirc ?? null,
-      zone2: d.gvs.zones === 2 ? zone2Model(d.gvs.z2) : null,
-    },
+    gvs: !hasGvs()
+      ? null
+      : {
+          q_max_kw: d.gvs.qmax,
+          q_avg_kw: d.gvs.qavg,
+          t_hot: d.gvs.th,
+          t_cold_winter: d.gvs.tcw,
+          t_cold_summer: d.gvs.tcs,
+          circ_pump_redundancy: MAP.pump[d.gvs.circPump],
+          q_circ_kw: d.gvs.circ,
+          q_includes_circ: !!d.gvs.inclCirc,
+          h_cold_m: d.gvs.hcw,
+          h_cold_max_m: d.gvs.hcwMax || null,
+          h_required_m: d.gvs.hreq,
+          dp_circ_kpa: d.gvs.dpCirc ?? null,
+          zone2: d.gvs.zones === 2 ? zone2Model(d.gvs.z2) : null,
+        },
     scheme: {
       template: templateId(),
       sheet_format: d.sheet.format === 'авто' ? 'auto' : d.sheet.format,
@@ -510,4 +511,6 @@ function zone2Model(z) {
     ext_g_m3h: z.booster === 'external' ? z.extG : null,
   };
 }
-const gvsQ = () => D().gvs.qmax + (D().gvs.zones === 2 ? D().gvs.z2.qmax : 0);
+/** Есть ли в ИТП горячее водоснабжение; в файлах до 0.30 признака нет — было всегда. */
+const hasGvs = () => D().gvs.on !== false;
+const gvsQ = () => (!hasGvs() ? 0 : D().gvs.qmax + (D().gvs.zones === 2 ? D().gvs.z2.qmax : 0));

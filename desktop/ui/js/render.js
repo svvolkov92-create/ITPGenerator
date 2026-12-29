@@ -7,10 +7,8 @@ function renderChrome() {
     g = S.gen,
     d = D(),
     cn = cnt(calcNotes());
-  const bad7 = g.state === 'ok' ? g.checks.filter(x => !x.ok).length : 0;
   const rvN = rvOpen().length;
   const badge = {
-    check: c.e + bad7 ? ['e', c.e + bad7] : c.w + cn.w ? ['w', c.w + cn.w] : rvN ? ['w', rvN] : null,
     pick: g.state === 'ok' && g.questionnaires ? ['i', g.questionnaires] : null,
   };
   const fi = (S.fi = fieldIssues()),
@@ -18,13 +16,12 @@ function renderChrome() {
       Object.keys(fi).some(
         p =>
           fi[p].some(x => x[0] === 'e') &&
-          (k === 'circuits' ? p.startsWith('circuits.') : k === 'gvs' ? p.startsWith('gvs.') : /^(project|tu|sheet)\./.test(p)),
+          (k === 'circuits' ? p.startsWith('circuits.') : k === 'gvs' ? p.startsWith('gvs.') : /^(project|tu)\./.test(p)),
       );
   const done = {
     object: stepProgress('object') === 1 && !stepErr('object'),
     circuits: stepProgress('circuits') === 1 && !stepErr('circuits'),
     gvs: stepProgress('gvs') === 1 && !stepErr('gvs'),
-    check: !(c.e + bad7 + c.w + cn.w + rvN) && g.state === 'ok',
     scheme: g.state === 'ok',
     calc: g.state === 'ok' && !cn.w,
     pick: stepProgress('pick') === 1,
@@ -143,11 +140,7 @@ function renderPage() {
   foldHelp(pg);
   bindPage();
   if (fk) pg.querySelector(fk)?.focus({preventScroll: true});
-  if (S.step === 'docs' && S.hlPos) {
-    $('#hlRow')?.scrollIntoView({block: 'center'});
-    S.hlPos = null;
-  }
-  if (S.step === 'check' && S.hlRv) {
+  if (S.step === 'verify' && S.hlRv) {
     pg.querySelector(`[data-rvgo="${S.hlRv}"]`)?.closest('.chk')?.classList.add('flash');
     S.hlRv = null;
   }
@@ -205,7 +198,7 @@ function bindPage() {
   pg.querySelectorAll('[data-b]').forEach(e => {
     e.onchange = () => {
       setPath(e.dataset.b, !!e.value);
-      touch();
+      touch(e.dataset.b === 'gvs.on');
     };
   });
   pg.querySelectorAll('[data-n]').forEach(e => {
@@ -465,17 +458,5 @@ function bindPage() {
   });
   pg.querySelectorAll('[data-win]').forEach(b => {
     b.onclick = openSchemeWindow;
-  });
-  pg.querySelectorAll('[data-f]').forEach(b => {
-    b.onclick = () => {
-      S.specFilter = b.dataset.f;
-      renderPage();
-    };
-  });
-  pg.querySelectorAll('[data-tab]').forEach(b => {
-    b.onclick = () => {
-      S.specTab = b.dataset.tab;
-      renderPage();
-    };
   });
 }

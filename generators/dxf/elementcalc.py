@@ -408,8 +408,8 @@ def _rdd(c: Ctx) -> None:
                 f"наибольший по режимам: Р1 {f(h.g_net_p1, 2)}, излом {f(h.g_net_p2, 2)} т/ч")]
     kvs = None
     rows.append(Row("Уставка перепада", f"{f(h.rdd_set, 0)} кПа", "pre",
-                    f"наибольшая по контурам и ГВС (и летом) сумма потерь на клапане и остальном участке "
-                    f"{f(h.dp_need, 0)} кПа, округлено до 5"))
+                    f"наибольшая по контурам{' и ГВС (и летом)' if h.zones else ''} сумма потерь на клапане и "
+                    f"остальном участке {f(h.dp_need, 0)} кПа, округлено до 5"))
     if h.p1_min is not None and h.p2_max is not None:
         avail = (h.p1_min - h.p2_max) * 1000
         rows.append(Row("Располагаемый напор наименьший", f"{f(avail, 0)} кПа", "tu",
@@ -626,7 +626,9 @@ def _controller(c: Ctx) -> None:
     h, e = c.h, c.e
     e.kind, e.always_ask = "auto", True
     n_reg = len(h.circ) + len(h.zones)
-    n_pumps = len(h.circ) + len(h.zones) + 1 + sum(1 for z in h.zones.values() if z.booster == "itp")
+    conn = [x.c.connection for x in h.circ.values()]    # прямое присоединение — без насоса, без ТО — без подпитки
+    n_pumps = (sum(x != "direct" for x in conn) + ("independent" in conn) + len(h.zones)
+               + sum(1 for z in h.zones.values() if z.booster == "itp"))
     e.groups.append(("Состав", [Row("Контуров регулирования", str(n_reg), "calc", "контуры отопления + зоны ГВС"),
                                 Row("Насосных групп", str(n_pumps), "calc",
                                     "контуры, циркуляция ГВС, подпитка, повысительные ГВС в ИТП")]))
@@ -690,7 +692,7 @@ def element_calc(ins: InsertP, h: Hydro, title: str) -> ElementCalc:
     (_pressure_gauge if pressure else BLOCKS.get(ins.block, _fitting))(c)
     e = c.e
     # статус
-    if c.marka and eq.get("PREDV"):         # подбор по каталогу: до ответа производителя — предварительный
+    if c.marka and eq.get("PREDV") and not eq.get("PODTV"):     # до ответа производителя — предварительный
         e.status, e.preselected = "pre", True
     elif c.marka:
         e.status = "ok"

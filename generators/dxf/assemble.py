@@ -755,7 +755,9 @@ def _place_automation(sheet: Sheet, mains: dict) -> None:
             low = min(r.y0 for k, r in sheet.module_boxes.items() if k in ("INLET", "MU"))
             y_ctl = math.floor((low - (0 if numbered else 24)) / grid) * grid
             left = snap_up(sheet.d.bounds(man).x0, 1)
-            right = min(x for x, _ in (p.points[0] for p in sheet.d.polys if p.meta.get("riser"))) - (
+            risers = [p.points[0][0] for p in sheet.d.polys if p.meta.get("riser")]
+            # один контур без ГВС: стояков нет, граница — сам контур
+            right = min(risers or [heat[0].x0 if heat else box.x1]) - (
                 sheet.layout["riser_step"] if "MU" in sheet.module_boxes else 0.0)
             x = snap_up(right - 60, grid)
             sheet.side = Rect(left, y_ctl - 1000, right - 4, y_ctl - (8 if numbered else 18))

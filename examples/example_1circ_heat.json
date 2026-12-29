@@ -1,0 +1,109 @@
+{
+ "_note": "Условный пример по Приложению А ТЗ. Числа и DN условные, марки оборудования не указаны (подбор — модуль 4).",
+ "project": {
+  "code": "00.00.05-ИТП",
+  "object": "Склад (пример, без горячей воды)",
+  "city": "Хабаровск",
+  "stage": "Р"
+ },
+ "version": "черновик 1",
+ "tech_conditions": {
+  "network_curve": {
+   "t_out_design": -29,
+   "tau1": 130,
+   "tau2": 70,
+   "cutoff": 110,
+   "break_point": 70,
+   "table": [
+    [
+     -29,
+     110,
+     59
+    ],
+    [
+     0,
+     82,
+     46
+    ],
+    [
+     8,
+     70,
+     41
+    ]
+   ]
+  },
+  "required_scheme": {
+   "heating": "independent",
+   "gvs": null
+  },
+  "rdd": true,
+  "p1": 0.7,
+  "p2": 0.5,
+  "pst": 0.4
+ },
+ "circuits": [
+  {
+   "id": "C1",
+   "type": "heating",
+   "name": "Отопление жилой части",
+   "pipes": [
+    "Т11",
+    "Т21"
+   ],
+   "q_kw": 450,
+   "t_supply": 80,
+   "t_return": 60,
+   "dp_system_kpa": 25,
+   "h_top_m": 48,
+   "volume_l": 4500,
+   "connection": "auto",
+   "hx_redundancy": "1x100",
+   "pump_redundancy": "1+1"
+  }
+ ],
+ "gvs": null,
+ "scheme": {
+  "template": "IND_HEAT"
+ },
+ "makeup_pump_redundancy": "1+1",
+ "equipment_defaults": {
+  "ITP_KRAN_SHAR": {
+   "PN": "16"
+  },
+  "ITP_ZADVIZHKA": {
+   "PN": "16"
+  },
+  "ITP_FILTR": {
+   "PN": "16"
+  },
+  "ITP_GRYAZEVIK": {
+   "PN": "16"
+  },
+  "ITP_KLAPAN_OBR": {
+   "PN": "16"
+  },
+  "ITP_VSTAVKA": {
+   "PN": "16"
+  },
+  "ITP_KLAPAN_REG_M": {
+   "PN": "16"
+  },
+  "ITP_KLAPAN_EM": {
+   "PN": "16"
+  },
+  "ITP_MANOMETR": {
+   "DIAP": "0–1,6 МПа"
+  },
+  "ITP_TERMOMETR": {
+   "DIAP": "0–160 °C"
+  }
+ },
+ "equipment": {},
+ "results": {
+  "_note": "Заглушка вместо расчётного ядра: значения условные.",
+  "GVS": {
+   "q_stage1_kw": 170,
+   "q_stage2_kw": 210
+  }
+ }
+}

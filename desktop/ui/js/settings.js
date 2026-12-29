@@ -452,6 +452,8 @@ async function boot() {
     toast('Настройки мастерской не загружены: ' + e.message, 6000);
   }
   runGen();
+  DRAFT.timer = setInterval(draftTick, DRAFT_MS);
+  draftOffer().catch(e => toast('Копии прошлой работы не прочитаны: ' + e.message, 6000));
   if (TAURI && !UI.noUpd) setTimeout(() => updCheck(false), 5000);
 }
 boot();

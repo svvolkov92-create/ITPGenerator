@@ -1,5 +1,5 @@
 // Экранная часть — обычные <script> с одной областью имён, поэтому проверяется склейкой: desktop/lint_ui.sh
-const browser = `window document localStorage location fetch setTimeout clearTimeout setInterval requestAnimationFrame
+const browser = `window document localStorage location fetch setTimeout clearTimeout setInterval clearInterval MutationObserver requestAnimationFrame
   history navigator matchMedia console Blob URL FileReader DOMParser ResizeObserver getComputedStyle CSS structuredClone innerWidth
   innerHeight addEventListener BroadcastChannel prompt Event KeyboardEvent`.split(/\s+/);
 

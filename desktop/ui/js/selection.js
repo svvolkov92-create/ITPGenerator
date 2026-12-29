@@ -37,7 +37,9 @@ function hxCard() {
     const list = cur && cur.verdict !== 'ok' ? [cur, ...ok] : ok;
     const st = x.predv
       ? cur?.verdict === 'ok' && x.area >= x.f_need * 0.999
-        ? ['предварительно', 'p-pre']
+        ? x.done
+          ? ['подтверждено', 'p-ok']
+          : ['предварительно', 'p-pre']
         : ['подбор устарел', 'p-none']
       : x.marka
         ? ['принято', 'p-ok']
@@ -97,7 +99,7 @@ function bindHx(pg) {
   });
   pg.querySelectorAll('[data-hxall]').forEach(b => {
     b.onclick = () => {
-      const L = S.hx.items.filter(x => (!x.marka || x.predv) && x.models.some(m => m.best));
+      const L = S.hx.items.filter(x => (!x.marka || (x.predv && !x.done)) && x.models.some(m => m.best));
       if (!L.length) {
         toast('У всех теплообменников уже принята марка');
         return;
@@ -168,7 +170,9 @@ function pmpCard() {
     const sel = cur || good.find(m => m.best) || good[0];
     const st = x.predv
       ? cur && pmpGood(cur)
-        ? ['предварительно', 'p-pre']
+        ? x.done
+          ? ['подтверждено', 'p-ok']
+          : ['предварительно', 'p-pre']
         : ['подбор устарел', 'p-none']
       : x.marka
         ? ['принято', 'p-ok']
@@ -246,7 +250,7 @@ function bindPmp(pg) {
     b.onclick = () => {
       const v = b.dataset.pmpall,
         best = x => x.models.find(m => m.best && m.vendor === v),
-        open = S.pmp.items.filter(x => x.ready && (!x.marka || x.predv)),
+        open = S.pmp.items.filter(x => x.ready && (!x.marka || (x.predv && !x.done))),
         L = open.filter(best);
       if (!L.length) {
         toast(open.length ? `В каталоге ${v} нет подходящих моделей` : 'У всех насосов уже принята марка или нет требуемых данных');
@@ -337,7 +341,9 @@ function vlvCard() {
       sel = cur || good.find(m => m.best);
     const st = x.predv
       ? cur?.verdict === 'ok'
-        ? ['предварительно', 'p-pre']
+        ? x.done
+          ? ['подтверждено', 'p-ok']
+          : ['предварительно', 'p-pre']
         : ['подбор устарел', 'p-none']
       : x.marka
         ? ['принято', 'p-ok']
@@ -401,7 +407,7 @@ function bindVlv(pg) {
   });
   pg.querySelectorAll('[data-vlvall]').forEach(b => {
     b.onclick = () => {
-      const open = S.vlv.items.filter(x => x.ready && (!x.marka || x.predv)),
+      const open = S.vlv.items.filter(x => x.ready && (!x.marka || (x.predv && !x.done))),
         L = open.filter(x => x.models.some(m => m.best));
       if (!L.length) {
         toast(open.length ? 'В каталоге нет подходящих моделей' : 'У всех клапанов уже принята марка или не хватает данных');

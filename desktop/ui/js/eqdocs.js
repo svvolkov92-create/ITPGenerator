@@ -9,8 +9,10 @@ const DC_ST = {
   own: ['добавлено вами', 'p-own'],
 };
 const DC_SHORT = {Паспорт: 'Пс', Руководство: 'РЭ', Сертификат: 'Ср', Каталог: 'Кт', Описание: 'ТО', Модель: '3D'};
+const DC_MAIN = ['Паспорт', 'Руководство', 'Сертификат'];
 const DC_F = [
-  ['all', 'Все', () => true],
+  ['main', 'Паспорта, руководства, сертификаты', d => d.state === 'own' || [d.kind, ...d.covers].some(k => DC_MAIN.includes(k))],
+  ['all', 'Все, с каталогами', () => true],
   ['Паспорт', 'Паспорта', d => d.kind === 'Паспорт' || d.covers.includes('Паспорт')],
   ['Руководство', 'Руководства', d => d.kind === 'Руководство' || d.covers.includes('Руководство')],
   ['Сертификат', 'Сертификаты', d => d.kind === 'Сертификат' || d.covers.includes('Сертификат')],
@@ -119,7 +121,7 @@ function dcCard(spec) {
 /* ---------- шаг «Документы» ---------- */
 function dcRows() {
   const q = (S.dcQ || '').trim().toLowerCase(),
-    f = DC_F.find(x => x[0] === (S.dcF || 'all'))[2];
+    f = DC_F.find(x => x[0] === (S.dcF || 'main'))[2];
   return (S.dc?.groups || []).flatMap(g => {
     const hay = [g.name, ...g.markas, g.vendor, g.code].join(' ').toLowerCase();
     return g.docs.filter(d => f(d) && (!q || hay.includes(q) || d.title.toLowerCase().includes(q))).map(d => ({g, d}));
@@ -164,7 +166,7 @@ P.eqdocs = () => {
     ([k, l, f]) => [k, l, all.filter(f).length],
   )
     .filter(([k, , c]) => k !== 'bad' || c)
-    .map(([k, l, c]) => `<button class="chip ${(S.dcF || 'all') === k ? 'on' : ''}" data-dcf="${k}">${l} · ${c}</button>`)
+    .map(([k, l, c]) => `<button class="chip ${(S.dcF || 'main') === k ? 'on' : ''}" data-dcf="${k}">${l} · ${c}</button>`)
     .join('')}</div>
   <section class="card"><div class="tw"><table class="dct" style="min-width:960px"><thead><tr><th style="width:80px">Поз.</th><th style="width:22%">Марка</th><th>Вид</th><th>Документ</th><th>Редакция, срок</th><th>Состояние</th><th>Ссылка</th><th></th></tr></thead><tbody id="dcB">${dcBody()}</tbody></table></div></section>`;
 };

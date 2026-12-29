@@ -90,6 +90,36 @@ function fitCard() {
     }
     ${S.fitRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.fitRes.path)}</span>${fileBtns(S.fitRes.path)}</div>` : ''}</section>`;
 }
+/** Расходомер не из каталога: DN и диапазон вводятся по паспорту. */
+function ownMeterCard() {
+  const m = anl()?.meter;
+  if (!m) return '';
+  const off = approved() ? ' disabled' : '',
+    cur = +(D().equipment['INLET.fe1']?.DN || 0),
+    sel = S.metDn || cur || m.pick || m.dn_speed,
+    md = m.meters.find(x => x.dn === +sel) || m.meters[0],
+    own = md.src === 'pick',
+    open = isOpen('met', false);
+  return `<section class="card fold"><div class="bar">${foldBtn('met', 'Свой расходомер, не из каталога', cur ? `принят DN ${cur}` : 'DN не принят', open)}</div>${
+    !open
+      ? ''
+      : `<div class="cb" style="max-width:720px">
+    ${fld(
+      'Прибор',
+      `<select id="metDn">${opt2(
+        m.meters.map(x => [x.dn, `DN ${x.dn}${x.ok ? '' : ' — не покрывает'}`]),
+        md.dn,
+      )}</select>`,
+      'in',
+      `по диапазону режимов подходит DN ${m.pick ?? '—'}`,
+    )}
+    ${fld('Gmin прибора', `<input data-met="gmin" value="${own ? plain(md.gmin, 3) : ''}" placeholder="${plain(md.gmin, 2)}"><span class="u">м³/ч</span>`, md.src, own ? 'по паспорту' : 'серым — допущение, впишите паспортное')}
+    ${fld('Gmax прибора', `<input data-met="gmax" value="${own ? plain(md.gmax, 3) : ''}" placeholder="${plain(md.gmax, 1)}"><span class="u">м³/ч</span>`, md.src)}
+    ${fld('Скорость при наибольшем расходе', calcOut(fmt(md.v, 2), 'м/с'), 'calc')}
+    <div style="display:flex;gap:8px;margin:10px 0 4px;flex-wrap:wrap"><button class="btn sm pri" data-metset="${md.dn}"${off}${cur === md.dn ? ' disabled' : ''}>Принять DN ${md.dn} на Т1 и Т2</button>${own ? `<button class="btn sm" data-metclr="${md.dn}"${off}>Убрать паспортные</button>` : ''}</div>
+    <p class="note">Марку и изготовителя впишите в позиции расходомера ниже. График режимов — шаг «Режимы».</p></div>`
+  }</section>`;
+}
 function applyFit(x, m) {
   const put = (c, v, keys = x.keys) => setEquipment(keys, c, v);
   put('MARKA', m.model);

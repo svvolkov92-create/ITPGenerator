@@ -8,13 +8,16 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 from datetime import datetime
 from pathlib import Path
+from typing import IO
 
 CATALOG_KINDS = ("pump", "valve", "rdd", "hx", "tank", "safety", "meter", "auto", "generic")
 CATALOG_FIELDS = ("MARKA", "ZAVOD", "F", "G", "H", "N", "KVS", "DN", "DP_SET", "V", "PSET", "MASSA", "PRIM", "QH", "Z",
                   "GAB")
 TEMPLATE_FORMAT = "itp-constructor-template"
+DRAFT_FORMAT = "itp-constructor-draft"
 
 
 def user_dir() -> Path:
@@ -167,3 +170,84 @@ def delete_template(name: str) -> dict:
     if p.exists():
         p.unlink()
     return {"name": name}
+
+
+# ---------------------------------------------------------------------- копии несохранённой работы
+_DRAFTS: dict[str, IO[str]] = {}        # копии этого запуска: файл-замок открыт, пока программа работает
+
+
+def _drafts() -> Path:
+    d = user_dir() / "autosave"
+    d.mkdir(exist_ok=True)
+    return d
+
+
+def _lock(path: Path) -> IO[str] | None:
+    """Занять файл-замок. None — занят другим окном программы. После сбоя замок снимает система."""
+    f = path.open("a+", encoding="utf-8")
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return None
+    return f
+
+
+def draft_put(draft: str, project: dict, path: str = "") -> dict:
+    """Копия открытого проекта. Файл инженера не трогаем: копия лежит отдельно, в папке пользователя."""
+    name = _safe(draft)
+    if name not in _DRAFTS:
+        lock = _lock(_drafts() / f"{name}.lock")
+        if lock is None:
+            raise ValueError("Копия проекта занята другим окном программы.")
+        _DRAFTS[name] = lock
+    at = datetime.now().timestamp()
+    _write(_drafts() / f"{name}.json", {"format": DRAFT_FORMAT, "at": at, "path": path, "project": project})
+    return {"at": at}
+
+
+def draft_list() -> dict:
+    """Копии, которые остались от прерванных запусков, новые — первыми."""
+    out = []
+    for p in _drafts().glob("*.json"):
+        name = p.stem
+        if name in _DRAFTS:
+            continue
+        lock = _lock(p.with_suffix(".lock"))
+        if lock is None:                # второе окно программы работает
+            continue
+        lock.close()
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            pr, src = data["project"]["project"], Path(data["path"]) if data["path"] else None
+            out.append({"id": name, "at": data["at"], "path": data["path"], "code": pr.get("code") or "",
+                        "name": pr.get("name") or "",
+                        "newer": bool(src and src.exists() and src.stat().st_mtime > data["at"])})
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue                    # повреждённая копия: предложить нечего, но и не удаляем
+    return {"items": sorted(out, key=lambda x: -x["at"])}
+
+
+def draft_load(draft: str) -> dict:
+    p = _drafts() / f"{_safe(draft)}.json"
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        return {"project": data["project"], "path": data["path"]}
+    except (OSError, ValueError, KeyError) as exc:
+        raise ValueError(f"Копия проекта не читается: {exc}") from exc
+
+
+def draft_drop(draft: str) -> dict:
+    name = _safe(draft)
+    (_drafts() / f"{name}.json").unlink(missing_ok=True)
+    lock = _DRAFTS.pop(name, None)
+    if lock:
+        lock.close()
+    (_drafts() / f"{name}.lock").unlink(missing_ok=True)
+    return {"id": name}

@@ -61,7 +61,7 @@ def test_dn_labels_at_pipe_ends(built):
     sheet, _ = built
     labels = [t for t in sheet.d.texts if t.meta.get("dn_line")]
     assert labels and all(t.text.startswith("DN ") for t in labels)
-    assert {t.meta["pipe"] for t in labels} >= {"Т1", "Т2", "Т3"}
+    assert {t.meta["pipe"] for t in labels} >= {"Т1", "Т2", "Т3" if sheet.model.gvs else "Т11"}
 
 
 def test_equipment_dn_wins_over_estimate():

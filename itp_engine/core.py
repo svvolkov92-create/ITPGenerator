@@ -500,6 +500,28 @@ class Engine:
         except ValueError as exc:
             raise UserError(str(exc), "model") from exc
 
+    # ------------------------------------------------------------------ копии несохранённой работы
+    def draft_put(self, draft: str, project: dict, path: str = "") -> dict:
+        try:
+            return userlib.draft_put(draft, project, path)
+        except (ValueError, OSError) as exc:
+            raise UserError(str(exc), "file") from exc
+
+    def draft_list(self) -> dict:
+        return userlib.draft_list()
+
+    def draft_load(self, draft: str) -> dict:
+        try:
+            return userlib.draft_load(draft)
+        except ValueError as exc:
+            raise UserError(str(exc), "file") from exc
+
+    def draft_drop(self, draft: str) -> dict:
+        try:
+            return userlib.draft_drop(draft)
+        except (ValueError, OSError) as exc:
+            raise UserError(str(exc), "file") from exc
+
     def try_fix(self, model: dict, patch: dict, check: str) -> dict:
         """Вариант решения для проверки гидравлики: схема с правкой против последней собранной."""
         base = self._sheet_last
@@ -585,7 +607,9 @@ class Engine:
                                                     "settings_put": self.settings_put, "templates": self.templates,
                                                     "template_save": self.template_save,
                                                     "template_load": self.template_load,
-                                                    "template_delete": self.template_delete}
+                                                    "template_delete": self.template_delete,
+                                                    "draft_put": self.draft_put, "draft_list": self.draft_list,
+                                                    "draft_load": self.draft_load, "draft_drop": self.draft_drop}
         fn = commands.get(cmd)
         if fn is None:
             return {"id": rid, "ok": False, "kind": "protocol", "error": f"неизвестная команда {cmd!r}"}

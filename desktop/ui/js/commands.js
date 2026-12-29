@@ -28,8 +28,8 @@ function fieldIndex() {
     tmp = document.createElement('div'),
     fi = S.fi;
   S.fi = {};
-  for (const step of ['object', 'gvs']) {
-    tmp.innerHTML = P[step]();
+  for (const step of ['object', 'gvs', 'docs']) {
+    tmp.innerHTML = step === 'docs' ? sheetCard() + uuteCard() : P[step]();
     tmp.querySelectorAll('.f').forEach(f => {
       const lab = f.querySelector('label')?.firstChild?.textContent?.trim(),
         inp = f.querySelector('[data-p],[data-s],[data-pp],[data-pq],[data-n],[data-b]');

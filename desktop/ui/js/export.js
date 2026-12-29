@@ -389,11 +389,6 @@ function bindPage10(pg) {
   pg.querySelectorAll('[data-ol1]').forEach(b => {
     b.onclick = doQuestionnaires;
   });
-  pg.querySelectorAll('.dn').forEach(x => {
-    x.ontoggle = () => {
-      S.doneOpen = x.open;
-    };
-  });
   if (q('[data-sheet]'))
     q('[data-sheet]').onclick = () => {
       S.modeBy.scheme = 'scheme';

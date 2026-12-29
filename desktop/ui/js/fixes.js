@@ -34,7 +34,7 @@ async function fixRun() {
   FIX.busy = true;
   try {
     for (;;) {
-      if (S.step !== 'pipes' || hy().tab !== 'c' || S.gen.state !== 'ok' || genBusy || genTimer) return;
+      if (S.step !== 'verify' || S.gen.state !== 'ok' || genBusy || genTimer) return;
       const at = S.gen.at;
       let next = null;
       for (const c of S.gen.press?.checks || [])

@@ -92,6 +92,16 @@ function checks() {
     dq > d.cfg.tol ? 'circuits' : '',
     'tu.qHeat',
   ]);
+  if (!hasGvs()) {
+    r.push([
+      t.qGvs ? 'w' : 'o',
+      'Горячего водоснабжения в ИТП нет',
+      t.qGvs ? `В ТУ есть нагрузка ГВС ${fmt(t.qGvs, 0)} кВт: проверьте, что вода готовится не в этом ИТП.` : 'В ТУ нагрузки ГВС нет.',
+      t.qGvs ? 'gvs' : '',
+      t.qGvs ? 'tu.qGvs' : '',
+    ]);
+    return r;
+  }
   const dqg = t.qGvs ? (Math.abs(gvsQ() - t.qGvs) / t.qGvs) * 100 : 0;
   r.push([
     dqg > d.cfg.tol ? 'w' : 'o',

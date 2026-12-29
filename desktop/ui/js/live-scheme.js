@@ -148,7 +148,7 @@ view.addEventListener('click', e => {
   const p = e.target.closest('.pk-pin');
   if (p) {
     S.hlRv = p.dataset.rv;
-    go('check');
+    go('verify');
   }
 });
 const paneShown = () => !schemeWin && S.mode !== 'data';
@@ -172,7 +172,7 @@ function drawPane() {
       ? `<span class="pill p-ok">подобрано ${sc('ok')}</span><span class="pill p-pre">предварительно ${sc('pre')}</span><span class="pill p-none">нет данных ${sc('none')}</span><a data-go="pick">Подбор</a>`
       : g.state === 'ok'
         ? `<span>Шаблон <b style="color:var(--ink)">${esc(g.template)}</b></span><span>Формат ${esc(g.format || '—')}${g.rows > 1 ? `, ${rowsName(g.rows)}` : ''}</span><span>Элементов ${g.counts?.elements ?? '—'} · позиций ${g.counts?.positions ?? '—'}</span>
-       <span>Проверки 7.4: <a data-go="check">${bad ? `ошибок ${bad}` : 'пройдены'}</a></span>${g.questionnaires ? `<span>Нужны опросные листы: <a data-go="pick">${g.questionnaires} поз.</a></span>` : ''}`
+       <span>Проверки 7.4: <a data-go="verify">${bad ? `ошибок ${bad}` : 'пройдены'}</a></span>${g.questionnaires ? `<span>Нужны опросные листы: <a data-go="pick">${g.questionnaires} поз.</a></span>` : ''}`
         : '';
 }
 function renderCard() {
@@ -224,7 +224,7 @@ function cardActions(sel, spec) {
   if (sel.type !== 'el') return '';
   const m = sel.e.module,
     a = [];
-  if (spec) a.push(['spec', 'К спецификации'], ['pick', 'Изменить подбор']);
+  if (spec) a.push(['pick', 'Изменить подбор']);
   if (D().circuits.some(c => c.id === m)) a.push(['circ', `Контур ${m}`]);
   if (/^GVS/.test(m)) a.push(['gvs', m === 'GVS2' ? 'ГВС, 2-я зона' : 'ГВС']);
   if (spec?.status === 'none') a.push(['ol', 'Опросные листы…']);
@@ -233,12 +233,6 @@ function cardActions(sel, spec) {
 }
 function cardAct(k, sel, spec) {
   const m = sel.e.module;
-  if (k === 'spec') {
-    S.hlPos = spec.pos;
-    S.specFilter = 'all';
-    S.specTab = 'spec';
-    go('docs');
-  }
   if (k === 'pick') {
     S.pickOpen = spec.keys[0];
     S.pickFilter = 'all';

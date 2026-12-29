@@ -1,0 +1,22 @@
+{
+  "id": "IND_HEAT",
+  "title": "Отопление и вентиляция (1–6 контуров), без ГВС",
+  "mains": [
+    {"id": "T1", "pipe": "Т1", "y": 0,   "flow": "R"},
+    {"id": "T2", "pipe": "Т2", "y": -34, "flow": "L"}
+  ],
+  "slots": [
+    {"slot": "inlet",   "module": "M00_inlet", "mains": {"net_supply": "T1", "net_return": "T2"}},
+    {"slot": "heating", "module": "M10", "by_connection": {"dependent": "M11", "direct": "M12"},
+     "for_each": "circuit", "types": ["heating", "ventilation", "floor", "other"],
+     "max": 6, "mains": {"net_supply": "T1", "net_return": "T2"}},
+    {"slot": "makeup",  "module": "M30", "band": "bottom", "mains": {"source": "T2"}, "feeds": "makeup"}
+  ],
+  "automation": {"heatmeter": {"dy": 34}, "controller": {"dy": 40}, "outdoor_sensor": true},
+  "layout": {},
+  "notes": [
+    "Схема собрана генератором «ИТП-Конструктор» (прототип) по шаблону IND_HEAT.",
+    "Площади теплообменников предварительные, окончательные — по расчёту производителя.",
+    "Условные графические обозначения — по ГОСТ 21.205-2016, ГОСТ 21.206-2012, ГОСТ 21.208-2013 (библиотека ITP_UGO {library_version})."
+  ]
+}

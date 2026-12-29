@@ -455,7 +455,9 @@ class Analysis:
             if m:
                 lo, hi = min(q for _, q in self.meter.flows), max(q for _, q in self.meter.flows)
                 e.groups.append(("Диапазон", [
-                    Row("Расходы по режимам", f"{f(lo, 2)}…{f(hi, 2)} м³/ч", "calc", "от летнего до зимнего"),
+                    Row("Расходы по режимам", f"{f(lo, 2)}…{f(hi, 2)} м³/ч", "calc",
+                        "от летнего до зимнего" if any(n.startswith("Лето") for n, _ in self.meter.flows)
+                        else "от точки излома до зимнего"),
                     Row(f"Диапазон прибора DN {m.dn}", f"{f(m.gmin, 2)}…{f(m.gmax, 1)} м³/ч", m.src,
                         m.name if m.src == "pick" else "допущение до выбора прибора — введите паспорт", not m.ok)]))
                 if not m.ok:

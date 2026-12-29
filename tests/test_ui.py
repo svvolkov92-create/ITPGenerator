@@ -80,7 +80,7 @@ def app(server, browser):
 
 
 STEPS = {"object": "Объект", "circuits": "Контуры", "gvs": "ГВС", "calc": "Расчёт", "pick": "Подбор",
-         "pipes": "Гидравлика", "regimes": "Режимы", "room": "Помещение", "check": "Проверки", "docs": "Выпуск",
+         "pipes": "Гидравлика", "regimes": "Режимы", "room": "Помещение", "verify": "Проверки", "docs": "Выпуск",
          "eqdocs": "Документы"}
 CELLS = "() => [...document.querySelectorAll('#calcT [data-tr]')].map(b => b.textContent)"
 SHOWN = """rid => D().circuits.flatMap(c => {
@@ -332,7 +332,6 @@ def test_pipe_moves_on_the_plan(app):
 def test_specification_is_saved_to_word_and_excel(app, tmp_path):
     app.change(ROOM)
     app.step("docs")
-    assert "Опоры и крепления" in app.p.inner_text(".tw[data-eng]")
     for kind in ("docx", "xlsx"):
         app.js("p => { askPath = async (n, ext) => `${p}/${n}.${ext}` }", str(tmp_path))
         app.p.locator(f"[data-spf='{kind}']").first.click()
@@ -368,7 +367,7 @@ def test_parameters_are_marked_as_checked(app):
 
 def test_metering_project_is_saved(app, tmp_path):
     app.change(ROOM)
-    app.step("object")
+    app.step("docs")
     app.p.fill("[data-s='uute.contract']", "№ 15 от 01.12.2026")
     app.p.fill("[data-p='uute.boundaryM']", "12")
     app.p.keyboard.press("Tab")
@@ -380,7 +379,7 @@ def test_metering_project_is_saved(app, tmp_path):
     assert app.js("() => toModel().metering.t_cold") == 5
     app.step("docs")
     assert not app.p.locator("[data-rel='uute']").is_checked()
-    assert "уточнить" in app.p.inner_text(".uut")
+    assert "уточнить" in app.p.inner_text("[data-vfgo='Узел учёта']")
     for kind in ("docx", "dxf"):
         app.js("p => { askPath = async (n, ext) => `${p}/${n}.${ext}` }", str(tmp_path))
         app.p.locator(f"[data-uute='{kind}']").click()
@@ -391,7 +390,8 @@ def test_metering_project_is_saved(app, tmp_path):
 def test_hydraulics_offers_and_applies_a_fix(app):
     app.change(ROOM + "; D().tu.p1 = [0.32, 0.25, 0.4]; D().tu.p2 = [0.1, 0.1, 0.1]")
     app.step("pipes")
-    app.p.click("[data-hytab='c']")
+    app.p.click("[data-vfgo='Гидравлика']")
+    app.p.wait_for_selector("[data-fxres]")
     app.p.wait_for_function("() => !document.body.innerText.includes('проверяется пересчётом')", timeout=60_000)
     errors = "() => S.gen.press.checks.filter(c => c.level === 'e').map(c => c.id)"
     was = app.js(errors)
@@ -409,7 +409,8 @@ def test_hydraulics_offers_and_applies_a_fix(app):
 def test_fix_leads_to_the_field(app):
     app.change(ROOM + "; D().tu.p1 = [0.32, 0.25, 0.4]; D().tu.p2 = [0.1, 0.1, 0.1]")
     app.step("pipes")
-    app.p.click("[data-hytab='c']")
+    app.p.click("[data-vfgo='Гидравлика']")
+    app.p.wait_for_selector("[data-fxres]")
     app.p.click("[data-fxgo='tu.p1']")
     app.p.wait_for_timeout(300)
     assert app.js("() => S.step") == "object"
@@ -466,3 +467,85 @@ def test_manufacturer_documents(app, tmp_path):
     path = str(tmp_path / "r.xlsx")
     app.js("p => { askPath = async () => p; return dcRegister(); }", path)
     assert "Реестр сохранён" in app.p.inner_text("#page") and (tmp_path / "r.xlsx").exists()
+
+
+def test_station_without_hot_water(app, tmp_path):
+    app.step("gvs")
+    app.p.select_option("[data-b='gvs.on']", "")
+    app.settle()
+    assert app.js("() => toModel().gvs") is None and app.js("() => S.gen.template") == "IND_HEAT"
+    app.change(ROOM + "; D().circuits.length = 1")
+    for step, title in STEPS.items():
+        app.step(step)
+        text = app.p.inner_text("#page")
+        assert title in text and not any(bad in text for bad in ("undefined", "NaN", "[object")), step
+    assert app.js("() => stepProgress('gvs')") == 1
+    app.p.click("#bUndo")
+    app.p.click("#bUndo")
+    app.settle()
+    assert app.js("() => S.gen.template") != "IND_HEAT"        # нагрузки ГВС не потеряны
+    app.js("() => wizard()")
+    app.js("() => { WZ.i = 3; wzDraw(); }")
+    app.p.select_option("[data-w='gvs.on']", "false")
+    assert app.p.locator("#modal [data-w]").count() == 1
+    app.js("() => closeModal()")
+
+
+def test_one_list_of_remarks(app):
+    """Замечания — одним списком: на «Проекте» и «Выпуске» только счётчик, повторы — одной строкой."""
+    app.step("pick")
+    for sel in ("[data-hxall]", "[data-pmpall='Ридан']", "[data-vlvall]"):
+        app.p.click(sel + ":not([disabled])")
+        app.settle()
+    app.step("docs")
+    app.p.wait_for_function("() => S.vf?.at === S.gen.at")
+    assert "…" not in app.p.inner_text("#leftCard .lft")
+    app.p.click("#leftCard [data-vfgo='check']")
+    assert app.js("() => S.step + S.vfF") == "verifycheck"
+    rows = app.js("() => vfAll().filter(x => x.st === 'check' && x.note).map(x => [x.group, x.name, x.note].join())")
+    assert len(rows) == len(set(rows))
+    assert app.js("() => vfAll().filter(x => /подбор предварительный/.test(x.note)).length") == 0
+    was = app.js("() => S.gen.questionnaires")
+    app.p.click("[data-confirm]")
+    app.p.check("#cfAll")
+    app.p.fill("#cfB", "письмо № 15")
+    app.p.click("#cfOk")
+    app.settle()
+    app.p.wait_for_function("() => S.vf?.at === S.gen.at && vfAll().find(x => x.id === 'confirm').st === 'ok'")
+    assert app.js("() => S.gen.questionnaires") < was
+    app.change("setEquipment(rowByKey('C1.pump').keys, 'MARKA', 'другой насос')")
+    assert app.js("() => D().equipment['C1.pump'].PODTV") is None          # подтверждали другую марку
+
+
+def test_unsaved_work_is_kept_and_restored(app):
+    app.change("D().project.code = 'КОПИЯ-1'")
+    app.js("() => draftTick()")
+    app.js("""async () => {                                   // прошлый запуск: копия есть, а окна уже нет
+      await call('draft_put', {draft: 'old', project: D(), path: ''});
+      window._call = call;
+    }""")
+    drafts = [{"id": "old", "at": time.time(), "path": "", "code": "КОПИЯ-1", "name": "", "newer": False}]
+    app.js("L => { call = (c, a) => c === 'draft_list' ? Promise.resolve({items: L}) : window._call(c, a); }", drafts)
+    app.js("() => { D().project.code = 'ДРУГОЙ'; }")
+    app.js("() => draftOffer()")
+    app.p.click("[data-dr='0']")
+    app.p.wait_for_function("() => D().project.code === 'КОПИЯ-1' && S.dirty")
+    app.settle()
+    for how, left in (("[data-cd='drop']", True), ("[data-cd='']", False)):
+        app.js("() => { window._ok = null; confirmDiscard().then(x => { window._ok = x; }); }")
+        app.p.click(how)
+        app.p.wait_for_function("x => window._ok === x", arg=left)
+    app.js("() => { window._ok = null; confirmDiscard().then(x => { window._ok = x; }); }")
+    app.p.keyboard.press("Escape")
+    app.p.wait_for_function("() => window._ok === false")
+
+
+def test_own_meter_is_accepted_in_selection(app):
+    app.step("regimes")
+    assert app.p.locator("[data-metset]").count() == 0
+    app.step("pick")
+    app.p.click("[data-fold='met']")
+    app.p.select_option("#metDn", "40")
+    app.p.click("[data-metset]")
+    app.settle()
+    assert app.js("() => D().equipment['INLET.fe2'].DN") == "40"

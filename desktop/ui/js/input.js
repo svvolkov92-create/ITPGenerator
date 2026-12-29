@@ -238,6 +238,7 @@ const EQ_NAME = {
   V: 'V',
   DIAP: 'шкала',
   PREDV: 'предварительный подбор',
+  PODTV: 'подтверждение изготовителя',
   CAT: 'из каталога',
   NOM: 'номинал Q:H',
   QH: 'характеристика',
@@ -249,6 +250,7 @@ function pathLabel(p, d, idx) {
   if (ks[0] === 'circuits') return `${d.circuits[+ks[1]]?.id || 'Контур'} · ${CIRC_COL[ks[2]] || ks[2]}`;
   if (ks[0] === 'equipment') return `Подбор ${ks[1]}.${ks[2]} · ${EQ_NAME[ks[3]] || ks[3]}`;
   if (ks[0] === 'dec') return `Решение ${ks[1]}.${ks[2]}`;
+  if (p === 'gvs.on') return 'ГВС в этом ИТП';
   if (ks[0] === 'shifts') return 'Положение на схеме';
   if (ks[0] === 'room') return 'Помещение ИТП';
   if (ks[0] === 'pipeDn') return `DN трубы ${p.split('.').slice(1).join('.').split('|')[0]}`;
@@ -449,13 +451,13 @@ function stepProgress(k) {
       d.tu.tau1,
       d.tu.tau2,
       d.tu.qHeat,
-      d.tu.qGvs,
+      ...(hasGvs() ? [d.tu.qGvs] : []),
       d.tu.brk,
     ],
     circuits: d.circuits.length
       ? d.circuits.flatMap(c => [c.name, c.q, c.t1, c.t2, c.dp, c.h, c.v, String(c.pipes).split('/').length === 2])
       : [false],
-    gvs: [
+    gvs: hasGvs() && [
       g.qmax,
       g.qavg,
       g.th,
@@ -465,6 +467,7 @@ function stepProgress(k) {
       ...(g.zones === 2 ? [z.qmax, z.hreq, ...(z.booster === 'external' ? [z.extP, z.extG] : [])] : []),
     ],
   }[k];
+  if (k === 'gvs' && !hasGvs()) return 1;
   if (req) return req.filter(filled).length / req.length;
   if (k === 'pick') {
     const sp = S.gen.state === 'ok' ? S.gen.spec.filter(r => r.block) : [];

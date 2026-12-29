@@ -22,6 +22,7 @@ function setEquipment(keys, code, value) {
     if (code === 'MARKA' && eq.PREDV === VLV_MARK) for (const c of ['KVS', 'DN', 'PN', 'Z', 'MASSA', 'INFO']) delete eq[c]; // данные прежнего клапана
     if (code === 'MARKA' && eq.PREDV === PMP_MARK) for (const c of ['QH', 'NOM', 'INFO']) delete eq[c]; // характеристика прежнего насоса
     if (code === 'MARKA' && eq.CAT) for (const c of ['CAT', 'KVS', 'PN', 'MASSA', 'INFO']) delete eq[c]; // данные прежнего изделия каталога
+    if (['MARKA', 'ZAVOD', 'F'].includes(code)) delete eq.PODTV; // подтверждали другую марку
     if (['MARKA', 'ZAVOD', 'F'].includes(code)) delete eq.PREDV; // изменили вручную или по ответу — уже не предварительный подбор
     if (!Object.keys(eq).length) delete D().equipment[k];
   }
@@ -73,12 +74,14 @@ P.pick = () => {
   }
   return `<div class="ph"><div><h1>Подбор оборудования</h1><p>Марка, изготовитель и параметры принятого оборудования. Пустое поле — по расчёту (серым). В поле можно писать с единицами: «6 бар», «DN 25».</p></div>
     ${foldAll()}<button class="btn" id="bOl2"${!g.questionnaires ? ' disabled' : ''}>Опросные листы (${g.questionnaires || 0})…</button>
+    <button class="btn" data-confirm title="Отметить позиции, марку которых подтвердил изготовитель"${approved() || !confirmRows().length ? ' disabled' : ''}>Подтверждено изготовителем…</button>
     <button class="btn pri" data-ans${approved() ? ' disabled' : ''}>Загрузить ответы производителей…</button></div>
   ${rows.length ? `<div class="prog"><div style="width:${((n('ok') / rows.length) * 100).toFixed(1)}%"></div></div><p class="sub" style="margin:-6px 0 12px">Подобрано ${n('ok')} из ${rows.length} позиций</p>` : ''}
   <div id="hxCard">${hxCard()}</div>
   <div id="pmpCard">${pmpCard()}</div>
   <div id="vlvCard">${vlvCard()}</div>
   <div id="fitCard">${fitCard()}</div>
+  ${ownMeterCard()}
   <section class="card fold"><div class="bar">${foldBtn('eq', 'Позиции спецификации', pickedOf(rows).text, isOpen('eq') || wanted(rows))}<span style="flex:1"></span>
     <div class="chips">${PICK_F.map(([k, l]) => `<button class="chip ${S.pickFilter === k ? 'on' : ''}" data-pkf="${k}">${l}${k === 'all' ? '' : ` · ${n(k)}`}</button>`).join('')}</div></div>
     <div class="tw" data-eng>${

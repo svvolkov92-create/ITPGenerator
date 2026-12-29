@@ -1,7 +1,15 @@
 /* Готовность, выпуск, версии, главный экран. */
 'use strict';
 /* ---------- готовность к выпуску ---------- */
-/** Пункты готовности: [уровень, что, подробно, шаг, поле, действие]; e — блокирует выпуск. */
+/** Пункты готовности: [уровень, что, подробно, шаг, поле]; e — блокирует выпуск. OWN — чего нет в общем списке проверок. */
+const RD_OWN = [
+  'Объект и ТУ заполнены',
+  'Контуры заполнены',
+  'ГВС и ХВС заполнены',
+  'Номер и дата ТУ указаны',
+  'Подписи основной надписи',
+  'Версия утверждена ГИПом',
+];
 function readiness() {
   const d = D(),
     g = S.gen,
@@ -22,19 +30,19 @@ function readiness() {
   return [
     [pc('object') === 100 ? 'o' : 'e', 'Объект и ТУ заполнены', `${pc('object')} % обязательных полей`, 'object'],
     [pc('circuits') === 100 ? 'o' : 'e', 'Контуры заполнены', `${d.circuits.length} конт. · ${pc('circuits')} % полей`, 'circuits'],
-    [pc('gvs') === 100 ? 'o' : 'e', 'ГВС и ХВС заполнены', `${pc('gvs')} % обязательных полей`, 'gvs'],
-    [c.e ? 'e' : 'o', 'Исходные данные без ошибок', c.e ? `Ошибок: ${c.e}` : 'Ошибок нет', 'check'],
+    [pc('gvs') === 100 ? 'o' : 'e', 'ГВС и ХВС заполнены', hasGvs() ? `${pc('gvs')} % обязательных полей` : 'ГВС в ИТП нет', 'gvs'],
+    [c.e ? 'e' : 'o', 'Исходные данные без ошибок', c.e ? `Ошибок: ${c.e}` : 'Ошибок нет', 'verify'],
     [
       g.state !== 'ok' || bad7 ? 'e' : 'o',
-      'Схема собрана, проверки ТЗ 7.4 пройдены',
+      'Схема и проверки ТЗ 7.4 пройдены',
       g.state !== 'ok'
         ? (g.msg || 'Схема не собрана').replace('|', ': ')
         : bad7
           ? `Ошибок проверок схемы: ${bad7}`
           : `${g.template} · ${g.format}`,
-      'check',
+      'verify',
     ],
-    [cn.w + c.w ? 'w' : 'o', 'Замечания расчёта разобраны', cn.w + c.w ? `Предупреждений: ${cn.w + c.w}` : 'Предупреждений нет', 'check'],
+    [cn.w + c.w ? 'w' : 'o', 'Замечания расчёта разобраны', cn.w + c.w ? `Предупреждений: ${cn.w + c.w}` : 'Предупреждений нет', 'verify'],
     [
       g.questionnaires ? 'w' : 'o',
       'Оборудование подобрано',
@@ -43,36 +51,29 @@ function readiness() {
         : '—',
       'pick',
     ],
-    [rv ? 'e' : 'o', 'Замечания ГИП приняты', rv ? `Не приняты: ${rv}` : 'Открытых замечаний нет', 'check'],
+    [rv ? 'e' : 'o', 'Замечания ГИП приняты', rv ? `Не приняты: ${rv}` : 'Открытых замечаний нет', 'verify'],
     [d.project.tuNo ? 'o' : 'w', 'Номер и дата ТУ указаны', d.project.tuNo || 'Не указаны', 'object', 'project.tuNo'],
     [
       sg.length ? 'w' : 'o',
       'Подписи основной надписи',
       sg.length ? `Не заполнено: ${sg.join(', ')}` : 'Заполнены',
-      'object',
+      'docs',
       `sheet.${['dev', 'chk', 'nk', 'gip'].find(k => !d.sheet[k]) || 'dev'}`,
     ],
     [approved() ? 'o' : 'w', 'Версия утверждена ГИПом', approved() ? d.approvedBy : 'Черновик: выпуск возможен, но без утверждения', ''],
-    [
-      S.dirty ? 'w' : 'o',
-      'Проект сохранён',
-      S.dirty ? 'Есть несохранённые изменения' : S.path || 'Файл проекта',
-      '',
-      '',
-      S.dirty ? 'save' : '',
-    ],
+    [S.dirty ? 'w' : 'o', 'Проект сохранён', S.dirty ? 'Есть несохранённые изменения' : S.path || 'Файл проекта', ''],
   ];
 }
-const rdRow = ([l, t, p, st, path, act]) =>
-  `<div class="chk"><span class="lvl ${l}">${{e: 'Блокирует', w: 'Внимание', o: 'Готово'}[l]}</span><div><b style="font-weight:500">${esc(t)}</b><p>${esc(p)}</p></div>${
-    act === 'save'
-      ? '<button class="link" data-act8="save">Сохранить</button>'
-      : l !== 'o' && path
-        ? `<button class="link" data-gof="${path}">Перейти</button>`
-        : l !== 'o' && st
-          ? `<button class="link" data-go="${st}">Перейти</button>`
-          : '<span></span>'
-  }</div>`;
+/** Замечания — только счётчиком: сам список один, на шаге «Проверки». */
+function leftCard() {
+  const stop = readiness().filter(x => x[0] === 'e'),
+    n = vfCount(),
+    b = (k, t, cls) =>
+      `<button class="stat kpi" data-vfgo="${k}"><div class="sub">${t}</div><div class="${n?.[k] ? cls : ''}">${n ? n[k] : '…'}</div></button>`;
+  return `<section class="card" id="leftCard"><h2>Замечания <small><a class="lnk" data-vfgo="todo">весь список</a></small></h2>
+    <div class="lft">${b('bad', 'Не сходится', 'c-err')}${b('none', 'Нет данных', 'c-err')}${b('check', 'Проверить', 'c-wrn')}</div>
+    <p class="note" style="padding:0 16px 12px;margin:0">${stop.length ? `<b class="bad">Выпуск закрыт:</b> ${esc(stop.map(x => `${x[1].replace(/ (заполнены|без ошибок|пройдены|приняты)$/, '')}: ${x[2]}`).join('; '))}.` : 'Выпуск открыт: блокирующих замечаний нет.'}</p></section>`;
+}
 const relBanner = () =>
   !S.relRes
     ? ''
@@ -113,7 +114,7 @@ function relList(blk) {
     protocols: 'DOCX: теплообменники, насосы, клапаны',
     questionnaires: g.questionnaires ? `XLSX, позиций ${g.questionnaires}` : 'не нужны: данные есть у всех позиций',
     project: '.itp этой версии',
-    uute: `DOCX и DXF${g.uute?.length ? ` · <details class="uut"><summary>уточнить: ${g.uute.length}</summary>${g.uute.map(x => `<div>${esc(x)}</div>`).join('')}</details>` : ''}`,
+    uute: `DOCX и DXF${g.uute?.length ? ` · <button class="link" data-vfgo="Узел учёта">уточнить: ${g.uute.length}</button>` : ''}`,
   };
   const one = {
     scheme: ['data-exp1', 'Схема и спецификация — отдельными файлами в выбранную папку'],
@@ -357,7 +358,7 @@ P.home = () => {
     <button class="btn" data-file="new">Новый проект…</button><button class="btn" data-file="open">Открыть…</button><button class="btn pri" data-go="${next}">Продолжить: ${esc(STEP_NAME[next])}</button></div>
   <div class="stats">
     ${kpi('Отопление', `${fmt(qh, 0)}${un('кВт')}`, `контуров ${d.circuits.length}`, 'circuits')}
-    ${kpi('ГВС, макс.', `${fmt(gvsQ(), 0)}${un('кВт')}`, d.gvs.zones === 2 ? 'две зоны' : 'одна зона', 'gvs')}
+    ${hasGvs() ? kpi('ГВС, макс.', `${fmt(gvsQ(), 0)}${un('кВт')}`, d.gvs.zones === 2 ? 'две зоны' : 'одна зона', 'gvs') : kpi('ГВС', 'нет', 'только отопление и вентиляция', 'gvs')}
     ${kpi('Сетевая вода', Number.isFinite(sm.g_net) ? `${fmt(sm.g_net, 2)}${un('т/ч')}` : '—', 'расход в режиме Р1', 'calc')}
     ${kpi('Подбор', sp.length ? `${okN}${un('из ' + sp.length)}` : '—', g.questionnaires ? `опросных листов ${g.questionnaires}` : 'позиций спецификации', 'pick')}
     ${kpi('Лист', esc(g.format || '—'), rowsName(g.rows), 'scheme')}
@@ -368,11 +369,7 @@ P.home = () => {
       : `<p class="muted" style="padding:14px 16px;margin:0">${esc((g.msg || 'Схема собирается…').replace('|', ': '))}</p>`
   }</section>
   <div>
-    <section class="card"><h2>Что осталось до выпуска <small><a class="lnk" data-go="docs">все пункты</a></small></h2>${
-      todo.length
-        ? todo.slice(0, 6).map(rdRow).join('')
-        : '<div class="chk"><span class="lvl o">Готово</span><div>Все пункты выполнены, комплект можно выпускать.</div><span></span></div>'
-    }</section>
+    ${leftCard()}
     ${R.length ? `<section class="card"><h2>Недавние проекты</h2>${R.map((x, i) => `<div class="chk"><span class="lvl n">.itp</span><div>${esc(x.title)}<p>${esc(x.path)}</p></div><button class="btn sm" data-recent="${i}"${x.path === S.path ? ' disabled' : ''}>${x.path === S.path ? 'Открыт' : 'Открыть'}</button></div>`).join('')}</section>` : ''}
     ${V.length ? `<section class="card"><h2>Версии <small>утверждённые ГИПом</small></h2>${V.map(v => `<div class="chk"><span class="lvl o">Версия ${v.ver}</span><div>${esc(v.by || '')}<p>${esc(new Date(v.at).toLocaleString('ru-RU'))}</p></div><button class="btn sm" data-vcmp="${v.ver}">Сравнить с текущей</button></div>`).join('')}</section>` : ''}
     ${L.length ? `<section class="card"><h2>Последние правки <small><a class="lnk" data-log8>журнал</a></small></h2>${L.map(x => `<div class="lg hl"><span class="sub">${new Date(x.t).toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}</span><div>${esc(x.w)}<div class="sub">${esc(x.r)}${x.y ? ' · ' + esc(x.y) : ''}</div></div><span class="lv">${x.a ? `${esc(x.a)} → ` : ''}<b>${esc(x.b)}</b></span></div>`).join('')}</section>` : ''}

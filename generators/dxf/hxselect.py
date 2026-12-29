@@ -18,6 +18,7 @@ from .model import CalcSettings
 from .report import Docx
 
 CATALOG = Path("library") / "ridan_nn.json"
+DONE = "PODTV"           # марка подтверждена изготовителем: дата и основание
 MARK = "PREDV"           # признак предварительного подбора в данных оборудования: число пластин
 VERDICT = {"ok": "подходит", "area": "мала площадь", "velocity": "велика скорость", "large": "велик типоразмер"}
 V_PORT_MIN = 0.3         # м/с: если в патрубках обеих сторон медленнее, аппарат заведомо велик для этих расходов (допущение)
@@ -75,7 +76,7 @@ def exchangers(sheet: Any, root: Path) -> list[dict]:
         eq = {**m.equipment_defaults.get(ins.block, {}), **m.equipment.get(key, {})}
         out.append({"key": key, "pos": row.pos if row else None, "hx": hx, "models": select(hx, m.calc, cat),
                     "marka": eq.get("MARKA", ""), "vendor": eq.get("ZAVOD", ""), "area": num(eq.get("F")),
-                    "predv": eq.get(MARK, "")})
+                    "predv": eq.get(MARK, ""), "done": eq.get(DONE, "")})
     return out
 
 

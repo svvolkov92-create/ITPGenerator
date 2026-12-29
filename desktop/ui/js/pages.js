@@ -4,9 +4,7 @@
 const P = {};
 P.object = () => {
   const p = D().project,
-    t = D().tu,
-    sh = D().sheet,
-    u = D().uute;
+    t = D().tu;
   return `${!p.code ? '<div class="banner n"><b>С чего начать</b><span>Технические условия на этой странице → «Контуры» → «ГВС и ХВС». Схема собирается сама после каждой правки; Ctrl+K — поиск по проекту.</span></div>' : ''}<div class="ph"><div><h1>Объект и технические условия</h1><p>Метка стоит только у значений не из ручного ввода: ${legend}</p></div>
   <button class="btn" data-tupdf${approved() ? ' disabled' : ''} title="Номер ТУ, давления, график, нагрузки — из текстового PDF; каждое значение со страницей и фрагментом для проверки. Можно перетащить файл в окно.">ТУ из PDF…</button>
   <div class="vin" style="width:auto"><span class="muted nw">Давление в</span><select class="inp" id="punit" style="width:auto">${opts(Object.keys(PK), punit)}</select></div></div>
@@ -39,45 +37,8 @@ P.object = () => {
   </tbody></table></div></div></section>
   <section class="card"><h2>Требования ТУ</h2><div class="cb">
   ${fld('Схема присоединения отопления', `<select data-s="tu.reqHeat"><option value="independent"${t.reqHeat === 'independent' ? ' selected' : ''}>Независимая</option><option value="dependent"${t.reqHeat === 'dependent' ? ' selected' : ''}>Зависимая</option><option value=""${!t.reqHeat ? ' selected' : ''}>Не задана</option></select>`, 'tu')}
-  ${fld('Схема ГВС', `<select data-s="tu.reqGvs"><option value=""${!t.reqGvs ? ' selected' : ''}>Не задана</option><option value="M20"${t.reqGvs === 'M20' ? ' selected' : ''}>Одноступенчатая</option><option value="M21"${t.reqGvs === 'M21' ? ' selected' : ''}>Двухступенчатая смешанная</option></select>`, 'tu')}
+  ${hasGvs() ? fld('Схема ГВС', `<select data-s="tu.reqGvs"><option value=""${!t.reqGvs ? ' selected' : ''}>Не задана</option><option value="M20"${t.reqGvs === 'M20' ? ' selected' : ''}>Одноступенчатая</option><option value="M21"${t.reqGvs === 'M21' ? ' selected' : ''}>Двухступенчатая смешанная</option></select>`, 'tu') : ''}
   ${fld('Нагрузка по ТУ: отопление / ГВС макс.', `<input data-p="tu.qHeat" value="${vv(t.qHeat)}"><input data-p="tu.qGvs" value="${vv(t.qGvs)}"><span class="u">кВт</span>`, 'tu', 'для сверки с контурами')}
-  </div></section>
-  <section class="card"><h2>Узел учёта тепловой энергии <small>для проекта УУТЭ, шаг «Выпуск»</small></h2><div class="cb">
-  ${fld('Требования ТСО к учёту', txt('tu.meter', t.meter), 'tu')}
-  ${fld('Договор теплоснабжения', txt('uute.contract', u.contract), 'in', 'номер и дата')}
-  ${fld('Граница балансовой принадлежности', txt('uute.boundary', u.boundary), 'in', 'по акту разграничения')}
-  ${fld('Труба от границы до узла учёта', num('uute.boundaryM', u.boundaryM ?? '', 'м'), 'in', 'для потерь; 0 — узел стоит на границе')}
-  ${fld('Температура воздуха в здании', num('uute.tIn', u.tIn, '°C'), 'in', 'для месячного теплопотребления')}
-  ${fld('Холодная вода в формуле учёта', num('uute.tCold', u.tCold, '°C'), 'in', '0 — договорная постоянная, ТСО пересчитает по факту')}
-  ${fld('Передача данных в ТСО', txt('uute.remote', u.remote), 'in', 'например, GSM-модем')}
-  </div></section>
-  <section class="card"><h2>Лист схемы <small>основная надпись, ГОСТ Р 21.101 форма 3</small></h2><div class="cb">
-  ${fld('Формат', `<select data-s="sheet.format">${opts(FORMATS, sh.format)}</select>`, 'in', 'авто — наименьший по ГОСТ 2.301, куда помещается схема')}
-  ${fld(
-    'Раскладка',
-    `<select data-s="sheet.rows">${['auto', 'compact', '1', '2']
-      .map(v => [v, ROWS[v]])
-      .map(([v, l]) => `<option value="${v}"${(sh.rows || 'auto') === v ? ' selected' : ''}>${l}</option>`)
-      .join('')}</select>`,
-    'in',
-    'компактная — ввод в одну линию с первым контуром, остальные ряды под ним; авто — компактная, если схема ложится на обычный для ИТП лист (А2, А1), иначе лучшая из трёх',
-  )}
-  ${Object.entries(LINE_STYLES)
-    .map(([k, [t, vs]]) =>
-      fld(
-        t,
-        `<select data-s="sheet.${k}">${Object.entries(vs)
-          .map(([v, l]) => `<option value="${v}"${lineStyle(k) === v ? ' selected' : ''}>${l}</option>`)
-          .join('')}</select>`,
-        'in',
-      ),
-    )
-    .join('')}
-  ${fld('Организация', txt('sheet.org', sh.org))}
-  ${fld('Разработал', txt('sheet.dev', sh.dev))}
-  ${fld('Проверил', txt('sheet.chk', sh.chk))}
-  ${fld('Нормоконтроль', txt('sheet.nk', sh.nk))}
-  ${fld('ГИП', txt('sheet.gip', sh.gip))}
   </div></section></div>`;
 };
 const CITIES = ['Хабаровск', 'Владивосток', 'Комсомольск-на-Амуре', 'Благовещенск', 'Южно-Сахалинск'];
@@ -136,6 +97,11 @@ P.gvs = () => {
       hint || v?.formula || '',
     );
   };
+  const has = `<select data-b="gvs.on" aria-label="Горячее водоснабжение в ИТП"><option value="1"${hasGvs() ? ' selected' : ''}>Есть</option><option value=""${hasGvs() ? '' : ' selected'}>Нет</option></select>`;
+  if (!hasGvs())
+    return `<div class="ph"><div><h1>ГВС и ХВС</h1><p>Готовит ли этот ИТП горячую воду.</p></div>
+  <div class="vin" style="width:auto"><span class="muted nw">ГВС в ИТП</span>${has}</div></div>
+  <div class="banner n"><b>Горячего водоснабжения нет</b><span>Схема, расчёт, спецификация, узел учёта и задания — только для отопления и вентиляции. Введённые нагрузки ГВС сохранены: вернутся, если выбрать «Есть».</span></div>`;
   const zone2 = !two
     ? ''
     : `<section class="card"><h2>${esc(z.name)} <small>свой теплообменник, циркуляция и подача холодной воды</small></h2><div class="cb">
@@ -158,7 +124,7 @@ P.gvs = () => {
   }
   </div></section>`;
   return `<div class="ph"><div><h1>ГВС и ХВС</h1><p>Закрытая система, одна или две зоны. Нагрузка ГВС вводится; расчёт по водопотреблению — во второй версии.</p></div>
-  <div class="vin" style="width:auto"><span class="muted nw">Зоны ГВС</span>${zsel}</div></div>
+  <div class="vin" style="width:auto"><span class="muted nw">ГВС в ИТП</span>${has}<span class="muted nw">Зоны</span>${zsel}</div></div>
   <div class="grid2"><section class="card"><h2>${two ? 'ГВС, 1-я зона' : 'Нагрузки и температуры'}</h2><div class="cb">
   ${fld('Нагрузка ГВС максимальная', num('gvs.qmax', g.qmax, 'кВт'), 'in', 'по разделу ВК')}${fld('Нагрузка ГВС средняя', num('gvs.qavg', g.qavg, 'кВт'))}
   ${fld('Теплопотери циркуляции', num('gvs.circ', g.circ, 'кВт'))}
@@ -177,34 +143,6 @@ P.gvs = () => {
   ${fld('Термическая дезинфекция', `<select data-s="gvs.dis"><option value="1"${g.dis ? ' selected' : ''}>Требуется</option><option value=""${g.dis ? '' : ' selected'}>Не требуется</option></select>`)}
   ${fld('Принятая схема ГВС', `<span style="margin-left:auto">${esc(decided('scheme.gvs'))}</span>`, D().dec['scheme.gvs'] ? 'in' : 'calc', 'можно переопределить на шаге «Схема»')}
   </div></section></div>`;
-};
-const LVL = {e: 'Ошибка', w: 'Внимание', o: 'Выполнено', n: 'Сведения'};
-const chkRow = ([l, t, p, go, path]) =>
-  `<div class="chk"><span class="lvl ${l}">${LVL[l]}</span><div><b style="font-weight:500">${esc(t)}</b><p>${esc(p)}</p></div>${go ? (path ? `<button class="link" data-gof="${path}">Перейти</button>` : `<button class="link" data-go="${go}">Перейти</button>`) : '<span></span>'}</div>`;
-P.check = () => {
-  const g = S.gen,
-    all = [...checks(), ...calcNotes()].map(x => [x[0], chkRow(x)]);
-  if (g.state === 'ok')
-    all.push(
-      ...g.checks.map(x => [
-        x.ok ? 'o' : 'e',
-        `<div class="chk"><span class="lvl ${x.ok ? 'o' : 'e'}">${x.ok ? 'Выполнено' : 'Ошибка'}</span><div><b style="font-weight:500">${esc(x.check)}</b>${[...x.errors.slice(0, 6), ...x.warnings.slice(0, 4)].map(m => `<p>${esc(m)}</p>`).join('')}</div><span></span></div>`,
-      ]),
-    );
-  else
-    all.push([
-      g.state === 'error' ? 'e' : 'n',
-      `<div class="chk"><span class="lvl ${g.state === 'error' ? 'e' : 'n'}">Нет схемы</span><div>${esc((g.msg || 'Схема ещё собирается').replace('|', ': '))}</div><span></span></div>`,
-    ]);
-  const of = l => all.filter(x => x[0] === l).map(x => x[1]),
-    sec = (t, L) => (L.length ? `<section class="card"><h2>${t} <small>${L.length}</small></h2>${L.join('')}</section>` : '');
-  const e = of('e'),
-    w = of('w'),
-    o = of('o');
-  return `<div class="ph"><div><h1>Проверки</h1><p>Исходные данные (ТЗ 3.6), предварительный расчёт и схема (ТЗ 7.4). Всё пересчитывается само; «Перейти» — к месту, где исправить.</p></div></div>
-  ${sec('Нужно исправить', e)}${D().review.length || S.role === 'gip' ? reviewSection() : ''}${sec('Нужно проверить', w)}
-  ${e.length || w.length ? '' : '<div class="banner o"><b>Замечаний нет</b></div>'}${sec('К сведению', of('n'))}
-  <details class="card dn"${S.doneOpen ? ' open' : ''}><summary>Выполнено: ${o.length}</summary>${o.join('')}</details>`;
 };
 P.scheme = () => {
   const d = decisions();
@@ -268,60 +206,64 @@ P.calc = () => {
   ${CFG_FIELDS.map(([k, l, u, h]) => fld(l, num('cfg.' + k, cf[k], u), 'cfg', h || '')).join('')}
   </div></section>`;
 };
+/** Лист схемы и подписи, данные для проекта узла учёта: нужны только документам, поэтому стоят на шаге «Выпуск». */
+const sheetCard = () => {
+  const sh = D().sheet;
+  return `<section class="card"><h2>Лист схемы <small>основная надпись, ГОСТ Р 21.101 форма 3</small></h2><div class="cb">
+  ${fld('Формат', `<select data-s="sheet.format">${opts(FORMATS, sh.format)}</select>`, 'in', 'авто — наименьший по ГОСТ 2.301, куда помещается схема')}
+  ${fld(
+    'Раскладка',
+    `<select data-s="sheet.rows">${['auto', 'compact', '1', '2']
+      .map(v => [v, ROWS[v]])
+      .map(([v, l]) => `<option value="${v}"${(sh.rows || 'auto') === v ? ' selected' : ''}>${l}</option>`)
+      .join('')}</select>`,
+    'in',
+    'компактная — ввод в одну линию с первым контуром, остальные ряды под ним; авто — компактная, если схема ложится на обычный для ИТП лист (А2, А1), иначе лучшая из трёх',
+  )}
+  ${Object.entries(LINE_STYLES)
+    .map(([k, [t, vs]]) =>
+      fld(
+        t,
+        `<select data-s="sheet.${k}">${Object.entries(vs)
+          .map(([v, l]) => `<option value="${v}"${lineStyle(k) === v ? ' selected' : ''}>${l}</option>`)
+          .join('')}</select>`,
+        'in',
+      ),
+    )
+    .join('')}
+  ${fld('Организация', txt('sheet.org', sh.org))}
+  ${fld('Разработал', txt('sheet.dev', sh.dev))}
+  ${fld('Проверил', txt('sheet.chk', sh.chk))}
+  ${fld('Нормоконтроль', txt('sheet.nk', sh.nk))}
+  ${fld('ГИП', txt('sheet.gip', sh.gip))}</div></section>`;
+};
+const uuteCard = () => {
+  const u = D().uute;
+  return `<section class="card"><h2>Узел учёта тепловой энергии <small>для проекта УУТЭ</small></h2><div class="cb">
+  ${fld('Требования ТСО к учёту', txt('tu.meter', D().tu.meter), 'tu')}
+  ${fld('Договор теплоснабжения', txt('uute.contract', u.contract), 'in', 'номер и дата')}
+  ${fld('Граница балансовой принадлежности', txt('uute.boundary', u.boundary), 'in', 'по акту разграничения')}
+  ${fld('Труба от границы до узла учёта', num('uute.boundaryM', u.boundaryM ?? '', 'м'), 'in', 'для потерь; 0 — узел стоит на границе')}
+  ${fld('Температура воздуха в здании', num('uute.tIn', u.tIn, '°C'), 'in', 'для месячного теплопотребления')}
+  ${fld('Холодная вода в формуле учёта', num('uute.tCold', u.tCold, '°C'), 'in', '0 — договорная постоянная, ТСО пересчитает по факту')}
+  ${fld('Передача данных в ТСО', txt('uute.remote', u.remote), 'in', 'например, GSM-модем')}
+  </div></section>`;
+};
 P.docs = () => {
   const g = S.gen,
-    blk = cnt(checks()).e > 0 || g.state !== 'ok';
-  const rows = g.state === 'ok' ? g.spec : [],
-    n = k => rows.filter(r => r.block && r.status === k).length;
-  const show = rows.filter(r => S.specFilter === 'all' || (r.block && r.status === S.specFilter));
-  let body = '',
-    last = '';
-  if (!rows.length) body = '<p class="muted" style="padding:14px">Спецификация появится после сборки схемы.</p>';
-  else if (S.specTab === 'spec') {
-    for (const r of show) {
-      if (r.section !== last) {
-        body += `<tr class="sec"><td colspan="6">${esc(r.section)}</td></tr>`;
-        last = r.section;
-      }
-      const st = STATUS[r.status] || STATUS.pre;
-      body += `<tr data-pos="${esc(r.pos)}"${S.hlPos === r.pos ? ' class="on" id="hlRow"' : ''}><td class="r" style="font-weight:600">${r.pos}</td><td><div>${esc(r.name)}</div>${r.summary ? `<div class="sub">${esc(r.summary)}</div>` : ''}</td><td>${esc(r.marka || '—')}</td>
-        <td class="r">${r.qty}</td><td>${esc(r.unit)}</td><td>${r.block ? `<span class="pill ${st[1]}">${st[0]}</span>` : ''}</td></tr>`;
-    }
-    body = `<table style="min-width:900px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Наименование и техническая характеристика</th><th>Тип, марка</th><th class="r">Кол.</th><th>Ед.</th><th style="width:140px">Подбор</th></tr></thead><tbody>${body}</tbody></table>`;
-  } else {
-    for (const r of show) {
-      const all = (r.calc?.groups || []).flatMap(gr => gr.rows.map(x => ({...x, gr: gr.name})));
-      all.forEach((x, i) => {
-        body += `<tr data-pos="${esc(r.pos)}">${i ? '<td></td>' : `<td class="r" style="font-weight:600">${r.pos}</td>`}<td class="sub">${i && all[i - 1].gr === x.gr ? '' : esc(x.gr)}</td><td>${esc(x.name)}</td><td class="r ${x.bad ? 'bad' : ''}" style="font-weight:600">${SchemeView.numUnit(x.value)}</td><td>${x.src === 'in' ? '<span class="muted">ввод</span>' : chip(x.src)}</td><td class="sub">${esc(x.formula)}</td></tr>`;
-      });
-    }
-    body = `<table style="min-width:1000px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Группа</th><th>Параметр</th><th class="r">Значение</th><th>Источник</th><th>Как получено</th></tr></thead><tbody>${body}</tbody></table>`;
-  }
-  const er = S.exportRes,
+    blk = cnt(checks()).e > 0 || g.state !== 'ok',
+    er = S.exportRes,
     ol = S.olRes,
-    F = [
-      ['all', 'Все'],
-      ['none', 'Нет данных'],
-      ['pre', 'Предварительно'],
-      ['ok', 'Подобрано'],
-    ];
-  const it = readiness(),
-    left = it.filter(x => x[0] !== 'o'),
-    stop = left.filter(x => x[0] === 'e').length,
-    ready = it.filter(x => x[0] === 'o');
-  const cnt1 = [...REL, ...TASK].filter(([k]) => relOn(k)).length;
+    stop = readiness().some(x => x[0] === 'e'),
+    n = [...REL, ...TASK].filter(([k]) => relOn(k)).length;
   return `<div class="ph"><div><h1>Выпуск</h1><p class="keep">Отмеченное попадёт в одну папку: шифр, версия, дата.</p></div>
     <button class="btn" data-ans${approved() ? ' disabled' : ''} title="Заполненный производителями файл опросных листов — со сверкой с расчётом">Загрузить ответы…</button>
-    <button class="btn pri" data-release${stop || !cnt1 ? ' disabled' : ''} title="${stop ? 'Сначала устраните пункты «Блокирует»' : 'Собрать отмеченные документы в одну папку'}">Выпустить отмеченное: ${cnt1}…</button></div>
+    <button class="btn pri" data-release${stop || !n ? ' disabled' : ''} title="${stop ? 'Сначала устраните то, что закрывает выпуск' : 'Собрать отмеченные документы в одну папку'}">Выпустить отмеченное: ${n}…</button></div>
   ${relBanner()}
-  <div class="vg"><section class="card"><h2>Документы</h2>${relList(blk)}</section>
-    <div><section class="card"><h2>${left.length ? 'Обратите внимание' : 'Всё готово'} <small>${ready.length} из ${it.length} готово</small></h2>${left.map(rdRow).join('')}
-      <details class="dn"${S.doneOpen ? ' open' : ''}><summary>Готово: ${ready.length}</summary>${ready.map(rdRow).join('')}</details></section></div></div>
+  <div class="vg"><section class="card"><h2>Документы</h2>${relList(blk)}</section><div>${leftCard()}</div></div>
   ${repBanner()}
   ${specBanner()}
   ${uuteBanner()}
-  ${docs10()}
-  ${blk ? `<div class="banner w"><b>Документы пока не собрать</b><span>${g.state !== 'ok' ? 'Схема не собрана — см. панель схемы.' : 'Есть ошибки в исходных данных — см. «Проверки».'}</span></div>` : ''}
   ${
     er
       ? `<div class="banner o"><b>Готово</b><span>Файлы сохранены${er.checks_ok ? ', проверки 7.4 пройдены' : ' — в протоколе есть ошибки'}.</span>${fileBtns(er.dxf)}</div>
@@ -329,14 +271,6 @@ P.docs = () => {
       : ''
   }
   ${ol ? `<div class="banner o"><b>Опросные листы: ${ol.count}</b><span>${esc(ol.path)}</span>${fileBtns(ol.path)}</div>` : ''}
-  <div class="stats"><div class="stat"><div class="sub">Позиций</div><div>${rows.length}</div><div class="sub">по ${new Set(rows.map(r => r.section)).size} разделам</div></div>
-    <div class="stat"><div class="sub">Подобрано</div><div style="color:var(--ok)">${n('ok')}</div><div class="sub">марка задана</div></div>
-    <div class="stat"><div class="sub">Предварительно</div><div style="color:var(--wrn)">${n('pre')}</div><div class="sub">характеристика по расчёту</div></div>
-    <div class="stat"><div class="sub">Нет данных</div><div style="color:var(--err)">${n('none')}</div><div class="sub">нужен подбор производителя</div></div></div>
-  <section class="card"><div class="bar">
-    <div class="tabs" role="tablist"><button role="tab" data-tab="spec" class="${S.specTab === 'spec' ? 'on' : ''}">Спецификация</button><button role="tab" data-tab="calc" class="${S.specTab === 'calc' ? 'on' : ''}">Расчётные параметры</button></div>
-    <button class="btn sm" data-spf="docx"${blk ? ' disabled' : ''}>Word…</button><button class="btn sm" data-spf="xlsx"${blk ? ' disabled' : ''}>Excel…</button>
-    <span style="flex:1"></span><div class="chips">${F.map(([k, l]) => `<button class="chip ${S.specFilter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div></div>
-    <div class="tw" data-eng>${body}</div>
-    <div class="note" style="padding:0 14px 12px">Серая строка под наименованием — расчётные параметры позиции; полностью — на вкладке «Расчётные параметры» и в Excel на одноимённом листе.</div></section>`;
+  ${docs10()}
+  <div class="grid2">${sheetCard()}${uuteCard()}</div>`;
 };
