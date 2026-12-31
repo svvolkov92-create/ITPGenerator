@@ -55,8 +55,8 @@ def test_release_parts(eng, tmp_path):
     def names(skip):
         r = eng.release(model, {"a": 1}, str(tmp_path), "к" + str(len(skip)), skip)
         return " ".join(f.rsplit("/", 1)[-1] for f in r["files"])
-    full, short = names([]), names(["report", "protocols", "questionnaires", "project"])
-    for part in ("записка", "подбора ТО", "подбора насосов", "подбора клапанов", "опросные", ".itp"):
+    full, short = names([]), names(["report", "startup", "protocols", "questionnaires", "project"])
+    for part in ("записка", "режимная карта", "подбора ТО", "подбора насосов", "подбора клапанов", "опросные", ".itp"):
         assert part in full and part not in short
     for part in ("схема.dxf", "спецификация.xlsx", "проверки"):
         assert part in short
@@ -64,7 +64,7 @@ def test_release_parts(eng, tmp_path):
 
 def test_release_only_chosen_and_tasks(eng, tmp_path):
     model = json.loads(EX.read_text(encoding="utf-8"))
-    skip = ["scheme", "spec", "report", "protocols", "questionnaires"]
+    skip = ["scheme", "spec", "report", "startup", "protocols", "questionnaires"]
     project = {"code": "1", "tasks": {"ak": {"no": 2, "rows": {}}}}
     r = eng.release(model, project, str(tmp_path), "комплект", skip, ["eom", "ak"])
     names = sorted(f.rsplit("/", 1)[-1] for f in r["files"])

@@ -50,6 +50,7 @@ async function runGen() {
       movable: r.movable || [],
       room: r.room,
       press: r.press,
+      own: r.own || [],
       scene: r.scene,
       uute: r.uute,
       pages: r.pages || [],

@@ -398,6 +398,10 @@ function bindPage08(pg) {
   pg.querySelectorAll('[data-report]').forEach(b => {
     b.onclick = doReport;
   });
+  pg.querySelectorAll('[data-startup]').forEach(b => {
+    b.onclick = doStartup;
+  });
+  bindOwn(pg);
   pg.querySelectorAll('[data-release]').forEach(b => {
     b.onclick = doRelease;
   });
@@ -457,6 +461,128 @@ const anl = () => (S.gen.state === 'ok' ? S.gen.analysis : null);
 const waitGen = t => `<section class="card"><p class="muted" style="padding:12px 16px;margin:0">${t}</p></section>`;
 const opt2 = (list, cur) =>
   list.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(l)}</option>`).join('');
+
+/* ---------- свои проверочные режимы ---------- */
+const OWN_MAX = 3;
+const OWN_F = {tn: [-60, 15], tau1: [30, 180], p1: [0.01, 2.5], p2: [0.01, 2.5]}; // пределы, как в модели
+const OWN_ST = {ok: ['хватает', 'p-ok'], check: ['впритык', 'p-pre'], bad: ['не хватает', 'p-none']};
+/** Заготовки: частые случаи с числами этого проекта. */
+const OWN_NEW = {
+  cold: () => ['Сеть холоднее графика', {tau1: Math.round((S.gen.calc?.tau1 ?? D().tu.cut ?? 110) - 15)}],
+  head: () => ['Напор на вводе мал', {p1: D().tu.p1[1] ?? D().tu.p1[0], p2: D().tu.p2[2] ?? D().tu.p2[0]}],
+  off: () => ['Контур в ремонте', {off: D().circuits.length > 1 || hasGvs() ? [D().circuits[0].id] : []}],
+  own: () => ['Свой режим', {}],
+};
+const ownModules = () => [
+  ...D().circuits.map(c => [c.id, `${c.id} · ${c.name}`]),
+  ...(hasGvs()
+    ? [['GVS', D().gvs.zones === 2 ? 'ГВС, 1-я зона' : 'ГВС'], ...(D().gvs.zones === 2 ? [['GVS2', D().gvs.z2.name]] : [])]
+    : []),
+];
+function ownCard() {
+  const L = D().ownReg,
+    off = approved() ? ' disabled' : '';
+  const add =
+    L.length < OWN_MAX
+      ? `<div class="chips own-add"><span class="muted">Добавить:</span>${[
+          ['cold', 'сеть холоднее графика'],
+          ['head', 'напор на вводе мал'],
+          ['off', 'контур в ремонте'],
+          ['own', 'пустой режим'],
+        ]
+          .map(([k, n]) => `<button class="chip" data-ownadd="${k}"${off}>+ ${n}</button>`)
+          .join('')}</div>`
+      : `<p class="note own-add">Режимов не больше ${OWN_MAX}: удалите лишний, чтобы добавить новый.</p>`;
+  return `<section class="card" id="ownCard"><h2>Свои проверочные режимы <small>${L.length} из ${OWN_MAX}</small></h2>
+    <p class="note" style="padding:0 16px 8px;margin:0">Справится ли уже подобранное оборудование при других условиях. Подбор от этих режимов не меняется.</p>
+    ${L.map(ownOne).join('')}${add}</section>`;
+}
+function ownOne(x, i) {
+  const r = S.gen.own?.[i],
+    off = approved() ? ' disabled' : '',
+    mods = ownModules();
+  const inp = (k, label, d) => {
+    const pr = k[0] === 'p',
+      v = x[k] ?? null,
+      was = r?.[k] ?? null;
+    return `<label><span>${label}, ${pr ? esc(punit) : '°C'}</span><input inputmode="decimal" class="inp" data-ownf="${i}.${k}" value="${v === null ? '' : pr ? pv(v) : plain(v, 1)}" placeholder="${was === null ? '—' : pr ? pv(was) : fmt(was, d)}" title="Пусто — как в расчёте"${off}></label>`;
+  };
+  const st = r && {ok: ['Справляется', 'p-ok'], check: ['Проверить', 'p-pre'], bad: ['Не справляется', 'p-none']}[r.state];
+  const rows = (r?.rows || [])
+    .map(b =>
+      b.q === undefined
+        ? `<tr><td><b style="font-weight:500">${esc(b.title)}</b></td><td class="r muted" colspan="6">не нагреть</td><td><span class="pill p-none">не хватает</span></td></tr>`
+        : `<tr><td><b style="font-weight:500">${esc(b.title)}</b></td><td class="r">${fmt(b.q, 0)}</td><td class="r">${fmt(b.t1, 0)} / ${fmt(b.t2, 0)}</td><td class="r">${fmt(b.g, 2)}</td><td class="r">${fmt(b.tau2, 0)}</td><td class="r">${fmt(b.need, 0)} / ${fmt(b.avail, 0)}</td><td class="r"><b${b.share < 100 ? ' class="bad"' : ''}>${b.share} %</b></td><td><span class="pill ${OWN_ST[b.state][1]}">${OWN_ST[b.state][0]}</span></td></tr>`,
+    )
+    .join('');
+  const notes = r
+    ? [
+        ...r.rows.filter(b => b.notes.length).map(b => [b.state, `${b.title}. ${b.notes.join(' ')}`]),
+        ...r.checks.map(c => [c.state, c.text]),
+      ]
+    : [];
+  return `<div class="own"><div class="own-h"><input class="inp" data-ownn="${i}" value="${esc(x.name)}" maxlength="60" aria-label="Название режима"${off}>${st ? `<span class="pill ${st[1]}">${st[0]}</span>` : ''}<span style="flex:1"></span><button class="link" data-owndel="${i}"${off}>Удалить</button></div>
+    <div class="own-f">${inp('tn', 'Наружный воздух', 0)}${inp('tau1', 'Подача сети τ1', 0)}${inp('p1', 'Давление P1', 2)}${inp('p2', 'Давление P2', 2)}
+      <div class="own-m"><span>Работают</span><div class="chips">${mods.map(([id, n]) => `<button class="chip${(x.off || []).includes(id) ? '' : ' on'}" data-ownm="${i}.${id}" aria-pressed="${!(x.off || []).includes(id)}" title="${(x.off || []).includes(id) ? 'Выключен — нажмите, чтобы включить' : 'Включён — нажмите, чтобы выключить'}"${off}>${esc(n)}</button>`).join('')}</div></div></div>
+    ${rows ? `<div class="tw"><table class="itab" style="min-width:760px"><thead><tr><th>Контур, зона</th><th class="r">Q, кВт</th><th class="r">t1 / t2, °C</th><th class="r">Из сети, т/ч</th><th class="r">τ2, °C</th><th class="r">Напор нужен / есть, кПа</th><th class="r">Даст</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
+    ${notes.map(([s, t]) => `<div class="own-n ${s}">${esc(t)}</div>`).join('')}</div>`;
+}
+function bindOwn(pg) {
+  const L = D().ownReg;
+  pg.querySelectorAll('[data-ownadd]').forEach(b => {
+    b.onclick = () => {
+      const [name, f] = OWN_NEW[b.dataset.ownadd](),
+        same = L.filter(x => x.name.startsWith(name)).length;
+      L.push({name: same ? `${name} ${same + 1}` : name, tn: null, tau1: null, p1: null, p2: null, off: [], ...f});
+      touch(true, 'Добавлен проверочный режим');
+    };
+  });
+  pg.querySelectorAll('[data-owndel]').forEach(b => {
+    b.onclick = () => {
+      L.splice(+b.dataset.owndel, 1);
+      touch(true, 'Удалён проверочный режим');
+    };
+  });
+  pg.querySelectorAll('[data-ownn]').forEach(e => {
+    e.onchange = () => {
+      L[+e.dataset.ownn].name = e.value.trim() || 'Без названия';
+      touch(true);
+    };
+  });
+  pg.querySelectorAll('[data-ownm]').forEach(b => {
+    b.onclick = () => {
+      const [i, id] = b.dataset.ownm.split('.'),
+        x = L[+i],
+        set = new Set(x.off);
+      if (!set.delete(id)) set.add(id);
+      x.off = [...set];
+      touch(true, `Режим «${x.name}»`);
+    };
+  });
+  pg.querySelectorAll('[data-ownf]').forEach(e => {
+    e.onchange = () => {
+      const [i, k] = e.dataset.ownf.split('.'),
+        [lo, hi] = OWN_F[k],
+        pr = k[0] === 'p';
+      let v = null;
+      if (e.value.trim()) {
+        v = toNum(e.value, pr ? punit : '°C');
+        if (v !== null && pr) v /= PK[punit];
+        if (v === null) {
+          bad(e);
+          return;
+        }
+        if (v < lo || v > hi) {
+          toast(`Значение — от ${pr ? pv(lo) : lo} до ${pr ? pv(hi) : hi} ${pr ? punit : '°C'}`);
+          renderPage();
+          return;
+        }
+      }
+      L[+i][k] = v;
+      touch(true, `Режим «${L[+i].name}»`);
+    };
+  });
+}
 
 /* ---------- шаг «Режимы» ---------- */
 P.regimes = () => {
@@ -519,10 +645,10 @@ P.regimes = () => {
     <div style="margin-top:10px"><button class="btn sm" data-go="pick">${cur ? 'Изменить' : 'Принять'} в «Подборе»</button></div></div>
     <div class="rch">${m.svg}</div></div>
     <div class="banner ${m.ok ? 'o' : 'w'}" style="margin:0 16px 12px"><span>${esc(m.text)}</span></div>${m.notes.map(n => `<p class="note" style="padding:0 16px 8px;margin:0">${esc(n)}</p>`).join('')}</section>`;
-  if (Object.keys(S.gen.press?.states || {}).length) return `${head}${gvs}${met}${cav}`;
+  if (Object.keys(S.gen.press?.states || {}).length) return `${head}${ownCard()}${gvs}${met}${cav}`;
   return `${head}<section class="card"><div class="bar"><b style="font-weight:600">Давление от ввода до выхода</b><span style="flex:1"></span>
       ${ids.length ? `<select class="inp" id="pzId" style="width:auto">${opt2(ids, S.pzId)}</select><div class="tabs">${regs.map(x => `<button class="${x.regime === S.pzReg ? 'on' : ''}" data-pzr="${x.regime}">${esc(x.regime_name)}</button>`).join('')}</div>` : ''}</div>${pz}</section>
-    ${gvs}${met}${cav}`;
+    ${ownCard()}${gvs}${met}${cav}`;
 };
 
 /* ---------- характеристика насоса в строке подбора ---------- */

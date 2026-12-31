@@ -255,6 +255,7 @@ function pathLabel(p, d, idx) {
   if (ks[0] === 'room') return 'Помещение ИТП';
   if (ks[0] === 'pipeDn') return `DN трубы ${p.split('.').slice(1).join('.').split('|')[0]}`;
   if (ks[0] === 'pipeLen') return `Длина трубы ${p.split('.').slice(1).join('.').split('|')[0]}`;
+  if (ks[0] === 'ownReg') return `Свой режим ${+ks[1] + 1}`;
   if (ks[0] === 'meters') return 'Диапазон расходомера';
   if (ks[0] === 'revisions') return 'Изменение после выпуска';
   if (ks[0] === 'tu' && ks[1] === 'table') return `График ТСО, строка ${+ks[2] + 1}`;

@@ -254,6 +254,17 @@ class Revision(_Open):
     text: str = ""
 
 
+class CheckRegime(_Open):
+    """Свой проверочный режим: подобранное оборудование при других условиях. На подбор не влияет.
+    Пустое поле — как в ТУ: τ1 по графику при tn, давления расчётные (без отопления — летние)."""
+    name: str = Field(min_length=1, max_length=60)
+    tn: float | None = Field(default=None, ge=-60, le=15)      # наружный воздух, °C; нет — расчётная
+    tau1: float | None = Field(default=None, ge=30, le=180)    # подача сети, °C
+    p1: float | None = Field(default=None, gt=0, le=2.5)       # давления на вводе, МПа
+    p2: float | None = Field(default=None, gt=0, le=2.5)
+    off: list[str] = Field(default_factory=list)               # выключенные контуры и зоны ГВС: C1, GVS, GVS2
+
+
 class ProjectModel(_Open):
     project: ProjectInfo
     version: str = "черновик"
@@ -272,6 +283,7 @@ class ProjectModel(_Open):
     room: Room | None = None                                                    # помещение ИТП
     revisions: list[Revision] = Field(default_factory=list)                     # изменения после выпуска
     metering: Metering = Field(default_factory=Metering)                        # проект узла учёта (УУТЭ)
+    check_regimes: list[CheckRegime] = Field(default_factory=list, max_length=3)    # свои режимы (ownregimes.py)
 
     @field_validator("pipe_len")
     @classmethod

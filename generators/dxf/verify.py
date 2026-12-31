@@ -173,6 +173,20 @@ def _hydraulics(sheet: Any) -> list[Param]:
                   LEVEL[c.level], c.text, "pipes") for c in checks]
 
 
+def _own(sheet: Any) -> list[Param]:
+    """Свои проверочные режимы: на подбор не влияют, поэтому не «не сходится», а «проверить»."""
+    out: list[Param] = []
+    for n, r in enumerate(sheet.own):
+        bad = [(b.title, " ".join(b.notes)) for b in r.branches if b.state != OK] + \
+              [("Узел в целом", t) for s, t in r.checks if s != OK]
+        out += [Param(f"own:{n}:{i}", "Свои режимы", r.name, item, "", "", CHECK, text, "regimes")
+                for i, (item, text) in enumerate(bad)]
+        if not bad:
+            out.append(Param(f"own:{n}", "Свои режимы", r.name, "Подобранное оборудование", "справляется", "", OK, "",
+                             "regimes"))
+    return out
+
+
 def _confirmed(sheet: Any) -> list[Param]:
     """Подбор по каталогу до ответа изготовителей — одной строкой на все позиции."""
     rows = [r for r in sheet.spec if any(sheet.model.equipment.get(k, {}).get("PREDV") for k in r.keys)]
@@ -240,7 +254,7 @@ def params(sheet: Any, root: Path) -> list[Param]:
     out = [*_confirmed(sheet), *_hx(sheet, root), *_pumps(sheet, root), *_valves(sheet, root), *_fittings(sheet, root)]
     if sheet.pipes:
         out += _metering(sheet, root)
-    out += [*_hydraulics(sheet), *_room(sheet)]
+    out += [*_hydraulics(sheet), *_own(sheet), *_room(sheet)]
     out += [*_elements(sheet, {p.note for p in out}), *_assumed(sheet)]
     return out
 

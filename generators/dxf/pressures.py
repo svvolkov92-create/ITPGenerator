@@ -86,7 +86,7 @@ def _apparatus(h: Hydro, key: str, regime: str) -> tuple[str, str, float]:
     return "Теплообменник ГВС" + (", II ступень" if role == "hx_stage2" else ""), "hx", h.zone_hx_dp(z, regime)
 
 
-def _flow(h: Hydro, module: str, regime: str) -> float:
+def net_flow(h: Hydro, module: str, regime: str) -> float:
     if module in h.circ:
         r = h.circ[module].regimes.get(regime)
         return r.g_net if r else 0.0
@@ -97,7 +97,7 @@ def _tau1(h: Hydro, regime: str) -> float:
     return h.summer()[0] if regime == "S" else (h.net_design() if regime == "P1" else h.net_break())[0]
 
 
-def _title(h: Hydro, module: str) -> str:
+def module_title(h: Hydro, module: str) -> str:
     return f"{module} · {h.circ[module].c.name}" if module in h.circ else h.zones[module].name
 
 
@@ -105,12 +105,12 @@ def _state(pipes: Piping, h: Hydro, regime: str, net: str, p1: float, p2: float)
     avail, t1 = (p1 - p2) * 1000, _tau1(h, regime)
     st = State(regime, net, p1, p2, h.rdd_drop(p1, p2), 0.0)
     modules = [m for m, x in pipes.legs.items() if "net" in x and regime in pipes.losses.get(m, {})
-               and _flow(h, m, regime) > 0]
-    st.g = sum(_flow(h, m, regime) for m in modules)
+               and net_flow(h, m, regime) > 0]
+    st.g = sum(net_flow(h, m, regime) for m in modules)
     for m in modules:
         v: Valve | None = h.circ[m].valve if m in h.circ else h.zones[m].valve
-        g = _flow(h, m, regime)
-        w = Way(m, _title(h, m), [], g=g, t1=t1, open=100 * (m3h(g, t1) / v.kvs) ** 2 if v else 0.0)
+        g = net_flow(h, m, regime)
+        w = Way(m, module_title(h, m), [], g=g, t1=t1, open=100 * (m3h(g, t1) / v.kvs) ** 2 if v else 0.0)
         leg = pipes.legs[m]["net"]
         steps: list[Point] = []
         for x in leg:
@@ -171,7 +171,7 @@ def _second(pipes: Piping, h: Hydro, module: str) -> Way | None:
         press -= q.dp
         q.p = press
     src = Point("Из системы" if cc else "Водопровод", None, "src", None, None, 0.0, start, first)
-    return Way(module, _title(h, module), [src, *pts], g=cc.g_sec if cc else z.g_hot if z else 0.0)
+    return Way(module, module_title(h, module), [src, *pts], g=cc.g_sec if cc else z.g_hot if z else 0.0)
 
 
 def solve(pipes: Piping, h: Hydro) -> Pressures:

@@ -10,7 +10,7 @@ from typing import Any
 
 import numpy as np
 
-from . import album, fontmetrics, holders, piping, pressures, reducers, roomplan, routing, scene3d, signals
+from . import album, fontmetrics, holders, ownregimes, piping, pressures, reducers, roomplan, routing, scene3d, signals
 from .analysis import Analysis, analyse
 from .calcparams import Hydro, f
 from .drawing import Drawing, InsertP, PolyP, TextP
@@ -79,6 +79,7 @@ class Sheet:
     plan: roomplan.Plan | None = None                          # план помещения (roomplan.py)
     scene: dict | None = None                                  # помещение в 3D: трубы, арматура, опоры (scene3d.py)
     press: pressures.Pressures | None = None                  # давления по элементам (pressures.py)
+    own: list[ownregimes.OwnRegime] = field(default_factory=list)      # свои проверочные режимы (ownregimes.py)
     pipes: piping.Piping | None = None                        # длины, потери, изоляция труб (piping.py)
     rows: int = 1                                              # раскладка: 1, 2 (ГВС — вторым рядом) или COMPACT
     side: Rect | None = None                                   # место для таблиц слева от рядов (компактная)
@@ -280,6 +281,7 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
     _dn_from_equipment(sheet)
     _pipes(sheet)
     _apply_calc(sheet)
+    sheet.own = ownregimes.solve(sheet)
     for t in sheet.d.texts:                 # подписи, сдвинутые вручную
         lx, ly = model.scheme.shifts.get(t.meta.get("label", ""), (0.0, 0.0))
         t.pos = rnd((t.pos[0] + lx, t.pos[1] + ly))

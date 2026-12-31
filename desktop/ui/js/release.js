@@ -82,6 +82,10 @@ const relBanner = () =>
 const fileName = f => f.split(/[\\/]/).pop();
 const repBanner = () =>
   !S.repRes ? '' : `<div class="banner o"><b>Расчётная записка</b><span>${esc(S.repRes.path)}</span>${fileBtns(S.repRes.path)}</div>`;
+const startBanner = () =>
+  !S.startRes
+    ? ''
+    : `<div class="banner o"><b>Режимная карта и инструкция по пуску</b><span>${esc(S.startRes.path)}</span>${fileBtns(S.startRes.path)}</div>`;
 const specBanner = () =>
   !S.specRes ? '' : `<div class="banner o"><b>Спецификация</b><span>${esc(S.specRes.path)}</span>${fileBtns(S.specRes.path)}</div>`;
 const uuteBanner = () =>
@@ -90,6 +94,7 @@ const REL = [
   ['scheme', 'Схема и листы'],
   ['spec', 'Спецификация'],
   ['report', 'Расчётная записка'],
+  ['startup', 'Режимная карта и пуск'],
   ['protocols', 'Протоколы подбора'],
   ['questionnaires', 'Опросные листы'],
   ['uute', 'Узел учёта (УУТЭ)'],
@@ -100,7 +105,7 @@ const relSel = () =>
   (S.relSel ||= {
     scheme: true,
     spec: true,
-    ...Object.fromEntries(['report', 'protocols', 'questionnaires', 'project'].map(k => [k, WS.release[k] !== false])),
+    ...Object.fromEntries(['report', 'startup', 'protocols', 'questionnaires', 'project'].map(k => [k, WS.release[k] !== false])),
   });
 const relOn = k => !!relSel()[k] && (k !== 'questionnaires' || !!S.gen.questionnaires);
 function relList(blk) {
@@ -111,6 +116,7 @@ function relList(blk) {
     scheme: `DXF${D().sheet.album !== false && g.pages?.length ? `, листов ${g.pages.length}` : ''}, протокол проверок`,
     spec: `XLSX и DOCX${g.state === 'ok' ? `, позиций ${g.spec.length}` : ''}`,
     report: 'DOCX',
+    startup: `DOCX: режимы${D().ownReg?.length ? ' и свои проверочные' : ''}, уставки, показания приборов, порядок пуска`,
     protocols: 'DOCX: теплообменники, насосы, клапаны',
     questionnaires: g.questionnaires ? `XLSX, позиций ${g.questionnaires}` : 'не нужны: данные есть у всех позиций',
     project: '.itp этой версии',
@@ -119,6 +125,7 @@ function relList(blk) {
   const one = {
     scheme: ['data-exp1', 'Схема и спецификация — отдельными файлами в выбранную папку'],
     report: ['data-report', 'Только записка'],
+    startup: ['data-startup', 'Только режимная карта и инструкция по пуску'],
     questionnaires: ['data-ol1', 'Только опросные листы'],
   };
   const row = (k, n, s, dis, btn) =>
@@ -176,6 +183,22 @@ async function doReport() {
     if (S.step === 'docs') renderPage();
   } catch (e) {
     toast('Записка не сформирована: ' + e.message, 7000);
+  }
+}
+async function doStartup() {
+  if (S.gen.state !== 'ok') {
+    toast('Режимная карта строится по собранной схеме — сначала устраните ошибку схемы', 5000);
+    return;
+  }
+  const path = await askPath(baseName('режимная карта и пуск'), 'docx', 'Документ Word');
+  if (!path) return;
+  toast('Формирую режимную карту…', 30000);
+  try {
+    S.startRes = await call('startup', {model: toModel(), path});
+    toast('Режимная карта готова');
+    if (S.step === 'docs') renderPage();
+  } catch (e) {
+    toast('Режимная карта не сформирована: ' + e.message, 7000);
   }
 }
 async function doRelease() {

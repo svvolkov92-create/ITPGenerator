@@ -205,6 +205,6 @@ def test_engine_commands(tmp_path):
     assert eng.generate(m)["uute"]
     for kind in ("docx", "dxf"):
         assert eng.uute(m, str(tmp_path / "узел"), kind)["path"].endswith(kind)
-    skip = ["scheme", "spec", "report", "protocols", "questionnaires", "project"]
+    skip = ["scheme", "spec", "report", "startup", "protocols", "questionnaires", "project"]
     files = eng.release(m, {}, str(tmp_path), "к", skip, None, True)["files"]
     assert len(files) == 2 and all("УУТЭ" in f for f in files)

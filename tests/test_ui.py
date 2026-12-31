@@ -549,3 +549,37 @@ def test_own_meter_is_accepted_in_selection(app):
     app.p.click("[data-metset]")
     app.settle()
     assert app.js("() => D().equipment['INLET.fe2'].DN") == "40"
+
+
+def test_own_regimes_and_regime_map(app, tmp_path):
+    app.change(ROOM)
+    app.step("regimes")
+    app.p.click("[data-ownadd='cold']")
+    app.settle()
+    app.p.click("[data-ownadd='off']")
+    app.settle()
+    assert app.js("() => toModel().check_regimes.map(r => r.off)") == [[], ["C1"]]
+    assert app.js("() => S.gen.own.map(r => r.rows.length)") == [3, 2]
+    app.p.fill("[data-ownf='0.tau1']", "300")
+    app.p.keyboard.press("Tab")
+    assert app.js("() => D().ownReg[0].tau1") != 300                # вне пределов — не принимается
+    app.p.fill("[data-ownf='0.tau1']", "80")
+    app.p.keyboard.press("Tab")
+    app.settle()
+    assert app.js("() => S.gen.own[0].state") == "bad" and "нужной теплоты" in app.p.inner_text("#ownCard")
+    app.p.click("[data-ownm='1.C1']")
+    app.settle()
+    assert app.js("() => S.gen.own[1].rows.length") == 3
+    app.p.click("[data-owndel='1']")
+    app.settle()
+    assert app.js("() => D().ownReg.length") == 1
+    app.step("verify")
+    app.p.wait_for_function("() => document.querySelector('#page').innerText.includes('Свои режимы')", timeout=60_000)
+    app.step("docs")
+    assert app.p.locator("[data-rel='startup']").is_checked()
+    app.js("p => { askPath = async (n, ext) => `${p}/${n}.${ext}` }", str(tmp_path))
+    app.p.click("[data-startup]")
+    app.p.wait_for_function("() => S.startRes", timeout=60_000)
+    assert [p.suffix for p in tmp_path.iterdir()] == [".docx"]
+    old = app.js("() => { const p = structuredClone(D()); delete p.ownReg; return fromFile(p).ownReg }")
+    assert old == []                                                # файлы до 0.31 открываются

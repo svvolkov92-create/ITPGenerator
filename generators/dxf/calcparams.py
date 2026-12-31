@@ -469,7 +469,8 @@ class Hydro:
         return max(0.0, (p1 - p2) * 1000 - self.rdd_set) if self.m.tech_conditions.rdd else 0.0
 
     # --- контур отопления/вентиляции
-    def _regime(self, c: Circuit, name: str, tn: float, tau1: float, tau2_sched: float | None) -> Regime:
+    def circuit_regime(self, c: Circuit, name: str, tn: float, tau1: float, tau2_sched: float | None) -> Regime:
+        """Контур при температуре наружного воздуха tn и подаче сети tau1: нагрузка, температуры, расходы."""
         s = self.s
         qb = (T_IN - tn) / (T_IN - self.t_design)
         dtp, th = (c.t_supply + c.t_return) / 2 - T_IN, c.t_supply - c.t_return
@@ -495,12 +496,12 @@ class Hydro:
     def _circuit(self, c: Circuit) -> CircCalc:
         s = self.s
         warnings: list[str] = []
-        p1 = self._regime(c, "Р1", self.t_design, *self.net_design())
+        p1 = self.circuit_regime(c, "Р1", self.t_design, *self.net_design())
         regimes = {"P1": p1}
         tb1, tb2 = self.net_break()
         if self.tn_break > self.t_design:
             try:
-                regimes["P2"] = self._regime(c, "Р2", self.tn_break, tb1, tb2)
+                regimes["P2"] = self.circuit_regime(c, "Р2", self.tn_break, tb1, tb2)
             except CalcError as exc:
                 warnings.append(str(exc))
         for r in regimes.values():

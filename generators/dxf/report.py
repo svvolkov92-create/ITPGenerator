@@ -204,6 +204,30 @@ def _regimes(doc: Docx, sheet: Any) -> None:
               f"Gmax/Gmin = {_v(hy.s.meter_range, 0)}.", size=18, italic=True)
 
 
+    for r in sheet.own:
+        sub(f"Проверочный режим «{r.name}»")
+        own_regime(doc, r)
+
+
+OWN_STATE = {"ok": "хватает", "check": "впритык", "bad": "НЕ ХВАТАЕТ"}
+
+
+def own_regime(doc: Docx, r: Any) -> None:
+    """Свой проверочный режим: условия, ветви и выводы."""
+    doc.p(f"Условия: наружный воздух {_v(r.tn, 0)} °C, подача сети {_v(r.tau1, 0)} °C, P1/P2 "
+          f"{_v(r.p1, 2)}/{_v(r.p2, 2)} МПа" + (f"; выключено: {', '.join(r.off)}" if r.off else "")
+          + ". Оборудование — принятое в подборе.")
+    if r.branches:
+        doc.table([["Контур, зона", "Q, кВт", "t1/t2, °C", "τ2, °C", "G сети, т/ч", "Нужно / есть, кПа", "Даст, %",
+                    "Вывод"]]
+                  + [[b.title, _v(b.heat.q, 0), f"{_v(b.heat.t1, 0)}/{_v(b.heat.t2, 0)}", _v(b.heat.tau2, 0),
+                      _v(b.heat.g, 2), f"{_v(b.rest + b.open, 0)} / {_v(b.rest + b.have, 0)}", _v(b.share * 100, 0),
+                      OWN_STATE[b.state]] if b.heat else [b.title, *["—"] * 5, "0", OWN_STATE[b.state]]
+                     for b in r.branches], [2400, 800, 950, 750, 1000, 1400, 800, 1400])
+    for text in [f"{b.title}. {' '.join(b.notes)}" for b in r.branches if b.notes] + [t for _, t in r.checks]:
+        doc.p(text)
+
+
 def _pipes(doc: Docx, sheet: Any) -> None:
     """Трубопроводы по участкам: длина, потери, изоляция; потери обвязки по контурам."""
     hy, tubes, s = sheet.hydro, sheet.pipes, sheet.model.calc

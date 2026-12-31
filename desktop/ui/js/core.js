@@ -172,6 +172,7 @@ const EXAMPLE = () => ({
   pipeDn: {}, // DN участков, выбранные вручную
   pipeLen: {}, // длины участков труб, заданные вручную, м: имя участка → длина
   room: null, // помещение ИТП: размеры, двери, ввод, препятствия, правка расстановки
+  ownReg: [], // свои проверочные режимы: {name, tn, tau1, p1, p2, off}
   revisions: [], // изменения после выпуска: облака на схеме и графы основной надписи
   tasks: {}, // выданные задания смежникам: раздел → {no, at, rows}
   sheet: {
@@ -458,6 +459,14 @@ function toModel() {
     room: d.room || null,
     pipe_len: d.pipeLen || {},
     pipe_dn: d.pipeDn || {},
+    check_regimes: (d.ownReg || []).map(({name, tn, tau1, p1, p2, off}) => ({
+      name: name || 'Без названия',
+      tn: tn ?? null,
+      tau1: tau1 ?? null,
+      p1: p1 ?? null,
+      p2: p2 ?? null,
+      off: off || [],
+    })),
     revisions: (d.revisions || []).map(({no, doc, date, keys, text}) => ({
       no,
       doc: doc || '',

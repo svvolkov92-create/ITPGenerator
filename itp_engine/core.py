@@ -21,11 +21,13 @@ from generators.dxf import (
     fitselect,
     fixes,
     metering,
+    ownregimes,
     piping,
     pressures,
     pumpselect,
     reducers,
     roomplan,
+    startup,
     tasks,
     uute,
     uutesheets,
@@ -150,6 +152,7 @@ class Engine:
             "pipes": piping.as_dict(sheet.pipes, sheet.hydro) if sheet.pipes and sheet.hydro else None,
             "press": pressures.as_dict(sheet.press, sheet.pipes, sheet.hydro, reducers.places(sheet.all, self.manifest))
             if sheet.press and sheet.pipes and sheet.hydro else None,
+            "own": ownregimes.as_dict(sheet.own),
             "calc": calctable.table(sheet.hydro) if sheet.hydro else None,
             "pages": [{"title": p.title, "format": p.fmt.name, "scheme": p.scheme} for p in sheet.pages],
             "ms": round((time.perf_counter() - t0) * 1000),
@@ -277,6 +280,11 @@ class Engine:
         out = write_report(sheet, Path(path), VERSION)
         return {"path": str(out), "folder": str(out.parent)}
 
+    def startup(self, model: dict, path: str) -> dict:
+        """Режимная карта и инструкция по пуску DOCX."""
+        out = startup.write(self._sheet(_model(model)), Path(path), VERSION)
+        return {"path": str(out), "folder": str(out.parent)}
+
     def uute(self, model: dict, path: str, kind: str) -> dict:
         """Проект узла учёта тепловой энергии: kind — docx (записка) или dxf (чертежи)."""
         if kind not in ("docx", "dxf"):
@@ -372,7 +380,7 @@ class Engine:
                 kinds: list[str] | None = None, uute_set: bool = False) -> dict:
         """Комплект выпуска в одну папку: схема DXF, спецификация, протокол проверок, опросные листы,
         расчётная записка и файл проекта той же версии. skip — что не нужно: scheme (с протоколом
-        проверок), spec, report, protocols, questionnaires, project. kinds — задания смежникам: выдаются
+        проверок), spec, report, startup, protocols, questionnaires, project. kinds — задания смежникам: выдаются
         вместе с комплектом, номер выдачи записывается и в файл проекта. uute_set — добавить проект узла учёта."""
         off = set(skip or ())
         m = _model(model)
@@ -400,6 +408,8 @@ class Engine:
             files.append(str(ol))
         if "report" not in off:
             files.append(str(write_report(sheet, base / f"{code} расчётная записка.docx", VERSION)))
+        if "startup" not in off:
+            files.append(str(startup.write(sheet, base / f"{code} режимная карта и пуск.docx", VERSION)))
         blocks = {i.block for i in sheet.d.inserts} if "protocols" not in off else set()
         if "ITP_TO_PLAST" in blocks:
             files.append(str(write_protocol(sheet, self.root, base / f"{code} протокол подбора ТО.docx", VERSION)[0]))
@@ -589,7 +599,7 @@ class Engine:
                                                     "tasks_issue": self.tasks_issue, "tasks_diff": self.tasks_diff,
                                                     "changes": self.changes, "try_fix": self.try_fix,
                                                     "update_get": self.update_get, "update_run": self.update_run,
-                                                    "report": self.report, "uute": self.uute,
+                                                    "report": self.report, "startup": self.startup, "uute": self.uute,
                                                     "release": self.release,
                                                     "hx_select": self.hx_select, "hx_protocol": self.hx_protocol,
                                                     "pump_select": self.pump_select,
