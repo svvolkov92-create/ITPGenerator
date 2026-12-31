@@ -263,6 +263,7 @@ P.docs = () => {
   <div class="vg"><section class="card"><h2>Документы</h2>${relList(blk)}</section><div>${leftCard()}</div></div>
   ${repBanner()}
   ${startBanner()}
+  ${pdfBanner()}
   ${specBanner()}
   ${uuteBanner()}
   ${

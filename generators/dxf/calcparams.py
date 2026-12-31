@@ -48,7 +48,8 @@ MIX_HEAD = 3.0                  # запас напора насоса смеш�
 HX_RESERVE = 20.0               # запас поверхности нагрева, % (СП 510.1325800, п. 8.2.4)
 HX_DP_MAX = 30.0                # сопротивление теплообменника по каждой стороне, кПа (п. 8.2.8)
 TOP_HEAD = 10.0                 # избыточный напор подпитки в верхней точке системы, м (п. 6.8)
-TANK_MAX_M = 45.0               # статическая высота, до которой применяют мембранные баки, м (п. 8.6.1)
+UPD_TANK = 1.3                  # запас бака установки поддержания давления к объёму расширения (каталог АДЛ)
+UPD_BAND = 0.02                 # с какой точностью установка держит давление, МПа (там же)
 GVS_ONE_HX = 2000.0             # один теплообменник ГВС в ступени — до 2 МВт (п. 8.2.7)
 STAGE1_OUT = 15.0               # греющая вода после I ступени ГВС — не ниже, °C (прил. Д, п. Д.6)
 PSV_TABLE_MAX = 1500.0          # выше — предохранительный клапан по ГОСТ 12.2.085 (табл. 8.3)
@@ -240,6 +241,7 @@ class CircCalc:
     warnings: list[str] = field(default_factory=list)
     u: float | None = None         # коэффициент смешения (зависимое присоединение с насосом)
     g_mix: float | None = None     # подача насоса смешения, т/ч
+    g_exp: float | None = None     # расход расширения при нагреве на полной мощности, м³/ч (установка поддержания)
     p_ret: tuple[float, float] | None = None   # давление в обратном трубопроводе системы, МПа: мин., макс.
 
 
@@ -550,8 +552,16 @@ class Hydro:
         if pset is not None and p_st is not None and pset < p_st + 0.05 - 1e-9:
             warnings.append(f"Давление настройки предохранительного клапана {f(pset, 2)} МПа меньше рабочего "
                             f"перед насосом {f(p_st, 2)} МПа + 0,05: клапан будет срабатывать.")
-        tank, tank_note = None, ""
-        if c.volume_l and p_st is not None and pset:
+        tank, tank_note, g_exp = None, "", None
+        if c.hold_unit:
+            if c.volume_l:
+                e = interp(EXPANSION, c.t_supply)
+                tank = UPD_TANK * c.volume_l * e
+                tank_note = (f"V = 1,3·Vсист·e = 1,3·{f(c.volume_l, 0)}·{f(e, 4)}; e — увеличение объёма воды от 10 до "
+                             f"{f(c.t_supply, 0)} °C, 1,3 — запас по каталогу изготовителя")
+            # прирост объёма при нагреве на полной мощности: Q/(c·ρ) умножить на расширение воды на градус
+            g_exp = K_FLOW * c.q_kw * (interp(EXPANSION, c.t_supply) - interp(EXPANSION, c.t_supply - 10)) / 10
+        elif c.volume_l and p_st is not None and pset:
             pe = pset - 0.05 if pset <= 0.5 else 0.9 * pset          # конечное давление бака (VDI 4708)
             e = interp(EXPANSION, c.t_supply)
             ve, vv = c.volume_l * e, max(0.005 * c.volume_l, 3.0)
@@ -563,7 +573,7 @@ class Hydro:
                 warnings.append(f"Бак не подобрать: конечное давление {f(pe, 2)} МПа не выше начального "
                                 f"{f(p_st, 2)} МПа — увеличьте допустимое давление системы.")
         return CircCalc(c, hx, regimes, g_net, p1.g_sec, valve, head, p_st, p_work, pset, pset_src, pset_note,
-                        tank, tank_note, warnings)
+                        tank, tank_note, warnings, g_exp=g_exp)
 
     def _dependent(self, c: Circuit, regimes: dict[str, Regime], warnings: list[str]) -> CircCalc:
         """Зависимое присоединение: насос смешения на перемычке (dependent) или прямое (direct)."""

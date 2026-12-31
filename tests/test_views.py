@@ -115,7 +115,9 @@ def test_supports_hang_and_stay_clear(sheet, scene):
 
 
 def test_tanks_are_piped(sheet, scene):
-    tanks = {i.key: i for i in sheet.plan.items if i.kind == "tank" and i.x is not None}
+    # у бака установки своей подводки нет: он соединён с её блоком
+    tanks = {i.key: i for i in sheet.plan.items if i.kind in ("tank", "upd") and i.x is not None
+             and not i.key.split("#")[0].endswith(".upd_tank")}
     tubes = {t["tank"]: t for t in scene["tubes"] if t.get("tank")}
     assert set(tubes) == {k for k, i in tanks.items() if i.h + 0.2 <= 2.5}
     for k, t in tubes.items():

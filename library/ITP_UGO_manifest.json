@@ -1,7 +1,7 @@
 {
   "library": {
     "name": "ITP_UGO",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "status": "состав и правила сверены по тексту ГОСТ 21.205-2016, 21.206-2012, 21.208-2013; начертания — см. gost_check каждого блока",
     "dxf_file": "ITP_UGO_library.dxf",
     "dxf_version": "R2013 (AC1027)",
@@ -3099,6 +3099,101 @@
         0.0,
         4.333,
         7.0
+      ]
+    },
+    {
+      "name": "ITP_UPD",
+      "title": "Установка поддержания давления",
+      "category": "equipment",
+      "gost": "ГОСТ 21.205-2016",
+      "flow_dependent": false,
+      "symmetric": true,
+      "base_point": "порт in (снизу)",
+      "allowed_rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror_allowed": false,
+      "ports": [
+        {
+          "name": "in",
+          "x": 0,
+          "y": 0,
+          "dir": [
+            0,
+            -1
+          ],
+          "kind": "pipe",
+          "note": ""
+        }
+      ],
+      "attributes": [
+        {
+          "tag": "POS",
+          "prompt": "Позиция по спецификации",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "MARKA",
+          "prompt": "Тип, марка",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KOD_BD",
+          "prompt": "Код записи в базе оборудования",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "KONTUR",
+          "prompt": "Контур / система",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "V",
+          "prompt": "Объём бака, л",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "N",
+          "prompt": "Мощность насоса, кВт",
+          "default": "",
+          "visible": false
+        },
+        {
+          "tag": "ZNAK",
+          "prompt": "Надпись в обозначении",
+          "default": "УПД",
+          "visible": true
+        }
+      ],
+      "spec": {
+        "section": "Оборудование",
+        "name_template": "Установка поддержания давления {MARKA}, бак V={V} л",
+        "unit": "шт",
+        "counted": true
+      },
+      "notes": "Насосы, перепускные клапаны, автоматика и безнапорный бак одним обозначением.",
+      "needs_gost_check": true,
+      "leader_tip": [
+        0.0,
+        7.6
+      ],
+      "gost_check": {
+        "composition": "прямоугольник с надписью: обозначения установки в ГОСТ 21.205 нет",
+        "drawing": "нет в ГОСТ — начертание мастерской"
+      },
+      "bbox": [
+        -4.5,
+        0.0,
+        4.5,
+        9.0
       ]
     },
     {

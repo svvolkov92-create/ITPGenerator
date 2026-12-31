@@ -23,6 +23,7 @@ from generators.dxf import (
     fixes,
     metering,
     ownregimes,
+    pdf,
     piping,
     pressures,
     pumpselect,
@@ -230,6 +231,11 @@ class Engine:
         return {"dxf": str(dxf), "xlsx": str(xlsx), "checks": f"{stem} проверки.checks.txt",
                 "checks_ok": pr.ok, "folder": str(dxf.parent)}
 
+    def pdf(self, model: dict, path: str) -> dict:
+        """Листы комплекта одним PDF: страница — лист своего формата, масштаб 1:1."""
+        out, n = pdf.write(self._sheet(_model(model)), self.lib_dxf, Path(path))
+        return {"path": str(out), "folder": str(out.parent), "count": n}
+
     def spec_file(self, model: dict, path: str, kind: str) -> dict:
         """Только спецификация: kind — docx (Word) или xlsx (Excel)."""
         if kind not in ("docx", "xlsx"):
@@ -289,9 +295,9 @@ class Engine:
         return {"path": str(out), "folder": str(out.parent)}
 
     def uute(self, model: dict, path: str, kind: str) -> dict:
-        """Проект узла учёта тепловой энергии: kind — docx (записка) или dxf (чертежи)."""
-        if kind not in ("docx", "dxf"):
-            raise UserError("Проект узла учёта выгружается в Word или DXF.", "format")
+        """Проект узла учёта тепловой энергии: kind — docx (записка), dxf или pdf (чертежи)."""
+        if kind not in ("docx", "dxf", "pdf"):
+            raise UserError("Проект узла учёта выгружается в Word, DXF или PDF.", "format")
         out = self._uute(self._sheet(_model(model)), Path(path), kind)
         return {"path": str(out), "folder": str(out.parent)}
 
@@ -300,6 +306,8 @@ class Engine:
         out.parent.mkdir(parents=True, exist_ok=True)
         if kind == "docx":
             return uute.write(sheet, self.root, out, VERSION)
+        if kind == "pdf":
+            return pdf.write(uutesheets.build(sheet, self.root), self.lib_dxf, out)[0]
         build_doc(uutesheets.build(sheet, self.root), self.lib_dxf, album=True).saveas(out)
         return out
 
@@ -381,9 +389,9 @@ class Engine:
 
     def release(self, model: dict, project: dict, folder: str, name: str, skip: list[str] | None = None,
                 kinds: list[str] | None = None, uute_set: bool = False) -> dict:
-        """Комплект выпуска в одну папку: схема DXF, спецификация, протокол проверок, опросные листы,
+        """Комплект выпуска в одну папку: схема DXF, чертежи PDF, спецификация, протокол проверок, опросные листы,
         расчётная записка и файл проекта той же версии. skip — что не нужно: scheme (с протоколом
-        проверок), spec, report, startup, protocols, questionnaires, project. kinds — задания смежникам: выдаются
+        проверок), pdf, spec, report, startup, protocols, questionnaires, project. kinds — задания смежникам: выдаются
         вместе с комплектом, номер выдачи записывается и в файл проекта. uute_set — добавить проект узла учёта."""
         off = set(skip or ())
         m = _model(model)
@@ -397,6 +405,8 @@ class Engine:
         if "scheme" not in off:
             build_doc(sheet, self.lib_dxf, album=True).saveas(dxf)
             files.append(str(dxf))
+        if "pdf" not in off:
+            files.append(str(pdf.write(sheet, self.lib_dxf, base / f"{code} чертежи.pdf")[0]))
         if "spec" not in off:
             xlsx = base / f"{code} спецификация.xlsx"
             write_xlsx(sheet.spec, xlsx, m, VERSION)
@@ -426,7 +436,7 @@ class Engine:
             files.append(str(fitselect.write_protocol(sheet, self.root, path, VERSION)[0]))
         if uute_set:
             files += [str(self._uute(sheet, base / f"{code} УУТЭ {name}", kind))
-                      for name, kind in (("записка", "docx"), ("чертежи", "dxf"))]
+                      for name, kind in (("записка", "docx"), ("чертежи", "dxf"), ("чертежи", "pdf"))]
         issued: dict = {}
         if kinds:
             r = self.tasks_issue(model, kinds, str(base), project.get("tasks"))
@@ -595,7 +605,7 @@ class Engine:
         args = req.get("args") or {}
         commands: dict[str, Callable[..., dict]] = {"ping": self.ping, "generate": self.generate,
                                                     "export": self.export, "save": self.save, "open": self.open,
-                                                    "spec_file": self.spec_file,
+                                                    "spec_file": self.spec_file, "pdf": self.pdf,
                                                     "questionnaires": self.questionnaires,
                                                     "import_questionnaires": self.import_questionnaires,
                                                     "render": self.render, "page": self.page,

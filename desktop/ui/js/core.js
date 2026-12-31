@@ -301,6 +301,8 @@ const MAP = {
   hx: {'1×100 %': '1x100', '2×50 %': '2x50', '2×100 %': '2x100'},
   pump: {'1 раб. + 1 рез.': '1+1', сдвоенный: 'twin', '1 раб.': '1'},
 };
+const HOLD_MAX = 45; // м, как TANK_MAX_M в модуле схемы
+const HOLD = {tank: 'Мембранный бак', unit: 'Установка поддержания давления'};
 function decisions() {
   const d = D(),
     sumQ = d.circuits.reduce((a, c) => a + c.q, 0) || 1,
@@ -346,6 +348,21 @@ function decisions() {
       opts: null,
     },
   ];
+  for (const c of d.circuits) {
+    const heat = d.dec['scheme.heating']?.v || list[0].res; // не connOf: она сама спрашивает решения
+    if (c.conn === 'авто' ? !heat.includes('M10') : MAP.conn[c.conn] !== 'independent') continue;
+    const h = c.h || 0;
+    list.push({
+      k: `hold.${c.id}`,
+      r: 'R-HOLD-01',
+      n: `Поддержание давления, ${c.id}`,
+      cond: `Верхняя точка на ${fmt(h, 0)} м; мембранные баки — до ${HOLD_MAX} м`,
+      res: h > HOLD_MAX ? HOLD.unit : HOLD.tank,
+      b: 'СП 510.1325800.2022, п. 8.6.1',
+      src: 'ref',
+      opts: Object.values(HOLD),
+    });
+  }
   return hasGvs() ? list : list.filter(x => x.k !== 'scheme.gvs');
 }
 const decided = k => {
@@ -419,6 +436,7 @@ function toModel() {
       h_top_m: c.h,
       volume_l: c.v,
       p_allow_mpa: c.pa || null,
+      hold: Object.keys(HOLD).find(k => HOLD[k] === d.dec[`hold.${c.id}`]?.v) || 'auto',
     })),
     gvs: !hasGvs()
       ? null

@@ -54,6 +54,9 @@ with tempfile.TemporaryDirectory() as d:
     rep = call("report", model=model, path=str(Path(d) / "Записка.docx"))
     assert Path(rep["path"]).stat().st_size > 0
     print("report ok")
+    dwg = call("pdf", model=model, path=str(Path(d) / "Чертежи.pdf"))
+    assert Path(dwg["path"]).read_bytes()[:5] == b"%PDF-" and dwg["count"] >= 1, dwg
+    print("pdf ok, pages:", dwg["count"])
     x = next(i for i in call("fit_select", model=model)["items"] if any(m["best"] for m in i["models"]))
     best = next(m for m in x["models"] if m["best"])
     eq = {**model.get("equipment", {}), **{k: {"MARKA": best["model"], "ZAVOD": best["vendor"]} for k in x["keys"]}}

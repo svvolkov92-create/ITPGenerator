@@ -209,7 +209,7 @@ def test_room_in_3d(app):
     assert shown == app.js("() => S.gen.scene.items.length + S.gen.scene.tubes.length")
     # щелчок по баку: карточка с габаритами и размерные линии
     x, y = app.js("""() => {
-      const i = S.gen.scene.items.find(i => i.key === 'C1.exp_tank');
+      const i = S.gen.scene.items.find(i => i.key === 'C2.exp_tank');
       v3Near(i);
       const p = v3p(i.x + i.l / 2, i.y + i.b / 2, i.h / 2).project(V3.cam), r = V3.r.domElement.getBoundingClientRect();
       return [r.x + (p.x + 1) / 2 * r.width, r.y + (1 - p.y) / 2 * r.height];
@@ -255,7 +255,7 @@ def test_equipment_and_pipes_move_in_3d(app):
     app.js("() => v3Look('top')")
     before = app.js("() => V3.cam.position.toArray()")
     # бак — на метр вправо
-    tank = "S.gen.scene.items.find(i => i.key === 'C1.exp_tank')"
+    tank = "S.gen.scene.items.find(i => i.key === 'C2.exp_tank')"
     x, y, z = app.js(f"() => {{ const i = {tank}; return [i.x + i.l * 0.8, i.y + i.b * 0.8, i.h * 0.6] }}")
     was = app.js(f"() => {tank}.x")
     holds = app.js("() => JSON.stringify(S.gen.scene.supports)")
@@ -612,3 +612,31 @@ def test_fittings_are_edited_on_the_scheme(app):
     app.p.click("[data-eddel='add1']")
     app.settle()
     assert app.js(count) == was and app.js("() => D().equipment['C1.add1']") is None
+
+
+def test_pressure_unit_and_pdf(app, tmp_path):
+    app.change(ROOM)
+    app.step("scheme")
+    assert "Установка поддержания давления" in app.p.inner_text("#page")           # C1 — 48 м
+    has = "() => S.gen.pick.elements.some(e => e.key === 'C1.upd')"
+    assert app.js(has)
+    app.p.click("[data-ov='hold.C1']")
+    app.p.select_option("#ovV", "Мембранный бак")
+    app.p.fill("#ovC", "по согласованию")
+    app.p.click("[data-ovs='hold.C1']")
+    app.settle()
+    assert not app.js(has) and app.js("() => toModel().circuits[0].hold") == "tank"
+    app.js("() => { delete D().dec['hold.C1']; touch(true) }")
+    app.settle()
+    app.step("pick")
+    app.p.wait_for_function("() => S.fit?.items?.some(x => x.group === 'upd')", timeout=60_000)
+    app.js("""() => { const x = S.fit.items.find(x => x.group === 'upd');
+      applyFit(x, x.models.find(m => m.rec)); touch(true) }""")
+    app.settle()
+    assert app.js("() => D().equipment['C1.upd'].V") == "200"
+    app.step("docs")
+    app.js("p => { askPath = async (n, ext) => `${p}/${n}.${ext}` }", str(tmp_path))
+    app.p.click("[data-pdf]")
+    app.p.wait_for_function("() => S.pdfRes", timeout=120_000)
+    assert app.js("() => S.pdfRes.count") > 5
+    assert [p.suffix for p in tmp_path.iterdir()] == [".pdf"]

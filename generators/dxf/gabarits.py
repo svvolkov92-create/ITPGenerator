@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import json
+import math
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -17,7 +19,13 @@ from .pumpselect import _medium
 from .pumpselect import load as load_pumps
 from .pumpselect import select as select_pumps
 
-TANKS = Path("library") / "tanks.json"
+TANKS, FITTINGS = Path("library") / "tanks.json", Path("library") / "fittings.json"
+
+
+@lru_cache(maxsize=4)
+def load_units(root: Path) -> list[dict]:
+    """Установки поддержания давления."""
+    return [s for s in json.loads((root / FITTINGS).read_text(encoding="utf-8"))["series"] if s["group"] == "upd"]
 
 
 @dataclass(frozen=True)
@@ -91,3 +99,24 @@ class Catalog:
             return None
         d = m["d"] / 1000
         return Gab(d, d, m["h"] / 1000, m["model"], s["source"], bool(marka), None, m.get("mass"))
+
+    def unit(self, volume: float | None, hold: float | None, marka: str) -> tuple[Gab, Gab | None, int] | None:
+        """Установка поддержания давления: блок, бак и число баков. Без марки — первая подходящая из каталога."""
+        found = [(m, s) for s in load_units(self.root) for m in s["models"]]
+        m, s = next(((m, s) for m, s in found if marka.startswith(m["model"])), (None, None))
+        if m is None and not marka and hold is not None:
+            m, s = next(((m, s) for m, s in found if m["hold"] >= hold), (None, None))
+        if m is None or s is None:
+            return None
+        ln, b, hh = (x / 1000 for x in m.get("gab") or s["gab"])
+        block = Gab(ln, b, hh, m["model"], s["source"], bool(marka), None, m.get("mass"))
+        row = s.get("tanks")
+        named = re.search(r"(\d+) × \S+ (\d+)$", marka)
+        if not row or not (named or volume):
+            return block, None, 0
+        size = float(named.group(2)) if named else volume or 0.0
+        one = next((t for t in row if t["v"] >= size - 0.5), row[-1])
+        k = int(named.group(1)) if named else max(1, math.ceil(size / one["v"] - 1e-3))
+        d = one["d"] / 1000
+        tank = Gab(d, d, one["h"] / 1000, f"{s['tank']} {one['v']}", s["source"], bool(marka), None, one["mass"])
+        return block, tank, k

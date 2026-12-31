@@ -203,8 +203,8 @@ def test_engine_commands(tmp_path):
     eng = Engine(ROOT)
     m = load_model(EXAMPLES[1], room=ROOM).model_dump()
     assert eng.generate(m)["uute"]
-    for kind in ("docx", "dxf"):
+    for kind in ("docx", "dxf", "pdf"):
         assert eng.uute(m, str(tmp_path / "узел"), kind)["path"].endswith(kind)
-    skip = ["scheme", "spec", "report", "startup", "protocols", "questionnaires", "project"]
+    skip = ["scheme", "pdf", "spec", "report", "startup", "protocols", "questionnaires", "project"]
     files = eng.release(m, {}, str(tmp_path), "к", skip, None, True)["files"]
-    assert len(files) == 2 and all("УУТЭ" in f for f in files)
+    assert len(files) == 3 and all("УУТЭ" in f for f in files)

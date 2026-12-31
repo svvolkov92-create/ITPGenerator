@@ -33,7 +33,7 @@ FIELDS: dict[str, tuple[str, str]] = {
 }
 BY_KIND = {"hx": ["F"], "pump": ["G", "H", "N", "QH"], "valve": ["KVS", "DN", "Z"],
            "rdd": ["KVS", "DN", "DP_SET", "Z"],
-           "tank": ["V"], "safety": ["DN", "PSET", "ALFA", "DSEAT"]}
+           "tank": ["V"], "upd": ["V", "N"], "safety": ["DN", "PSET", "ALFA", "DSEAT"]}
 DECIMALS = {"F": 1, "G": 2, "H": 1, "N": 2, "KVS": 2, "DN": 0, "V": 0, "MASSA": 1, "P0": 2, "PMAX": 2,
             "DP_HX": 0, "GMAX": 2, "PSET": 2, "DP_SET": 0, "Z": 2, "ALFA": 2, "DSEAT": 1}
 TEXT = {"MARKA", "ZAVOD", "PRIM", "INFO", "DIAP", "DP_RANGE", "QH", "GAB"}
@@ -50,7 +50,7 @@ def edit_codes(kind: str, attrs: set[str]) -> list[str]:
         codes.append("DIAP")
     if kind == "generic" and "DN" in attrs:
         codes += ["DN", "KVS"]
-    if kind in ("hx", "pump", "tank", "auto"):           # габариты — для плана помещения
+    if kind in ("hx", "pump", "tank", "upd", "auto"):           # габариты — для плана помещения
         codes.append("GAB")
     return [*codes, "MASSA", "PRIM"]
 
@@ -255,7 +255,7 @@ def _checks(ec: ElementCalc, new: dict[str, str], hx_k: float) -> list[dict]:
             lo, hi = (nums[0], nums[-1]) if len(nums) >= 2 else (None, None)
             if lo is not None and hi is not None and not lo <= sp <= hi:
                 add("bad", f"Уставка {f(sp, 0)} кПа вне диапазона настройки регулятора {rng}.")
-    elif kind == "tank":
+    elif kind in ("tank", "upd"):
         v, req = val("V"), nd.get("V")
         if v and req:
             add("bad" if v < req - 0.5 else "ok",
@@ -355,7 +355,7 @@ def reconcile(sheet: Any, sheets: list[Sheet], legacy: bool) -> dict:
 
 
 # ---------------------------------------------------------------------- каталог мастерской
-_METRIC = {"pump": ("G", "G"), "valve": ("KVS", "KVS"), "rdd": ("KVS", "KV"), "tank": ("V", "V"),
+_METRIC = {"pump": ("G", "G"), "valve": ("KVS", "KVS"), "rdd": ("KVS", "KV"), "tank": ("V", "V"), "upd": ("V", "V"),
            "hx": ("F", "F"), "safety": ("PSET", "PSET")}
 _RANK = {"ok": 0, "warn": 1, "bad": 2}
 

@@ -5,8 +5,9 @@
 """
 from __future__ import annotations
 
-from .calcparams import GVS_ONE_HX, HX_DP_MAX, HX_RESERVE, PSV_TABLE_MAX, TANK_MAX_M, Hydro, f
+from .calcparams import GVS_ONE_HX, HX_DP_MAX, HX_RESERVE, PSV_TABLE_MAX, Hydro, f
 from .fixes import Check, Fix
+from .model import TANK_MAX_M
 
 T_HOT_MIN = 60.0               # в местах водоразбора, °C (СанПиН 1.2.3685-21); до 75 °C
 T_HOT_ITP = 65.0               # после водоподогревателя — расчётная (СП 510, прил. Г, п. Г.2)
@@ -34,12 +35,11 @@ def checks(h: Hydro) -> list[Check]:
             warn(f"pump:{c.id}", f"Контур {c.id}: насос без резерва",
                  "Насосов — не менее двух, один резервный (СП 510.1325800.2022, п. 8.3.8).",
                  Fix("Поставить 1 рабочий и 1 резервный", "", go=f"circuits.{n}.pump"))
-        if c.independent and (c.h_top_m or 0) > TANK_MAX_M:
+        if c.independent and not c.hold_unit and (c.h_top_m or 0) > TANK_MAX_M:
             warn(f"tank:{c.id}", f"Контур {c.id}: высота системы больше {f(TANK_MAX_M, 0)} м",
                  f"Верхняя точка на {f(c.h_top_m, 0)} м. Мембранные баки применяют до {f(TANK_MAX_M, 0)} м, выше нужна "
-                 "установка поддержания давления (СП 510.1325800.2022, п. 8.6.1). Программа её пока не подбирает.",
-                 Fix("Проверить отметку верхней точки", "Или разделить систему на зоны по высоте.",
-                     go=f"circuits.{n}.h"))
+                 "установка поддержания давления (СП 510.1325800.2022, п. 8.6.1).",
+                 Fix("Поставить установку", "Решение «Поддержание давления» на шаге «Схема».", go="scheme"))
         if c.independent and c.hx_unit_q > PSV_TABLE_MAX:
             warn(f"psv:{c.id}", f"Контур {c.id}: предохранительный клапан — по расчёту",
                  f"Мощность теплообменника больше {f(PSV_TABLE_MAX, 0)} кВт: DN по таблице 8.3 не назначают, "

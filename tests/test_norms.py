@@ -131,7 +131,7 @@ def test_first_stage_outlet_not_colder_than_15():
 
 @pytest.mark.parametrize("cid, edit", [
     ("norm:pump:C1", lambda m: setattr(m.circuits[0], "pump_redundancy", "1")),
-    ("norm:tank:C1", lambda m: setattr(m.circuits[0], "h_top_m", 60)),
+    ("norm:tank:C1", lambda m: setattr(m.circuits[0], "hold", "tank")),            # 48 м, но инженер оставил бак
     ("norm:dp", lambda m: setattr(m.calc, "dp_hx_kpa", 40)),
     ("norm:gvs", lambda m: setattr(m.gvs, "t_hot", 55)),
     ("norm:psv:C1", lambda m: setattr(m.circuits[0], "q_kw", 1800)),

@@ -14,7 +14,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from .calcparams import DT_CIRC, G_ACC, MPA_PER_M, T_IN, CalcError, f, m3h
+from .calcparams import DT_CIRC, G_ACC, MPA_PER_M, T_IN, UPD_BAND, CalcError, f, m3h
 from .network import SPARE
 from .ownregimes import OwnRegime
 from .pressures import Point, module_title
@@ -268,10 +268,18 @@ def settings(sheet: Any) -> list[list[str]]:
             add(f"{who}: насос", f"{f(m3h(g, cc.c.t_return), 2)} м³/ч, {f(cc.head, 1)} м",
                 "постоянный перепад; уточнить по расходу контура")
         if cc.c.independent and cc.p_static is not None:
-            add(f"{who}: азот в расширительном баке", f"{f(cc.p_static, 2)} МПа",
-                "проверить до заполнения, при пустом баке")
-            add(f"{who}: подпитка, пуск / стоп", f"{f(cc.p_static, 2)} / {f(cc.p_static + FILL_OVER, 2)} МПа",
-                "давление в обратном трубопроводе перед насосом")
+            if cc.c.hold_unit:
+                add(f"{who}: установка поддержания давления", f"{f(cc.p_static, 2)} ± {f(UPD_BAND, 2)} МПа",
+                    "насос — на нижнем пределе, перепуск в бак — на верхнем")
+            else:
+                add(f"{who}: азот в расширительном баке", f"{f(cc.p_static, 2)} МПа",
+                    "проверить до заполнения, при пустом баке")
+            if cc.c.hold_unit:
+                add(f"{who}: подпитка, пуск / стоп", "по уровню в баке",
+                    "сигнал — от установки поддержания давления; пределы — по её руководству")
+            else:
+                add(f"{who}: подпитка, пуск / стоп", f"{f(cc.p_static, 2)} / {f(cc.p_static + FILL_OVER, 2)} МПа",
+                    "давление в обратном трубопроводе перед насосом")
         if cc.pset:
             add(f"{who}: предохранительный клапан", f"{f(cc.pset, 2)} МПа", cc.pset_note)
     for z in hy.zones.values():
@@ -334,7 +342,10 @@ def _steps(sheet: Any) -> list[tuple[str, list[str]]]:
             "фильтры и грязевик. Акты — по приложениям СП 73.13330.2016."]
     fill = []
     if indep:
-        fill += ["Проверить давление азота в баках при пустой системе — по таблице раздела 4.",
+        fill += [("Установку поддержания давления заполнить и запустить по руководству изготовителя: сначала бак до "
+                  "рабочего уровня, затем насосы." if any(cc.c.hold_unit for cc in indep) else ""),
+                 ("Проверить давление азота в баках при пустой системе — по таблице раздела 4."
+                  if any(not cc.c.hold_unit for cc in indep) else ""),
                  "Открыть воздушники в верхних точках. Заполнять систему через линию подпитки снизу, через обратный "
                  "трубопровод" + (f"; на заполнение — не больше {f(m.calc.fill_h, 0)} ч" if hy.g_fill else "") + ".",
                  "Поднять давление до верхнего предела подпитки, закрыть воздушники, повторно выпустить воздух через "
@@ -472,7 +483,7 @@ def write(sheet: Any, path: Path, app_version: str) -> Path:
         if not steps:
             continue
         doc.h(f"6.{i}. {title}", 2)
-        for j, s in enumerate(steps, 1):
+        for j, s in enumerate(filter(None, steps), 1):
             doc.p(f"{j}. {s}")
         if title.startswith("Испытания"):
             table = tests(sheet)

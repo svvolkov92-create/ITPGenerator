@@ -3,7 +3,7 @@
 /* ---------- настройки: этот проект, мастерская (новые проекты), программа ---------- */
 const WS = {cfg: {}, sheet: {}, release: {}, pick: {}}; // мастерская: только отличия от заводских значений
 let ABOUT = null;
-const ON_OFF = {report: true, startup: true, protocols: true, questionnaires: true, project: true, dir: '', pump: ''};
+const ON_OFF = {pdf: true, report: true, startup: true, protocols: true, questionnaires: true, project: true, dir: '', pump: ''};
 const cfgItem = (k, lim) => {
   const [, n, u, h] = CFG_FIELDS.find(x => x[0] === k);
   return {g: 'cfg', k, n, u, h, t: 'n', lim};
@@ -121,6 +121,7 @@ const SETTINGS = [
         '',
         [
           {g: 'release', k: 'dir', n: 'Папка для комплектов', t: 'dir', all: true, h: 'Пусто: рядом с файлом проекта'},
+          {g: 'release', k: 'pdf', n: 'Чертежи в PDF', t: 'b', all: true},
           {g: 'release', k: 'report', n: 'Расчётная записка', t: 'b', all: true},
           {g: 'release', k: 'startup', n: 'Режимная карта и пуск', t: 'b', all: true},
           {g: 'release', k: 'protocols', n: 'Протоколы подбора', t: 'b', all: true},
@@ -165,7 +166,15 @@ const SET_SYN = {
   лист: ['sheet.format', 'sheet.rows', 'sheet.album'],
   обновл: ['.about'],
   теплообмен: ['cfg.k', 'cfg.z', 'cfg.dpHx', 'cfg.dmin', 'cfg.portV'],
-  комплект: ['release.dir', 'release.report', 'release.startup', 'release.protocols', 'release.questionnaires', 'release.project'],
+  комплект: [
+    'release.dir',
+    'release.pdf',
+    'release.report',
+    'release.startup',
+    'release.protocols',
+    'release.questionnaires',
+    'release.project',
+  ],
 };
 /** Заводское значение: то, с чем программа приходит после установки. */
 const factory = x => (x.g === 'cfg' ? CFG()[x.k] : x.g === 'sheet' ? EXAMPLE().sheet[x.k] : x.k === 'pn' ? '16' : ON_OFF[x.k]);

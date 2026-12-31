@@ -412,6 +412,32 @@ function v3Frame(k, it, m) {
   k.box(l, h, b, P(0, h / 2, 0), v3Paint(V3_KIND[it.kind], 0.06));
 }
 
+/** Установка поддержания давления: рама с двумя насосами на общем коллекторе, стояк к подводке, шкаф управления. */
+function v3Unit(k, it, m, see, out) {
+  const T = V3.T,
+    P = (x, y, z) => new T.Vector3(x, y, out * z),
+    {l, b, h} = it,
+    body = v3Paint(0x3f7d5a, see),
+    steel = v3Paint('zinc'),
+    r = Math.min(0.06, l * 0.09),
+    zc = -b * 0.22,
+    y0 = 0.12;
+  v3Frame(k, it, m);
+  k.box(l - 0.08, 0.01, b - 0.08, P(0, y0, 0), steel);
+  k.rod(P(-l * 0.32, y0 + 0.08, zc), P(l * 0.32, y0 + 0.08, zc), 0.022, steel);
+  for (const x of [-l * 0.24, l * 0.24]) {
+    k.box(r * 2.4, 0.05, r * 2.4, P(x, y0 + 0.03, b * 0.05), body);
+    k.rod(P(x, y0 + 0.055, b * 0.05), P(x, h * 0.38, b * 0.05), r * 0.8, steel);
+    k.rod(P(x, h * 0.38, b * 0.05), P(x, h * 0.6, b * 0.05), r, body);
+    k.rod(P(x, h * 0.6, b * 0.05), P(x, h * 0.63, b * 0.05), r * 1.05, v3Paint('dark'));
+    k.rod(P(x, y0 + 0.08, zc), P(x, y0 + 0.08, b * 0.05), 0.016, steel);
+  }
+  k.rod(P(0, y0 + 0.08, zc), P(0, h, zc), 0.016, steel);
+  k.rod(P(0, h, zc), P(0, h, 0), 0.016, steel);
+  k.box(l * 0.44, h * 0.26, 0.12, P(0, h * 0.82, b / 2 - 0.08), v3Paint('white', see));
+  k.box(l * 0.16, h * 0.06, 0.006, P(0, h * 0.87, b / 2 - 0.017), v3Paint('dark'));
+}
+
 /* ---------- трубы ---------- */
 /** Прямые куски отрезка a–b между арматурой: [от, до], м. */
 function v3Gaps(a, b, fits, cut) {

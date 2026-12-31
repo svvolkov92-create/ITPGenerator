@@ -163,7 +163,8 @@ def _second(pipes: Piping, h: Hydro, module: str) -> Way | None:
             if q.kind == "pump":
                 break
             before += q.dp
-        start = (cc.p_static or 0.0) * 1000 + before
+        # установка держит давление там, где подключена, — на входе обратной воды системы
+        start = (cc.p_static or 0.0) * 1000 + (0.0 if cc.c.hold_unit else before)
         pts.append(Point("Система отопления", f"{module}.sys", "sys", None, None, cc.c.dp_system_kpa or 0.0, 0.0, -1))
     first = next((q.run for q in pts if q.run >= 0), -1)
     press = start

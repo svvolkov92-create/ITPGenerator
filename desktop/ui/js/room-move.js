@@ -73,7 +73,8 @@ function mvClamp(seg, ax, v) {
 }
 /** Сдвиг с шагом 5 см: новая координата кратна шагу. */
 const mvSnap = (seg, ax, v) => mvClamp(seg, ax, +(Math.round((seg.a[ax] + v) / MV_STEP) * MV_STEP - seg.a[ax]).toFixed(3));
-const mvName = t => (t.tank ? `подводка к баку ${t.tank.split('.')[0]}` : `${t.code} DN ${t.dn}`);
+const mvName = t =>
+  t.tank ? `подводка к ${t.tank.endsWith('.upd') ? 'установке давления' : 'баку'} ${t.tank.split('.')[0]}` : `${t.code} DN ${t.dn}`;
 const mvPipes = () => (D().room.pipes ||= {});
 const mvNodes = () => (D().room.nodes ||= {});
 function mvSave(tube, seg, ax, v) {

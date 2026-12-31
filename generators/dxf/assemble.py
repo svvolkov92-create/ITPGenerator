@@ -170,7 +170,7 @@ def _instances(sheet: Sheet, slot: dict) -> list[tuple[str, dict]]:
             out.append((c.id, {**base, "dn": _module_dn(sheet, c.id), "module_file": module,
                                "sup": c.pipes[0], "ret": c.pipes[1], "name": c.name.lower()[:1] + c.name[1:],
                                "kontur": c.name, "hx_count": n, "hx_q": fmt(round(c.hx_unit_q, 1)),
-                               **unit(c.hx_redundancy),
+                               **unit(c.hx_redundancy), "upd": c.hold_unit,
                                "pump_count": pump_count(c.pump_redundancy)}))
             sheet.expected_codes.update(c.pipes)
         return out
@@ -1048,6 +1048,10 @@ def _parameter_table(sheet: Sheet) -> None:
         notes.append("Присоединение контуров " + ", ".join(
             f"{c.id} — {'через насос смешения' if c.connection == 'dependent' else 'прямое'}" for c in dep)
             + " зависимое: система заполняется водой тепловой сети.")
+    held = [c.id for c in m.circuits if c.hold_unit]
+    if held:
+        notes.append(f"Контур {', '.join(held)}: давление держит установка (СП 510.1325800.2022, п. 8.6.1) "
+                     "с безнапорным баком; узел подпитки пополняет систему по сигналу уровня в её баке.")
     if any(z.booster == "external" for z in hy.zones.values()):
         notes.append("Повысительные насосы холодной воды 2-й зоны ГВС — в насосной водоснабжения (раздел ВК); "
                      "давление и расход на вводе в ИТП — по исходным данным.")

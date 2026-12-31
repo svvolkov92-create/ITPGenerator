@@ -401,6 +401,9 @@ function bindPage08(pg) {
   pg.querySelectorAll('[data-startup]').forEach(b => {
     b.onclick = doStartup;
   });
+  pg.querySelectorAll('[data-pdf]').forEach(b => {
+    b.onclick = doPdf;
+  });
   bindOwn(pg);
   bindEdits(pg);
   pg.querySelectorAll('[data-release]').forEach(b => {

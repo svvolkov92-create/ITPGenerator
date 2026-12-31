@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from datetime import date
 from functools import lru_cache
@@ -22,13 +23,15 @@ from .model import pump_count
 from .report import Docx
 
 CATALOG, TANKS = Path("library") / "fittings.json", Path("library") / "tanks.json"
-GROUPS = {"ITP_BAK_RASSH": "tank", "ITP_RASHODOMER": "meter", "ITP_VODOSCHETCHIK": "water", "ITP_KRAN_SHAR": "ball",
+GROUPS = {"ITP_BAK_RASSH": "tank", "ITP_UPD": "upd", "ITP_RASHODOMER": "meter", "ITP_VODOSCHETCHIK": "water",
+          "ITP_KRAN_SHAR": "ball",
           "ITP_SPUSKNIK": "ball", "ITP_ZADVIZHKA": "gate", "ITP_KLAPAN_OBR": "check", "ITP_FILTR": "filter",
           "ITP_GRYAZEVIK": "mud", "ITP_VSTAVKA": "flex", "ITP_MANOMETR": "mano", "ITP_TERMOMETR": "thermo",
           "ITP_KLAPAN_EM": "em", "ITP_VOZDUHOOTV": "vent", "ITP_KONTROLLER": "cabinet"}
 METERING = {"INLET.heat_calc": "calc", "INLET.te1": "rtd", "INLET.te2": "rtd", "INLET.pe1": "press",
             "INLET.pe2": "press"}        # приборы узла учёта: их блоки на схеме общие с автоматикой, поэтому — по ключу
-TITLES = {"tank": "Расширительные баки", "meter": "Расходомеры узла учёта", "calc": "Тепловычислитель",
+TITLES = {"tank": "Расширительные баки", "upd": "Установки поддержания давления",
+          "meter": "Расходомеры узла учёта", "calc": "Тепловычислитель",
           "rtd": "Термопреобразователи узла учёта", "press": "Датчики давления узла учёта", "water": "Счётчики воды",
           "ball": "Краны шаровые", "gate": "Задвижки", "check": "Обратные клапаны", "filter": "Фильтры",
           "mud": "Грязевики", "flex": "Гибкие вставки", "em": "Электромагнитные клапаны",
@@ -38,7 +41,7 @@ TITLES = {"tank": "Расширительные баки", "meter": "Расхо�
 VERDICT = {"ok": "подходит", "dn": "другой DN", "temp": "вода горячее допустимой",
            "pressure": "давление выше допустимого",
            "range": "не покрывает расходы режимов", "small": "мал", "few": "мало входов или контуров",
-           "scale": "нет такой шкалы"}
+           "scale": "нет такой шкалы", "hold": "не держит нужное давление", "flow": "мала производительность"}
 CALM = 3.0                     # м/с: выше потери в расходомере заметны (то же правило, что в analysis.meter_check)
 
 
@@ -59,6 +62,7 @@ class Need:
     scales: tuple[float, ...] = ()
     ch: tuple[int, int, int] = (0, 0, 0)            # входы тепловычислителя: расход, температура, давление
     volume: float | None = None
+    hold: float | None = None                       # МПа: давление, которое держит установка
     pumps: tuple[tuple[int, int, int], tuple[int, int, int]] = ((0, 0, 0), (0, 0, 0))     # контур: отопл., ГВС, подп.
     params: list[tuple[str, str]] = field(default_factory=list)
     why: str = ""                                   # чего не хватает для подбора
@@ -97,6 +101,15 @@ def _need(sheet: Any, rows: list[Any], inserts: list[Any], group: str) -> Need:
         n.why = "" if n.volume and n.p else "нужны объём системы, отметка и давление настройки"
         if not n.why:
             n.params = [("Объём", f"не менее {f(n.volume, 0)} л"), ("Давление настройки", f"{f(n.p, 2)} МПа")]
+        return n
+    if group == "upd":
+        cc = hy.circ[str(rows[0].keys[0]).split(".")[0]]
+        n.volume, n.hold, n.p, n.t = cc.tank_v, cc.p_static, cc.pset, cc.c.t_return
+        n.q = (cc.g_exp or 0.0, cc.g_exp or 0.0)
+        n.why = "" if n.volume and n.hold is not None else "нужны объём системы и отметка верхней точки"
+        if not n.why:
+            n.params = [("Держать", f"{f(n.hold, 2)} МПа"), ("Бак", f"не менее {f(n.volume, 0)} л"),
+                        ("Производительность", f"не менее {f(n.q[0], 2)} м³/ч")]
         return n
     if group == "calc":
         n.t = n.p = None
@@ -193,6 +206,11 @@ def _verdict(s: dict, m: dict, n: Need, group: str) -> str:
     elif group == "tank":
         if n.volume is None or m["v"] < n.volume - 1e-6:
             return "small"
+    elif group == "upd":
+        if n.hold is None or m["hold"] < n.hold - 1e-9:
+            return "hold"
+        if n.q and m["q"] < n.q[0]:
+            return "flow"
     elif group == "meter":
         if n.q is None or m["qmin"] > n.q[0] + 1e-9 or n.q[1] > m["qmax"] + 1e-9:
             return "range"
@@ -217,6 +235,11 @@ def compare(m: dict, n: Need, group: str) -> list[tuple[str, str, str, bool]]:
                     m["qmin"] <= lo + 1e-9 and hi <= m.get("qn", m["qmax"]) + 1e-9))
     elif group == "tank" and n.volume:
         out.append(("Объём", f"{f(m['v'], 0)} л", f"не менее {f(n.volume, 0)} л", m["v"] >= n.volume - 1e-6))
+    elif group == "upd" and n.volume and n.hold is not None and n.q:
+        out += [("Держит давление", f"до {f(m['hold'], 2)} МПа", f"{f(n.hold, 2)} МПа", m["hold"] >= n.hold - 1e-9),
+                ("Производительность", f"{f(m['q'], 2)} м³/ч", f"не менее {f(n.q[0], 2)} м³/ч", m["q"] >= n.q[0])]
+        if m.get("v"):
+            out.append(("Объём бака", f"{f(m['v'], 0)} л", f"не менее {f(n.volume, 0)} л", m["v"] >= n.volume - 0.5))
     elif group == "calc":
         out.append(("Входы V / t / P", " / ".join(map(str, m["ch"])), " / ".join(map(str, n.ch)),
                     all(a >= b for a, b in zip(m["ch"], n.ch, strict=True))))
@@ -251,6 +274,8 @@ def _info(s: dict, m: dict, group: str) -> str:
         out.append(f"код {m['code']}")
     if m.get("pn"):
         out.append(f"PN {f(m['pn'] * 10, 0)}")
+    if group == "upd":
+        out.append(f"держит до {f(m['hold'], 2)} МПа, {f(m['q'], 2)} м³/ч, насос {f(m['n'], 2)} кВт, 3×380 В")
     if group == "press":
         return ", ".join([*out, f"0–{f(m['top'], 1)} МПа"])
     if group == "rtd":
@@ -268,6 +293,8 @@ def _rank(m: dict, n: Need, group: str) -> tuple:
     """Меньше — лучше: у расходомера — спокойная скорость, затем меньший DN и более простой класс."""
     if group == "tank":
         return (m["v"],)
+    if group == "upd":
+        return (m["n"], m["hold"])
     if group in ("calc", "press", "cabinet"):
         return (sum(m["ch"]) if group == "calc" else m["top"] if group == "press" else m["heat"] + m["gvs"],)
     if group == "rtd":
@@ -346,6 +373,18 @@ def _rows(sheet: Any) -> list[tuple[str, list[Any], list[str]]]:
     return out
 
 
+def with_tank(m: dict, catalog: list[dict], volume: float) -> dict:
+    """Установка вместе с баком: наименьший бак ряда, а если велик и он — несколько наибольших."""
+    s = next(x for x in catalog if x["group"] == "upd" and x["series"] == m["series"])
+    row = s.get("tanks")
+    if not row:
+        return m
+    one = next((t for t in row if t["v"] >= volume - 0.5), row[-1])
+    k = max(1, math.ceil(volume / one["v"] - 1e-3))
+    return {**m, "model": f"{m['model']} {k} × {s['tank']} {one['v']}", "v": k * one["v"], "tanks": k, "tank": one,
+            "mass": round(m["mass"] + k * one["mass"], 1)}
+
+
 def items(sheet: Any, root: Path) -> list[dict]:
     cat, out = load(root), []
     order = list(TITLES)
@@ -358,6 +397,8 @@ def items(sheet: Any, root: Path) -> list[dict]:
         if mixed:
             n.params.append(("DN меньше у части ветвей", "марка общая, станет " + str(n.dn)))
         ms = [] if n.why else models(cat, n, group)
+        if group == "upd" and n.volume:
+            ms = [with_tank(q, cat, n.volume) for q in ms]
         if group == "cabinet":                                    # код заказа: насосы первого и второго контуров
             for q in ms:
                 q["model"] += "-{}-{}-В00-К00".format(*("".join(map(str, x)) for x in n.pumps))
@@ -421,6 +462,8 @@ def write_protocol(sheet: Any, root: Path, path: Path, app_version: str) -> tupl
                  "Шкаф автоматики: контуров и насосов не меньше, чем на схеме; код заказа подтверждает изготовитель.",
                  "Счётчики воды: расход между переходным и номинальным. Манометры и термометры: шкала из расчёта. "
                  "Баки: объём не менее расчётного, рабочее давление не ниже давления настройки клапана.",
+                 "Установки поддержания давления: рабочее давление не ниже статического в месте подключения, подача "
+                 "насоса не меньше прироста объёма воды при нагреве на полной мощности, бак — 1,3 объёма расширения.",
                  "Материалы для горячей и холодной воды питьевого качества и действующие документы на изделия "
                  "подтверждает изготовитель."):
         doc.p(text)

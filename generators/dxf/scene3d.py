@@ -188,9 +188,10 @@ def _taps(plan: Plan, pipes: list[Pipe]) -> list[dict]:
                      and any(i.block == "ITP_NASOS" for i in p.run.inserts)), "")
         a, b = way.xyz[-2], way.xyz[-1]
         mid = tuple(round((a[k] + b[k]) / 2, 3) for k in range(3))
+        name = f"Кран перед {'установкой' if key.endswith('.upd') else 'баком'}, пломба в открытом положении"
         out.append({"id": None, "key": key, "code": code, "dn": TANK_DN, "od": PIPE_OD[TANK_DN][0], "iso": 0,
                     "pts": way.xyz, "spare": False, "tank": key, "len": way.length, **_moves(way),
-                    "fit": [{"key": key, "name": "Кран перед баком, пломба в открытом положении", "kind": "el",
+                    "fit": [{"key": key, "name": name, "kind": "el",
                              "block": "ITP_KRAN_SHAR", "dn": TANK_DN, "at": mid, "axis": 2, "od": PIPE_OD[TANK_DN][0],
                              "len": 0.1, "cat": False, "tight": False}]})
     return out

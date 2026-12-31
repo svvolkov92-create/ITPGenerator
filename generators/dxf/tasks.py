@@ -95,6 +95,14 @@ def _eom(sheet: Any) -> Task:
         rows.append((p["key"], [p["name"], p["pos"], f"{p['work']} / {p['reserve']}", f(kw, 2),
                                 "" if kw is None else "~230 В" if kw <= 1.5 else "~400 В",
                                 "постоянно, АВР насосов" if p["reserve"] else "постоянно"]))
+    for key, items in _groups(sheet, "ITP_UPD"):
+        kw = num(items[0].attrs.get("N"))
+        if kw is None:
+            missing.append(f"установка поддержания давления {key.split('.')[0]}")
+        else:                                                  # два насоса, работают по очереди
+            work, inst = work + kw, inst + 2 * kw
+        rows.append((key, [f"Установка поддержания давления: {key.split('.')[0]}", items[0].attrs.get("POS", ""),
+                           "1 / 1", f(kw, 2), "~400 В", "постоянно, свой шкаф"]))
     for key, what in (("AUTO.controller", "Щит автоматики ИТП"), ("INLET.heat_calc", "Тепловычислитель узла учёта")):
         it = next((i for i in sheet.d.inserts if i.meta.get("key") == key), None)
         if it:
@@ -154,6 +162,9 @@ def _ak(sheet: Any) -> Task:
         n = p["work"] + p["reserve"]
         add(p["key"], p["name"], p["pos"], f"{n} шт.: пуск; работа, авария; АВР" if p["reserve"]
             else f"{n} шт.: пуск; работа, авария", DO=n, DI=2 * n)
+    for key, items in _groups(sheet, "ITP_UPD"):
+        add(key, f"Установка поддержания давления: {where(key.split('.')[0])}", items[0].attrs.get("POS", ""),
+            "работа, авария, запрос подпитки", DI=3)
     t.tables.append(Table("Точки контроля и управления", ["Оборудование", "Поз.", "Функция", "AI", "AO", "DI", "DO"],
                           rows, [3600, 700, 2800, 600, 600, 600, 600]))
     t.tables.append(Table("Итого сигналов", ["Тип", "Количество"],

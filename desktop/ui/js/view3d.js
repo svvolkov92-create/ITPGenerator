@@ -6,7 +6,7 @@ const V3 = {T: null, r: null, cam: null, ctl: null, scene: null, root: null, box
 const V3_VIEW = {iso: 'Общий вид', top: 'Сверху', front: 'Спереди', side: 'Сбоку'};
 const V3_OPT = {iso: 'Изоляция', dim: 'Размеры', wall: 'Стены', fit: 'Арматура', hold: 'Опоры', zone: 'Зоны обслуживания'};
 const v3opt = () => (S.v3 ||= {iso: false, dim: false, wall: true, fit: true, hold: true, zone: false, full: false, move: false});
-const V3_KIND = {hx: 0x6f8fa8, pump: 0x3f7d5a, tank: 0xb5473a, panel: 0x8a8f96, inlet: 0x8c7a5b, makeup: 0x8c7a5b};
+const V3_KIND = {hx: 0x6f8fa8, pump: 0x3f7d5a, tank: 0xb5473a, panel: 0x8a8f96, inlet: 0x8c7a5b, makeup: 0x8c7a5b, upd: 0xb5473a};
 
 function v3Html() {
   const o = v3opt();
@@ -325,6 +325,7 @@ function v3Item(it, n, bad) {
       v3Pump(k, {...it, bad}, it.count === 2 ? across * (i ? 1 : -1) * (b / 2 - it.one / 2) : 0, m, see, out);
   } else if (it.kind === 'tank') v3Tank(k, it, m, see, look);
   else if (it.kind === 'panel') v3Panel(k, it, m, see, out);
+  else if (it.kind === 'upd') v3Unit(k, it, m, see, out);
   else v3Frame(k, it, m);
   k.done();
   const top = it.kind === 'inlet' ? h : it.z + h;
@@ -578,7 +579,7 @@ function v3TubeCard(t, f) {
     ['Расход', x?.g ? `${fmt(x.g, 2)} т/ч` : ''],
     ['Скорость', x?.v ? `${fmt(x.v, 2)} м/с` : ''],
     ['Потери', x?.dp ? `${fmt(x.dp, 2)} кПа` : ''],
-  ])}<p>${t.tank ? 'Подводка к расширительному баку. DN — допущение: уточните по штуцеру бака. В спецификацию труб не входит.' : t.spare ? 'Ветвь ко второму насосу, место условное.' : 'Отметка — от пола, трасса предварительная.'}</p>${mvFields(V3.sel)}${!t.spare && x ? '<button class="btn sm" data-v3run>Показать на схеме</button>' : ''}`;
+  ])}<p>${t.tank ? `Подводка к ${t.tank.endsWith('.upd') ? 'установке поддержания давления' : 'расширительному баку'}. DN — допущение: уточните по штуцеру. В спецификацию труб не входит.` : t.spare ? 'Ветвь ко второму насосу, место условное.' : 'Отметка — от пола, трасса предварительная.'}</p>${mvFields(V3.sel)}${!t.spare && x ? '<button class="btn sm" data-v3run>Показать на схеме</button>' : ''}`;
 }
 
 function v3Bind() {

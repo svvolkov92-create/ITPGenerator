@@ -86,12 +86,17 @@ const startBanner = () =>
   !S.startRes
     ? ''
     : `<div class="banner o"><b>Режимная карта и инструкция по пуску</b><span>${esc(S.startRes.path)}</span>${fileBtns(S.startRes.path)}</div>`;
+const pdfBanner = () =>
+  !S.pdfRes
+    ? ''
+    : `<div class="banner o"><b>Чертежи в PDF, страниц ${S.pdfRes.count}</b><span>${esc(S.pdfRes.path)}</span>${fileBtns(S.pdfRes.path)}</div>`;
 const specBanner = () =>
   !S.specRes ? '' : `<div class="banner o"><b>Спецификация</b><span>${esc(S.specRes.path)}</span>${fileBtns(S.specRes.path)}</div>`;
 const uuteBanner = () =>
   !S.uuteRes ? '' : `<div class="banner o"><b>Проект узла учёта</b><span>${esc(S.uuteRes.path)}</span>${fileBtns(S.uuteRes.path)}</div>`;
 const REL = [
   ['scheme', 'Схема и листы'],
+  ['pdf', 'Чертежи в PDF'],
   ['spec', 'Спецификация'],
   ['report', 'Расчётная записка'],
   ['startup', 'Режимная карта и пуск'],
@@ -105,7 +110,7 @@ const relSel = () =>
   (S.relSel ||= {
     scheme: true,
     spec: true,
-    ...Object.fromEntries(['report', 'startup', 'protocols', 'questionnaires', 'project'].map(k => [k, WS.release[k] !== false])),
+    ...Object.fromEntries(['pdf', 'report', 'startup', 'protocols', 'questionnaires', 'project'].map(k => [k, WS.release[k] !== false])),
   });
 const relOn = k => !!relSel()[k] && (k !== 'questionnaires' || !!S.gen.questionnaires);
 function relList(blk) {
@@ -115,15 +120,17 @@ function relList(blk) {
   const sub = {
     scheme: `DXF${D().sheet.album !== false && g.pages?.length ? `, листов ${g.pages.length}` : ''}, протокол проверок`,
     spec: `XLSX и DOCX${g.state === 'ok' ? `, позиций ${g.spec.length}` : ''}`,
+    pdf: `PDF, масштаб 1:1${D().sheet.album !== false && g.pages?.length ? `, листов ${g.pages.length}` : ''}`,
     report: 'DOCX',
     startup: `DOCX: режимы${D().ownReg?.length ? ' и свои проверочные' : ''}, уставки, показания приборов, порядок пуска`,
     protocols: 'DOCX: теплообменники, насосы, клапаны',
     questionnaires: g.questionnaires ? `XLSX, позиций ${g.questionnaires}` : 'не нужны: данные есть у всех позиций',
     project: '.itp этой версии',
-    uute: `DOCX и DXF${g.uute?.length ? ` · <button class="link" data-vfgo="Узел учёта">уточнить: ${g.uute.length}</button>` : ''}`,
+    uute: `DOCX, DXF и PDF${g.uute?.length ? ` · <button class="link" data-vfgo="Узел учёта">уточнить: ${g.uute.length}</button>` : ''}`,
   };
   const one = {
     scheme: ['data-exp1', 'Схема и спецификация — отдельными файлами в выбранную папку'],
+    pdf: ['data-pdf', 'Только чертежи: каждый лист — страница своего формата'],
     report: ['data-report', 'Только записка'],
     startup: ['data-startup', 'Только режимная карта и инструкция по пуску'],
     questionnaires: ['data-ol1', 'Только опросные листы'],
@@ -142,7 +149,7 @@ function relList(blk) {
           : k === 'spec'
             ? `<span><button class="link" data-spf="docx" title="Только спецификация, документ Word"${off}>Word…</button> <button class="link" data-spf="xlsx" title="Только спецификация, книга Excel"${off}>Excel…</button></span>`
             : k === 'uute'
-              ? `<span><button class="link" data-uute="docx" title="Пояснительная записка по п. 44 Правил коммерческого учёта"${off}>Записка…</button> <button class="link" data-uute="dxf" title="Схема узла учёта, план, соединения, монтажные схемы, спецификация"${off}>Чертежи…</button></span>`
+              ? `<span><button class="link" data-uute="docx" title="Пояснительная записка по п. 44 Правил коммерческого учёта"${off}>Записка…</button> <button class="link" data-uute="dxf" title="Чертежи DXF: схема узла учёта, план, соединения, монтажные схемы, спецификация"${off}>DXF…</button> <button class="link" data-uute="pdf" title="Те же чертежи в PDF"${off}>PDF…</button></span>`
               : k === 'protocols'
                 ? '<button class="link" data-go="pick">К подбору</button>'
                 : '<button class="link" data-file="saveas">Отдельно…</button>',
@@ -183,6 +190,22 @@ async function doReport() {
     if (S.step === 'docs') renderPage();
   } catch (e) {
     toast('Записка не сформирована: ' + e.message, 7000);
+  }
+}
+async function doPdf() {
+  if (S.gen.state !== 'ok') {
+    toast('PDF строится по собранной схеме — сначала устраните ошибку схемы', 5000);
+    return;
+  }
+  const path = await askPath(baseName('чертежи'), 'pdf', 'Документ PDF');
+  if (!path) return;
+  toast('Рисую листы…', 60000);
+  try {
+    S.pdfRes = await call('pdf', {model: toModel(), path});
+    toast(`Чертежи готовы, страниц: ${S.pdfRes.count}`);
+    if (S.step === 'docs') renderPage();
+  } catch (e) {
+    toast('PDF не сформирован: ' + e.message, 7000);
   }
 }
 async function doStartup() {

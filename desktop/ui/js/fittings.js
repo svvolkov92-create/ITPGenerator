@@ -125,11 +125,12 @@ function applyFit(x, m) {
   put('MARKA', m.model);
   put('ZAVOD', m.vendor);
   if (x.group === 'press') put('DIAP', `0–${plain(m.top, 1)} МПа`);
-  if (m.pn && !['tank', 'meter', 'water', 'rtd', 'probe', 'outdoor', 'cabinet'].includes(x.group)) put('PN', plain(m.pn * 10, 0));
+  if (m.pn && !['tank', 'upd', 'meter', 'water', 'rtd', 'probe', 'outdoor', 'cabinet'].includes(x.group)) put('PN', plain(m.pn * 10, 0));
   put('KVS', m.kvs ? plain(m.kvs, 2) : '');
   put('MASSA', m.mass ? plain(m.mass, 2) : '');
   put('INFO', m.info);
-  if (x.group === 'tank') put('V', plain(m.v, 0));
+  if (x.group === 'tank' || (x.group === 'upd' && m.v)) put('V', plain(m.v, 0));
+  if (x.group === 'upd') put('N', plain(m.n, 2));
   if (['meter', 'water'].includes(x.group)) put('DN', String(m.dn));
   else if (x.dn_keys.length) put('DN', String(m.dn), x.dn_keys);
   if (x.group === 'meter') {

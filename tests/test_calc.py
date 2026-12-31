@@ -88,8 +88,10 @@ def test_rdd_uses_min_available_head_and_all_valves(sheet):
     assert r["Располагаемый напор наименьший"].value == "250 кПа"   # 0,65 − 0,40
 
 
-def test_safety_and_tank_from_allowable_pressure(sheet):
-    cc = sheet.hydro.circ["C1"]
+def test_safety_and_tank_from_allowable_pressure():
+    m = load_model(NODATA)
+    m.circuits[0].hold = "tank"
+    cc = cp.Hydro(m).circ["C1"]
     assert cc.pset == 0.93 and cc.pset_src == "calc"               # 1,0 МПа минус напор насоса 6,7 м
     assert 300 < cc.tank_v < 460                                    # Vv учтён, Pк = 0,9·Pнастр
 

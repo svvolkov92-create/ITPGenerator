@@ -26,14 +26,14 @@ DOOR_DEPTH = 1.0                # свободное место перед дв�
 STEP = 0.05
 # габариты до подбора: длина вдоль стены × глубина × высота, м — допущение, заменяются паспортными
 DEFAULT_GAB = {"inlet": (3.0, 0.5, 1.6), "hx": (0.8, 0.5, 1.4), "pumps": (1.0, 0.8, 1.0), "pump": (0.6, 0.6, 1.0),
-               "makeup": (1.2, 0.6, 1.2), "panel": (0.8, 0.3, 1.2)}
+               "makeup": (1.2, 0.6, 1.2), "panel": (0.8, 0.3, 1.2), "upd": (1.0, 0.8, 1.6)}
 
 
 @dataclass
 class Item:
     key: str
     name: str
-    kind: str                  # inlet | hx | pump | tank | makeup | panel
+    kind: str                  # inlet | hx | pump | tank | upd | makeup | panel
     pos: str                   # позиция спецификации
     l: float                   # noqa: E741
     b: float
@@ -162,6 +162,16 @@ def equipment_items(sheet: Any) -> list[Item]:
         if cc.hx:
             hx(f"{cid}.hx", f"ТО {cid}", c.hx_count)
             pumps(f"{cid}.pump", f"Насосы {cid}", c.pump_redundancy)
+            if c.hold_unit:
+                unit = cat.unit(cc.tank_v, cc.p_static, m.equipment.get(f"{cid}.upd", {}).get("MARKA", ""))
+                add(f"{cid}.upd", f"Установка давления {cid}", "upd", DEFAULT_GAB["upd"], None,
+                    unit[0] if unit else None)
+                v = cc.tank_v or 300
+                d = max(0.3, round((4 * v / 1000 / (math.pi * 2.5)) ** (1 / 3), 2))
+                for n in range(1, (unit[2] if unit and unit[1] else 1) + 1):
+                    add(f"{cid}.upd_tank" + (f"#{n}" if n > 1 else ""), f"Бак установки {cid}", "tank",
+                        (d, d, round(d * 2.6, 2)), f"{cid}.upd_tank", unit[1] if unit else None)
+                continue
             tank = m.equipment.get(f"{cid}.exp_tank", {})
             need = num(tank.get("V")) or cc.tank_v
             v = need or 100
@@ -309,7 +319,7 @@ def make_plan(sheet: Any) -> Plan | None:
     plan = Plan(room, equipment_items(sheet))
     done = [i for i in plan.items if i.manual]
     # ввод — первым и у своей стены; затем щит (ему нужен самый широкий проход), крупное — раньше мелкого
-    order = {"inlet": 0, "panel": 1, "hx": 2, "pump": 2, "makeup": 3, "tank": 4}
+    order = {"inlet": 0, "panel": 1, "hx": 2, "pump": 2, "makeup": 3, "upd": 3, "tank": 4}
     for it in sorted((i for i in plan.items if not i.manual), key=lambda i: order[i.kind]):
         for x, y, rot in _candidates(room, it):
             it.x, it.y, it.rot = round(x, 3), round(y, 3), rot

@@ -695,11 +695,12 @@ class _Tracer:
 
     def _tanks(self) -> None:
         """Подводка к расширительным бакам: от обратного трубопровода контура к штуцеру сверху бака."""
-        ports = {ins.meta.get("key"): node["in"] for ins, node in self.net._ports if ins.block == "ITP_BAK_RASSH"}
+        ports = {ins.meta.get("key"): node["in"] for ins, node in self.net._ports
+                 if ins.block in ("ITP_BAK_RASSH", "ITP_UPD")}
         self.laid = [x for x in self.laid if x[3] >= 0 or x[3] <= -1000]
         self.plan.taps, self.tap_host = {}, {}
         for key, it in self.items.items():
-            rid = self.net.at[ports[key]][0].run if it.kind == "tank" and key in ports else -1
+            rid = self.net.at[ports[key]][0].run if it.kind in ("tank", "upd") and key in ports else -1
             top = round(it.h + TANK_UP, 2)
             if rid not in self.out or top > self.level:
                 continue

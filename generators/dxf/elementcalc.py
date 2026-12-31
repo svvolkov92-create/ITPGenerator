@@ -19,6 +19,7 @@ from .calcparams import (
     SAFETY_DN,
     SCALES_C,
     TANK_SERIES,
+    UPD_BAND,
     Hydro,
     Valve,
     ZoneCalc,
@@ -88,6 +89,11 @@ ASK: dict[str, list[tuple[str, str]]] = {
     "tank": [("Тип, марка бака", "MARKA"), ("Изготовитель", "ZAVOD"), ("Номинальный объём, л", "V"),
              ("Давление предварительной настройки, МПа", "P0"), ("Максимальное рабочее давление, МПа", "PMAX"),
              ("Присоединение", "INFO"), ("Масса, кг", "MASSA"), ("Габариты, мм", "INFO")],
+    "upd": [("Тип, марка установки", "MARKA"), ("Изготовитель", "ZAVOD"), ("Объём бака, л", "V"),
+            ("Рабочая точка насоса при поддерживаемом давлении, м³/ч и м", "INFO"),
+            ("Наибольшее рабочее давление, МПа", "PMAX"), ("Мощность насоса, кВт; питание", "INFO"),
+            ("Присоединение к системе, к баку и к подпитке", "INFO"), ("Сигналы в автоматику ИТП", "INFO"),
+            ("Масса, кг", "MASSA"), ("Габариты блока и бака, мм", "INFO")],
     "valve": [("Тип, марка клапана", "MARKA"), ("Изготовитель", "ZAVOD"), ("Kvs, м³/ч", "KVS"),
               ("Условный проход DN", "DN"), ("Тип, марка электропривода", "INFO"),
               ("Управляющий сигнал, напряжение питания", "INFO"), ("Время полного хода, с", "INFO"),
@@ -475,6 +481,32 @@ def _tank(c: Ctx) -> None:
     e.ask = ASK["tank"]
 
 
+def _upd(c: Ctx) -> None:
+    """Установка поддержания давления: насосы, перепуск, безнапорный бак."""
+    h, e = c.h, c.e
+    e.kind = "upd"
+    cc = h.circ[c.module]
+    rows = [Row("Объём системы", f"{f(cc.c.volume_l, 0)} л", "in") if cc.c.volume_l
+            else Row("Объём системы", "—", "none"),
+            Row("Поддерживаемое давление", f"{f(cc.p_static, 2)} МПа", "calc",
+                f"(отметка {f(cc.c.h_top_m)} м + 5 м) · 0,00981; точность ±{f(UPD_BAND, 2)} МПа")
+            if cc.p_static is not None else Row("Поддерживаемое давление", "—", "none")]
+    if cc.g_exp is not None:
+        rows.append(Row("Производительность, не менее", f"{f(cc.g_exp, 2)} м³/ч", "calc",
+                        "прирост объёма воды при нагреве на полной мощности: G = 3,6·Q/c · Δe/Δt"))
+    if cc.tank_v:
+        rows.append(Row("Объём бака требуемый", f"{f(cc.tank_v, 0)} л", "calc", cc.tank_note))
+        e.fill["V"] = f(cc.tank_v, 0)
+        e.need["V"] = cc.tank_v
+    if cc.pset:
+        e.need["PSET"] = cc.pset
+    e.groups.append(("Режим", rows))
+    e.groups.append(("Подбор", c.pick_rows()))
+    e.required = ["Объём системы", "Поддерживаемое давление"]
+    e.summary = f"P {f(cc.p_static, 2)} МПа · бак {f(cc.tank_v, 0)} л"
+    e.ask = ASK["upd"]
+
+
 def _safety(c: Ctx) -> None:
     """Предохранительный клапан."""
     h, e, eq, module, zone = c.h, c.e, c.eq, c.module, c.zone
@@ -675,7 +707,8 @@ def _fitting(c: Ctx) -> None:
 
 BLOCKS = {
     "ITP_TO_PLAST": _hx, "ITP_NASOS": _pump, "ITP_KLAPAN_REG_M": _reg_valve, "ITP_KLAPAN_3H_M": _reg_valve,
-    "ITP_RDD": _rdd, "ITP_BAK_RASSH": _tank, "ITP_KLAPAN_PRED": _safety, "ITP_MANOMETR": _pressure_gauge,
+    "ITP_RDD": _rdd, "ITP_BAK_RASSH": _tank, "ITP_UPD": _upd, "ITP_KLAPAN_PRED": _safety,
+    "ITP_MANOMETR": _pressure_gauge,
     "ITP_TERMOMETR": _thermometer, "ITP_DATCHIK": _thermometer, "ITP_TEPLOVYCH": _heat_meter,
     "ITP_KONTROLLER": _controller,
 }

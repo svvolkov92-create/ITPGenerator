@@ -16,7 +16,7 @@ from .network import REGIMES, Run
 from .svgview import MARGIN
 
 SKIP = {"ITP_UZEL", "ITP_STRELKA", "ITP_MARKA_TRUB", "ITP_VYNOSKA"}
-HIDDEN_ATTRS = {"POS", "KOD_BD", "KONTUR", "TAG"}
+HIDDEN_ATTRS = {"POS", "KOD_BD", "KONTUR", "TAG", "ZNAK"}
 ATTR_NAMES = {"MARKA": "Тип, марка", "DN": "Условный проход DN", "DN2": "Меньший диаметр DN", "PN": "PN",
               "KVS": "Kvs, м³/ч", "NASTR": "Настройка", "DP_SET": "Уставка перепада, кПа",
               "PSET": "Давление настройки, МПа", "DIAP": "Диапазон измерений", "NAIM": "Наименование",

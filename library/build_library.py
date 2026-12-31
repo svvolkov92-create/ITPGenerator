@@ -20,7 +20,7 @@ import ezdxf
 from ezdxf.enums import TextEntityAlignment
 from ezdxf import bbox as ezbbox
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 OUT = Path(__file__).parent          # библиотека пишется рядом с исходником (library/)
 FONT_FILE = "GOST_type_B.ttf"       # шрифт мастерской, ГОСТ 2.304 тип Б (library/fonts)
 
@@ -459,6 +459,13 @@ b.blk.add_lwpolyline([(-3.4, 2, 0, 0, 0), (3.4, 2, 0, 0, 0.28), (3.4, 7, 0, 0, 0
                      format="xyseb", close=True, dxfattribs={"layer": "0"})
 b.port("in", 0, 0, 0, -1); b.std_attrs(("V", "Объём, л"), p=(0, 4.5))
 
+b = Block("ITP_UPD", "Установка поддержания давления", "equipment", G205, base_point="порт in (снизу)",
+          symmetric=True, spec=spec(SPEC_EQ, "Установка поддержания давления {MARKA}, бак V={V} л"),
+          notes="Насосы, перепускные клапаны, автоматика и безнапорный бак одним обозначением.")
+b.line((0, 0), (0, 2)); b.poly([(-4.5, 2), (4.5, 2), (4.5, 9), (-4.5, 9)], closed=True)
+b.port("in", 0, 0, 0, -1); b.std_attrs(("V", "Объём бака, л"), ("N", "Мощность насоса, кВт"), p=(0, 4.4))
+b.attr("ZNAK", "Надпись в обозначении", "УПД", (0, 4.4), visible=True)
+
 # ====================================================================== СЛУЖЕБНЫЕ
 b = Block("ITP_UZEL", "Узел соединения трубопроводов (точка)", "service", G206, base_point="центр",
           spec=NO_SPEC, check=False)
@@ -518,6 +525,7 @@ GOST_CHECK = {
     "ITP_TO_PLAST": (f"{T1} п. 2 «Подогреватель» — только двухпортовый, для пластинчатого с четырьмя "
                      "патрубками обозначения нет", NOG),
     "ITP_BAK_RASSH": (f"{T2} п. 1б «Бак закрытый с давлением выше атмосферного»", OK),
+    "ITP_UPD": ("прямоугольник с надписью: обозначения установки в ГОСТ 21.205 нет", NOG),
     "ITP_UZEL": (f"{G206}: соединение трубопроводов", OK),
     "ITP_STRELKA": (f"{T5} п. 1 «Направление потока жидкости»", OK),
     "ITP_MARKA_TRUB": (f"{G206} п. 3.8: обозначение в разрыве линии", OK),
@@ -529,6 +537,8 @@ for blk in Block.registry:
     if blk.name in ("ITP_KRAN_SHAR", "ITP_ZADVIZHKA", "ITP_KLAPAN_ZAP", "ITP_KLAPAN_BAL", "ITP_KLAPAN_REG_M",
                     "ITP_KLAPAN_3H_M", "ITP_RDD", "ITP_KLAPAN_EM"):
         blk.meta["leader_tip"] = [1.0, 0.0]
+    elif blk.name == "ITP_UPD":                 # над надписью
+        blk.meta["leader_tip"] = [0.0, 7.6]
     elif blk.name == "ITP_KLAPAN_OBR":          # белый треугольник — вход; в залитом точка не видна
         blk.meta["leader_tip"] = [1.0, 0.0]
 

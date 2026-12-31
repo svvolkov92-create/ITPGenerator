@@ -173,6 +173,7 @@ async function openPath(path) {
       S.relRes =
       S.repRes =
       S.startRes =
+      S.pdfRes =
       S.uuteRes =
       S.hxRes =
       S.hx =
@@ -322,7 +323,7 @@ async function doUute(kind) {
   const path = await askPath(
     baseName(kind === 'docx' ? 'УУТЭ записка' : 'УУТЭ чертежи'),
     kind,
-    kind === 'docx' ? 'Документ Word' : 'Чертёж DXF',
+    {docx: 'Документ Word', dxf: 'Чертёж DXF', pdf: 'Документ PDF'}[kind],
   );
   if (!path) return;
   try {
@@ -411,6 +412,7 @@ const FILE = {
   catalog: () => openCatalog(),
   report: () => doReport(),
   startup: () => doStartup(),
+  pdf: () => doPdf(),
   release: () => doRelease(),
   settings: () => openSettings(),
   hxprot: () => doHxProtocol(),

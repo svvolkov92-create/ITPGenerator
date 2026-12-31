@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+TANK_MAX_M = 45.0               # статическая высота, до которой применяют мембранные баки, м (СП 510, п. 8.6.1)
 DN_ROW = (15, 20, 25, 32, 40, 50, 65, 80, 100, 125, 150, 200, 250, 300, 350, 400)
 
 class _Open(BaseModel):
@@ -60,6 +61,12 @@ class Circuit(_Open):
     h_top_m: float | None = None        # отметка верхней точки системы над ИТП
     volume_l: float | None = None       # объём воды в системе
     p_allow_mpa: float | None = Field(default=None, gt=0)   # допустимое рабочее давление системы (приборы, ТО)
+    hold: Literal["auto", "tank", "unit"] = "auto"          # давление держит мембранный бак или установка (УПД)
+
+    @property
+    def hold_unit(self) -> bool:
+        """Установка поддержания давления вместо бака: по решению инженера или по высоте системы."""
+        return self.independent and (self.hold == "unit" or self.hold == "auto" and (self.h_top_m or 0) > TANK_MAX_M)
 
     @model_validator(mode="after")
     def _temps(self) -> Circuit:
