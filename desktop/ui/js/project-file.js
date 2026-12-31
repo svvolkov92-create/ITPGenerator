@@ -132,8 +132,8 @@ function fromFile(p) {
   for (const c of d.circuits) if (c.conn === 'зависимое') c.conn = 'насос смешения'; // до 0.10 — без вида схемы
   if (!d.tu.rddPlace) d.tu.rddPlace = 'return';
   d.sheet = {...EXAMPLE().sheet, ...(p.sheet || {})};
-  for (const k of ['meters', 'revisions', 'ownReg', 'edits']) d[k] = Array.isArray(p[k]) ? p[k] : [];
-  for (const k of ['checked', 'shifts', 'tasks', 'pipeLen', 'pipeDn']) d[k] = p[k] && typeof p[k] === 'object' ? p[k] : {};
+  for (const k of ['meters', 'revisions', 'ownReg', 'edits', 'asks']) d[k] = Array.isArray(p[k]) ? p[k] : [];
+  for (const k of ['checked', 'shifts', 'tasks', 'pipeLen', 'pipeDn', 'agreed']) d[k] = p[k] && typeof p[k] === 'object' ? p[k] : {};
   d.room = p.room || null;
   d.uute = {...EXAMPLE().uute, ...(p.uute || {})};
   d.review = Array.isArray(p.review) ? p.review : [];
@@ -143,6 +143,7 @@ function fromFile(p) {
 }
 function resetView() {
   view._sel = null;
+  S.same = null;
   S.fold = S.foldDef = {};
   S.vf = null;
   S.circuit = null;
@@ -151,6 +152,9 @@ function resetView() {
   S.pickOpen = null;
   S.modOn = null;
   $('#chg').hidden = true;
+  S.lastChg = S.numWas = S.wi = S.vfFix = S.docPv = null;
+  S.pkQ = '';
+  S.pkSt = 'all';
   resetHistory();
 }
 async function openProject() {
@@ -458,6 +462,11 @@ document.addEventListener('keydown', e => {
     closeModal();
     hideTip();
     $('#layMenu').classList.remove('open');
+    closePop();
+    if (S.same) {
+      S.same = null;
+      overlays();
+    }
     if (S.spot) {
       S.spot = false;
       S.modOn = null;

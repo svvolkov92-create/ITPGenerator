@@ -113,25 +113,49 @@ P.room = () => {
     `<tr><td>${name}</td><td>${wallSel(path + '.wall', o.wall)}</td><td class="r">${RN(path + '.at', o.at)}</td><td class="r">${RN(path + '.width', o.width)}</td><td>${del}</td></tr>`;
   const bad = plan?.problems || [],
     hits = (plan && g.scene?.clash) || [];
-  return `${head}<div class="rgrid room"><div>
-    <section class="card"><h2>Размеры в свету</h2><div class="cb rmd">
-      <label>Длина ${RN('l', r.l)}</label><label>Ширина ${RN('b', r.b)}</label><label>Высота ${RN('h', r.h)}</label></div></section>
-    <section class="card"><h2>Двери и ввод <small>отступ — от левого или нижнего угла стены</small></h2><div class="tw"><table class="itab"><thead><tr><th></th><th>Стена</th><th class="r">Отступ</th><th class="r">Ширина</th><th></th></tr></thead><tbody>
+  const edit = S.roomEdit,
+    doors = r.doors.map(o => `дверь ${WALL_AT[o.wall]}, ${plain(o.width, 2)} м`).join(', ') || 'дверей нет',
+    line = `${plain(r.l, 2)} × ${plain(r.b, 2)} × ${plain(r.h, 2)} м · ${doors} · ввод ${WALL_AT[r.inlet.wall]}${r.obstacles.length ? ` · препятствий ${r.obstacles.length}` : ''}`;
+  const names = (plan?.items || [])
+    .map(
+      (x, i) =>
+        `<button class="rnm${S.roomHi === x.key ? ' hi' : ''}" data-rn="${esc(x.key)}"><i>${i + 1}</i><span>${esc(x.name)}</span>${x.pos ? `<small>поз. ${esc(x.pos)}</small>` : ''}</button>`,
+    )
+    .join('');
+  return `${head}<section class="card rsum"><div class="bar"><span class="rsl">${esc(line)}</span><span style="flex:1"></span><button class="btn sm" data-redit aria-expanded="${!!edit}">${edit ? 'Свернуть' : 'Размеры и двери'}</button></div>
+  ${
+    !edit
+      ? ''
+      : `<div class="redit"><div><h3 class="h3">Размеры в свету</h3><div class="rmd">
+      <label>Длина ${RN('l', r.l)}</label><label>Ширина ${RN('b', r.b)}</label><label>Высота ${RN('h', r.h)}</label></div></div>
+    <div><h3 class="h3">Двери и ввод <small class="muted">отступ — от левого или нижнего угла стены</small></h3><div class="tw"><table class="itab"><thead><tr><th></th><th>Стена</th><th class="r">Отступ</th><th class="r">Ширина</th><th></th></tr></thead><tbody>
       ${r.doors.map((o, i) => op(`doors.${i}`, o, `Дверь ${i + 1}`, `<button class="link" data-rmx="doors.${i}"${off}>Удалить</button>`)).join('')}${op('inlet', r.inlet, 'Ввод Т1, Т2', '')}</tbody></table></div>
-      <div class="bar"><button class="btn sm" data-rmadd="door"${off}>Добавить дверь</button></div></section>
-    <section class="card"><h2>Препятствия <small>колонны, приямок; от левого нижнего угла</small></h2>${
+      <button class="btn sm" data-rmadd="door"${off}>Добавить дверь</button></div>
+    <div><h3 class="h3">Препятствия <small class="muted">колонны, приямок; от левого нижнего угла</small></h3>${
       r.obstacles.length
         ? `<div class="tw"><table class="itab"><thead><tr><th>Название</th><th class="r">X</th><th class="r">Y</th><th class="r">По X</th><th class="r">По Y</th><th></th></tr></thead><tbody>
       ${r.obstacles.map((o, i) => `<tr><td><input class="ci w" style="width:110px" data-rt="obstacles.${i}.name" value="${esc(o.name)}"></td>${['x', 'y', 'l', 'b'].map(k => `<td class="r">${RN(`obstacles.${i}.${k}`, o[k], '')}</td>`).join('')}<td><button class="link" data-rmx="obstacles.${i}"${off}>Удалить</button></td></tr>`).join('')}</tbody></table></div>`
         : ''
     }
-      <div class="bar"><button class="btn sm" data-rmadd="col"${off}>Колонна</button><button class="btn sm" data-rmadd="pit"${off}>Приямок</button></div></section></div>
-   <div><section class="card"><div class="bar"><div class="seg" role="group" aria-label="Вид помещения"><button data-rv3="0" class="${S.room3d ? '' : 'on'}">План</button><button data-rv3="1" class="${S.room3d ? 'on' : ''}">3D</button></div><span class="pill ${!plan ? '' : plan.ok ? 'p-ok' : 'p-none'}">${!plan ? 'строится…' : plan.ok ? 'проходы соблюдены' : `нарушений: ${bad.length}`}</span>${plan ? `<span class="pill ${hits.length ? 'p-none' : 'p-ok'}">${hits.length ? `пересечений труб: ${hits.length}` : 'трубы не пересекаются'}</span>` : ''}<span style="flex:1"></span>${S.room3d ? '' : `<label class="sub"><input type="checkbox" id="rmPipes"${S.roomPipes === false ? '' : ' checked'}> трубы</label><span class="sub">трубу тяните поперёк; двойной щелчок по предмету — повернуть</span>${mvCount() ? `<button class="btn sm" data-mvall${off}>Трубы автоматически</button>` : ''}`}</div>
-      ${S.room3d && plan ? v3Html() : `<div class="rplan" id="rplan">${plan ? roomSvg(plan) : ''}</div>`}
-      ${bad.map(p => `<div class="chk"><span class="lvl e">Нарушение</span><div>${esc(p.text)}</div><span></span></div>`).join('')}${S.room3d ? '' : hits.map(p => `<div class="chk"><span class="lvl e">Пересечение</span><div>${esc(p.text.replace('Пересечение: ', ''))}</div><span></span></div>`).join('')}</section>
-    <section class="card"><h2>Оборудование <small>размеры — по каталогу; без подбора — по подходящей модели. Можно вписать свои</small></h2><div class="tw"><table class="itab" style="min-width:560px"><thead><tr><th class="r">№</th><th>Наименование</th><th class="r">Поз.</th><th class="r">Длина</th><th class="r">Глубина</th><th class="r">Высота</th><th>Источник</th><th></th></tr></thead><tbody>
-      ${(plan?.items || []).map((x, i) => `<tr><td class="r">${i + 1}</td><td>${esc(x.name)}</td><td class="r">${esc(x.pos || '—')}</td>${['l', 'b', 'h'].map(k => `<td class="r"><input inputmode="decimal" class="ci" style="width:52px" data-ri="${esc(x.key)}|${k}" value="${plain(x[k], 2)}"${off}></td>`).join('')}<td>${x.src === 'in' ? '<span class="muted">ввод</span>' : x.src === 'cat' ? `<span title="${esc(x.from)}">${esc(x.model)}${x.exact ? '' : '<div class="sub">подходящая, не принята</div>'}</span>` : chip(x.src)}</td><td>${x.manual ? `<button class="link" data-rif="${esc(x.key)}"${off}>Автоместо</button>` : ''}</td></tr>`).join('')}</tbody></table></div></section></div></div>`;
+      <button class="btn sm" data-rmadd="col"${off}>Колонна</button> <button class="btn sm" data-rmadd="pit"${off}>Приямок</button></div></div>`
+  }</section>
+  <section class="card"><div class="bar"><div class="seg" role="group" aria-label="Вид помещения"><button data-rv3="0" class="${S.room3d ? '' : 'on'}">План</button><button data-rv3="1" class="${S.room3d ? 'on' : ''}">3D</button></div><span class="pill ${!plan ? '' : plan.ok ? 'p-ok' : 'p-none'}">${!plan ? 'строится…' : plan.ok ? 'проходы соблюдены' : `нарушений: ${bad.length}`}</span>${plan ? `<span class="pill ${hits.length ? 'p-none' : 'p-ok'}">${hits.length ? `пересечений труб: ${hits.length}` : 'трубы не пересекаются'}</span>` : ''}<span style="flex:1"></span>${S.room3d ? '' : `<label class="sub"><input type="checkbox" id="rmPipes" data-free${S.roomPipes === false ? '' : ' checked'}> трубы</label><span class="sub">трубу тяните поперёк; двойной щелчок по предмету — повернуть</span>${mvCount() ? `<button class="btn sm" data-mvall${off}>Трубы автоматически</button>` : ''}`}</div>
+    <div class="rbig"><div>${S.room3d && plan ? v3Html() : `<div class="rplan" id="rplan">${plan ? roomSvg(plan) : ''}</div>`}</div><div class="rnames" role="group" aria-label="Оборудование">${names}</div></div>
+    ${bad.map(p => `<div class="chk"><span class="lvl e">Нарушение</span><div>${esc(p.text)}</div><span></span></div>`).join('')}${S.room3d ? '' : hits.map(p => `<div class="chk"><span class="lvl e">Пересечение</span><div>${esc(p.text.replace('Пересечение: ', ''))}</div><span></span></div>`).join('')}</section>
+  <section class="card fold"><div class="bar">${foldBtn('rsize', 'Габариты оборудования', `позиций ${plan?.items.length ?? '—'}`, isOpen('rsize', false))}</div>${
+    !isOpen('rsize', false)
+      ? ''
+      : `<div class="tw"><table class="itab"><thead><tr><th class="r">№</th><th>Наименование</th><th class="r">Поз.</th><th class="r">Длина</th><th class="r">Глубина</th><th class="r">Высота</th><th>Источник</th><th></th></tr></thead><tbody>
+      ${(plan?.items || []).map((x, i) => `<tr><td class="r">${i + 1}</td><td>${esc(x.name)}</td><td class="r">${esc(x.pos || '—')}</td>${['l', 'b', 'h'].map(k => `<td class="r"><input inputmode="decimal" class="ci" style="width:52px" data-ri="${esc(x.key)}|${k}" value="${plain(x[k], 2)}"${off}></td>`).join('')}<td>${x.src === 'in' ? '<span class="muted">ввод</span>' : x.src === 'cat' ? `<span title="${esc(x.from)}">${esc(x.model)}${x.exact ? '' : '<div class="sub">подходящая, не принята</div>'}</span>` : chip(x.src)}</td><td>${x.manual ? `<button class="link" data-rif="${esc(x.key)}"${off}>Автоместо</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+      <div class="note" style="padding:0 14px 12px">Размеры — по каталогу; без подбора — по подходящей модели. Можно вписать свои, м.</div>`
+  }</section>`;
 };
+const WALL_AT = {S: 'снизу', N: 'сверху', W: 'слева', E: 'справа'};
+/** Предмет подсвечен и на плане, и в списке рядом. */
+function roomHi(key) {
+  const pg = $('#page');
+  pg.querySelectorAll('.rnm,.rit').forEach(e => e.classList.toggle('hi', !!key && (e.dataset.rn || e.dataset.rk) === key));
+}
 /** Трассы труб на плане: цвета — как на схеме. */
 function roomPipes(Y) {
   return `<g class="rpipes">${(S.gen.pipes?.rows || [])
@@ -233,6 +257,28 @@ function bindRoom(pg) {
     };
   });
   v3Mount();
+  const ed = pg.querySelector('[data-redit]');
+  if (ed)
+    ed.onclick = () => {
+      S.roomEdit = !S.roomEdit;
+      renderPage();
+    };
+  pg.querySelectorAll('.rnm,.rit').forEach(e => {
+    const key = e.dataset.rn || e.dataset.rk;
+    e.addEventListener('mouseenter', () => roomHi(key));
+    e.addEventListener('mouseleave', () => roomHi(S.roomHi));
+  });
+  pg.querySelectorAll('.rnm').forEach(e => {
+    e.onfocus = () => roomHi(e.dataset.rn);
+    e.onclick = () => {
+      const key = e.dataset.rn;
+      S.roomHi = S.roomHi === key ? null : key;
+      roomHi(S.roomHi);
+      const it = S.room3d && S.gen.scene?.items.find(x => x.key === key);
+      if (it) v3Select({item: it});
+    };
+  });
+  roomHi(S.roomHi);
   const rp = $('#rmPipes');
   if (rp)
     rp.onchange = () => {
@@ -245,6 +291,7 @@ function bindRoom(pg) {
   if (nm)
     nm.onclick = () => {
       D().room = ROOM();
+      S.roomEdit = true;
       touch(true, 'Задано помещение ИТП');
     };
   const dl = $('[data-rmdel]');

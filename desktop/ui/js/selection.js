@@ -1,6 +1,13 @@
 /* Подбор по каталогам: теплообменники, насосы, клапаны. */
 'use strict';
 /* ---------- теплообменники: предварительный подбор по каталогу Ридан НН ---------- */
+/** Метки строки подбора: номера позиций — для связи со схемой, принято ли — для отбора. */
+const rowAttr = (x, st) =>
+  ` data-ppos="${esc(
+    String(x.pos ?? '')
+      .split(/,\s*/)
+      .join(','),
+  )}" data-acc="${x.marka && st?.[1] !== 'p-none' ? 1 : 0}"`;
 const HX_V = {ok: 'подходит', area: 'мала площадь', velocity: 'велика скорость', large: 'велик типоразмер'};
 function loadHx() {
   const at = S.gen.at;
@@ -18,6 +25,7 @@ function loadHx() {
       if (S.step === 'pick' && c) {
         c.innerHTML = hxCard();
         bindHx(c);
+        pickApply();
       }
     });
 }
@@ -44,9 +52,9 @@ function hxCard() {
       : x.marka
         ? ['принято', 'p-ok']
         : ['не принято', 'p-none'];
-    return `<tr><td class="r" style="font-weight:600">${x.pos ?? '—'}</td><td>${esc(x.title)}<div class="sub">${x.count > 1 ? `${x.count} шт. · ` : ''}${fmt(x.q, 0)} кВт · F треб. ${fmt(x.f_need, 2)} м²</div></td>
-      <td>${list.length ? `<select class="inp" data-hxs="${i}"${off} aria-label="Модель, ${esc(x.title)}">${list.map(m => `<option value="${esc(m.model)}"${m === sel ? ' selected' : ''}>${esc(m.model)} · DN ${m.dn} · ${m.n} пл. · ${fmt(m.area, 2)} м² · рама ${Math.round(m.fill * 100)} % · ${fmt(Math.max(m.v_heat, m.v_cold), 1)} м/с${m.best ? ' · наименьшая' : ''}${m.verdict !== 'ok' ? ' · ' + HX_V[m.verdict] : ''}</option>`).join('')}</select>` : '<span class="bad">Подходящих моделей нет</span>'}</td>
-      <td><span class="pill ${st[1]}">${st[0]}</span>${x.marka ? `<div class="sub">${esc(x.marka)}</div>` : ''}</td><td class="r"><button class="btn sm" data-hxp="${i}"${list.length ? off : ' disabled'}>Выбрать</button></td></tr>`;
+    return `<tr${rowAttr(x, st)}><td class="r" style="font-weight:600">${x.pos ?? '—'}</td><td>${esc(x.title)}<div class="sub">${x.count > 1 ? `${x.count} шт. · ` : ''}${fmt(x.q, 0)} кВт · F треб. ${fmt(x.f_need, 2)} м²</div></td>
+      <td>${list.length ? `<div class="selc"><select class="inp" data-hxs="${i}"${off} aria-label="Модель, ${esc(x.title)}">${list.map(m => `<option value="${esc(m.model)}"${m === sel ? ' selected' : ''}>${esc(m.model)} · DN ${m.dn} · ${m.n} пл. · ${fmt(m.area, 2)} м² · рама ${Math.round(m.fill * 100)} % · ${fmt(Math.max(m.v_heat, m.v_cold), 1)} м/с${m.best ? ' · наименьшая' : ''}${m.verdict !== 'ok' ? ' · ' + HX_V[m.verdict] : ''}</option>`).join('')}</select>${cmpBtn('hx', x, list.length)}</div>` : '<span class="bad">Подходящих моделей нет</span>'}</td>
+      <td><span class="pill ${st[1]}">${st[0]}</span>${x.marka ? `<div class="sub">${esc(x.marka)}</div>` : ''}</td><td class="r"><button class="btn sm" data-hxp="${i}"${list.length ? off : ' disabled'}>Выбрать</button></td></tr>${cmpRow('hx', x, list, sel, 5)}`;
   };
   const c = pickedOf(h.items),
     open = isOpen('hx', !c.done);
@@ -58,7 +66,7 @@ function hxCard() {
         ? ''
         : h.err
           ? `<p class="bad" style="padding:10px 16px;margin:0">${esc(h.err)}</p>`
-          : `<div class="tw"><table style="min-width:820px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
+          : `<div class="tw"><table style="min-width:600px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
     <div class="note" style="padding:0 14px 12px">Предварительно: k = ${fmt(D().cfg.k, 0)} Вт/(м²·К), скорость в патрубках до ${fmt(D().cfg.portV, 1)} м/с — допущения («Расчёт»). Потери давления не считаются, поэтому опросный лист остаётся до ответа изготовителя. Источник: ${esc(h.source)}.</div>`
     }
     ${S.hxRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.hxRes.path)}</span>${fileBtns(S.hxRes.path)}</div>` : ''}</section>`;
@@ -146,6 +154,7 @@ function loadPmp() {
       if (S.step === 'pick' && c) {
         c.innerHTML = pmpCard();
         bindPmp(c);
+        pickApply();
       }
     });
 }
@@ -163,7 +172,7 @@ function pmpCard() {
   const row = (x, i) => {
     const name = `<td class="r" style="font-weight:600">${x.pos ?? '—'}</td><td>${esc(x.title)}<div class="sub">${x.ready ? `нужно ${fmt(x.q, 2)} м³/ч, ${fmt(x.h, 1)} м · вода ${fmt(x.t, 0)} °C` : 'нет требуемых подачи и напора'}</div></td>`;
     if (!x.ready)
-      return `<tr>${name}<td class="muted">Введите подачу и напор — подбор появится</td><td><span class="pill ${x.marka ? 'p-ok' : 'p-none'}">${x.marka ? 'принято' : 'не принято'}</span>${x.marka ? `<div class="sub">${esc(x.marka)}</div>` : ''}</td><td class="r"><button class="btn sm" data-pmpopen="${esc(x.key)}"${approved() ? ' disabled' : ''}>Ввести Q и H</button></td></tr>`;
+      return `<tr${rowAttr(x)}>${name}<td class="muted">Введите подачу и напор — подбор появится</td><td><span class="pill ${x.marka ? 'p-ok' : 'p-none'}">${x.marka ? 'принято' : 'не принято'}</span>${x.marka ? `<div class="sub">${esc(x.marka)}</div>` : ''}</td><td class="r"><button class="btn sm" data-pmpopen="${esc(x.key)}"${approved() ? ' disabled' : ''}>Ввести Q и H</button></td></tr>`;
     const cur = x.models.find(m => m.model === x.marka),
       good = x.models.filter(pmpGood).sort((a, b) => a.n - b.n),
       list = cur && !good.includes(cur) ? [cur, ...good] : good;
@@ -177,15 +186,21 @@ function pmpCard() {
       : x.marka
         ? ['принято', 'p-ok']
         : ['не принято', 'p-none'];
-    return `<tr>${name}<td>${
+    return `<tr${rowAttr(x, st)}>${name}<td>${
       list.length
-        ? `<select class="inp" data-pmps="${i}"${off} aria-label="Модель, ${esc(x.title)}">${PMP_VEND.map(v => {
+        ? `<div class="selc"><select class="inp" data-pmps="${i}"${off} aria-label="Модель, ${esc(x.title)}">${PMP_VEND.map(v => {
             const L = list.filter(m => m.vendor === v);
             return L.length ? `<optgroup label="${v}">${L.map(m => opt(m, sel)).join('')}</optgroup>` : '';
-          }).join('')}</select>`
+          }).join('')}</select>${cmpBtn('pmp', x, list.length)}</div>`
         : '<span class="bad">В каталогах нет подходящей модели</span><div class="sub">ни одна модель не даёт нужные подачу и напор</div>'
     }</td>
-      <td><span class="pill ${st[1]}">${st[0]}</span>${x.marka ? `<div class="sub">${esc(x.marka)}</div>` : ''}</td><td class="r"><button class="btn sm" data-pmpp="${i}"${list.length ? off : ' disabled'}>Выбрать</button></td></tr>`;
+      <td><span class="pill ${st[1]}">${st[0]}</span>${x.marka ? `<div class="sub">${esc(x.marka)}</div>` : ''}</td><td class="r"><button class="btn sm" data-pmpp="${i}"${list.length ? off : ' disabled'}>Выбрать</button></td></tr>${cmpRow(
+        'pmp',
+        x,
+        PMP_VEND.flatMap(v => list.filter(m => m.vendor === v)),
+        sel,
+        5,
+      )}`;
   };
   const c = pickedOf(h.items),
     open = isOpen('pump', !c.done);
@@ -203,7 +218,7 @@ function pmpCard() {
         ? ''
         : h.err
           ? `<p class="bad" style="padding:10px 16px;margin:0">${esc(h.err)}</p>`
-          : `<div class="tw"><table style="min-width:820px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
+          : `<div class="tw"><table style="min-width:600px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
     <div class="note" style="padding:0 14px 12px">Ридан — по номинальной точке, рабочую смотрите по графику изготовителя; CNP TD — по характеристике из каталога. RMV — многоступенчатые, для подпитки и повышения давления. «С регулированием» — напора заметно больше, нужен частотный преобразователь или балансировка. Для ГВС заказывайте корпус из нержавеющей стали или бронзы. Подбор предварительный до ответа изготовителя.${h.sources.length ? ` Источники: ${h.sources.map(s => esc(`${s.name} — ${s.source}`)).join('; ')}.` : ''}</div>`
     }
     ${S.pmpRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.pmpRes.path)}</span>${fileBtns(S.pmpRes.path)}</div>` : ''}</section>`;
@@ -309,6 +324,7 @@ function loadVlv() {
       if (S.step === 'pick' && c) {
         c.innerHTML = vlvCard();
         bindVlv(c);
+        pickApply();
       }
     });
 }
@@ -334,7 +350,7 @@ function vlvCard() {
     const name = `<td class="r" style="font-weight:600">${x.pos ?? '—'}</td><td>${esc(x.title)}<div class="sub">${esc(x.ready ? need : x.why)}</div></td>`;
     const mark = x.marka ? `<div class="sub">${esc(x.marka)}</div>` : '';
     if (!x.ready)
-      return `<tr>${name}<td class="muted">Подбор появится, когда хватит данных</td><td><span class="pill ${x.marka ? 'p-ok' : 'p-none'}">${x.marka ? 'принято' : 'не принято'}</span>${mark}</td><td></td></tr>`;
+      return `<tr${rowAttr(x)}>${name}<td class="muted">Подбор появится, когда хватит данных</td><td><span class="pill ${x.marka ? 'p-ok' : 'p-none'}">${x.marka ? 'принято' : 'не принято'}</span>${mark}</td><td></td></tr>`;
     const cur = x.models.find(m => m.model === x.marka),
       good = x.models.filter(m => m.verdict === 'ok'),
       list = cur && !good.includes(cur) ? [cur, ...good] : good,
@@ -349,8 +365,8 @@ function vlvCard() {
         ? ['принято', 'p-ok']
         : ['не принято', 'p-none'];
     const why = [...new Set(x.models.map(m => VLV_V[m.verdict]))].join('; ');
-    return `<tr>${name}<td>${list.length ? `<select class="inp" data-vlvs="${i}"${off} aria-label="Модель, ${esc(x.title)}">${list.map(m => `<option value="${esc(m.model)}"${m === sel ? ' selected' : ''}>${esc(m.model)}${about(x, m)}${m.best ? ' · рекомендуется' : ''}${m.verdict !== 'ok' ? ' · ' + VLV_V[m.verdict] : ''}</option>`).join('')}</select>` : `<span class="bad">В каталоге нет подходящей модели</span><div class="sub">${esc(why)}</div>`}</td>
-      <td><span class="pill ${st[1]}">${st[0]}</span>${mark}</td><td class="r"><button class="btn sm" data-vlvp="${i}"${list.length ? off : ' disabled'}>Выбрать</button></td></tr>`;
+    return `<tr${rowAttr(x, st)}>${name}<td>${list.length ? `<div class="selc"><select class="inp" data-vlvs="${i}"${off} aria-label="Модель, ${esc(x.title)}">${list.map(m => `<option value="${esc(m.model)}"${m === sel ? ' selected' : ''}>${esc(m.model)}${about(x, m)}${m.best ? ' · рекомендуется' : ''}${m.verdict !== 'ok' ? ' · ' + VLV_V[m.verdict] : ''}</option>`).join('')}</select>${cmpBtn('vlv', x, list.length)}</div>` : `<span class="bad">В каталоге нет подходящей модели</span><div class="sub">${esc(why)}</div>`}</td>
+      <td><span class="pill ${st[1]}">${st[0]}</span>${mark}</td><td class="r"><button class="btn sm" data-vlvp="${i}"${list.length ? off : ' disabled'}>Выбрать</button></td></tr>${cmpRow('vlv', x, list, sel, 5)}`;
   };
   const c = pickedOf(h.items),
     open = isOpen('valve', !c.done);
@@ -362,7 +378,7 @@ function vlvCard() {
         ? ''
         : h.err
           ? `<p class="bad" style="padding:10px 16px;margin:0">${esc(h.err)}</p>`
-          : `<div class="tw"><table style="min-width:820px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
+          : `<div class="tw"><table style="min-width:600px"><thead><tr><th class="r" style="width:50px">Поз.</th><th>Назначение</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${h.items.map(row).join('')}</tbody></table></div>
     <div class="note" style="padding:0 14px 12px">Регулирующие клапаны проверены по потерям, авторитету, кавитации и закрытию приводом; регулятор — по Kv и настройке блока. Предохранительные — по DN (СП 510.1325800, табл. 8.3) и настройке: коэффициента расхода в открытом каталоге нет, впишите его и диаметр седла из паспорта в подбор позиции — программа проверит пропускную способность. Подбор предварительный до ответа изготовителя.${h.sources.length ? ` Источники: ${h.sources.map(s => esc(`${s.name} — ${s.source}`)).join('; ')}.` : ''}</div>`
     }
     ${S.vlvRes ? `<div class="banner o" style="margin:0 14px 12px"><b>Протокол подбора</b><span>${esc(S.vlvRes.path)}</span>${fileBtns(S.vlvRes.path)}</div>` : ''}</section>`;

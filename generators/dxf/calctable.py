@@ -41,6 +41,8 @@ def _heat(h: Hydro, cc: CircCalc, r: Regime) -> dict[str, dict]:
     dt, th = (c.t_supply + c.t_return) / 2 - T_IN, c.t_supply - c.t_return
     over = r.tau2_sched is not None and r.tau2 > r.tau2_sched + 0.5
     note = f"По графику ТСО τ2 = {f(r.tau2_sched, 1)} °C." if r.tau2_sched is not None else ""
+    if over and c.return_max is not None and r.tau2 <= c.return_max + 0.05:
+        over, note = False, f"{note} Возврат до {f(c.return_max, 1)} °C согласован с ТСО."
     if over:
         note += " Возврат в сеть выше графика — согласуйте с ТСО или снизьте t2 контура."
     return {

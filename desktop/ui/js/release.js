@@ -136,7 +136,7 @@ function relList(blk) {
     questionnaires: ['data-ol1', 'Только опросные листы'],
   };
   const row = (k, n, s, dis, btn) =>
-    `<div class="dv"><label><input type="checkbox" data-rel="${k}"${relOn(k) ? ' checked' : ''}${dis ? ' disabled' : ''}><b>${n}</b></label><span>${s}</span>${btn}</div>`;
+    `<div class="dv${S.docPv === k ? ' on' : ''}" data-doc="${k}"><input type="checkbox" data-free data-rel="${k}" aria-label="В комплект: ${n}"${relOn(k) ? ' checked' : ''}${dis ? ' disabled' : ''}><button class="dvn" title="Посмотреть, что будет в документе" aria-expanded="${S.docPv === k}">${n}</button><span>${s}</span>${btn}</div>`;
   return (
     REL.map(([k, n]) =>
       row(
@@ -303,11 +303,10 @@ async function compareVersion(ver) {
   }
   let r;
   try {
-    r = await call('generate', {model});
+    r = await call('generate', {model, trial: true});
   } catch (e) {
     r = {error: e.message};
   }
-  S.docStale = true;
   const cg = !r.error && S.prevGen ? diffGen({pick: r.pick, spec: r.spec}, S.prevGen) : {items: [], keys: []};
   const sd = [],
     keys = new Set(cg.keys);
@@ -401,7 +400,7 @@ P.home = () => {
     V = (d.versions || []).slice().reverse();
   return `<div class="ph"><div><h1>${esc(d.project.code || 'Без шифра')} · ${esc(d.project.name || 'объект')}</h1>
     <p class="keep">${esc([d.project.addr, d.project.stage && `стадия ${d.project.stage}`, `версия ${d.ver}`, {draft: 'черновик', rev: 'на проверке', ok: 'утверждена'}[d.status]].filter(Boolean).join(' · '))}</p></div>
-    <button class="btn" data-file="new">Новый проект…</button><button class="btn" data-file="open">Открыть…</button><button class="btn pri" data-go="${next}">Продолжить: ${esc(STEP_NAME[next])}</button></div>
+    ${askOpen().length ? askHead() : ''}<button class="btn" data-file="new">Новый проект…</button><button class="btn" data-file="open">Открыть…</button><button class="btn pri" data-go="${next}">Продолжить: ${esc(STEP_NAME[next])}</button></div>
   <div class="stats">
     ${kpi('Отопление', `${fmt(qh, 0)}${un('кВт')}`, `контуров ${d.circuits.length}`, 'circuits')}
     ${hasGvs() ? kpi('ГВС, макс.', `${fmt(gvsQ(), 0)}${un('кВт')}`, d.gvs.zones === 2 ? 'две зоны' : 'одна зона', 'gvs') : kpi('ГВС', 'нет', 'только отопление и вентиляция', 'gvs')}
@@ -418,7 +417,7 @@ P.home = () => {
     ${leftCard()}
     ${R.length ? `<section class="card"><h2>Недавние проекты</h2>${R.map((x, i) => `<div class="chk"><span class="lvl n">.itp</span><div>${esc(x.title)}<p>${esc(x.path)}</p></div><button class="btn sm" data-recent="${i}"${x.path === S.path ? ' disabled' : ''}>${x.path === S.path ? 'Открыт' : 'Открыть'}</button></div>`).join('')}</section>` : ''}
     ${V.length ? `<section class="card"><h2>Версии <small>утверждённые ГИПом</small></h2>${V.map(v => `<div class="chk"><span class="lvl o">Версия ${v.ver}</span><div>${esc(v.by || '')}<p>${esc(new Date(v.at).toLocaleString('ru-RU'))}</p></div><button class="btn sm" data-vcmp="${v.ver}">Сравнить с текущей</button></div>`).join('')}</section>` : ''}
-    ${L.length ? `<section class="card"><h2>Последние правки <small><a class="lnk" data-log8>журнал</a></small></h2>${L.map(x => `<div class="lg hl"><span class="sub">${new Date(x.t).toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}</span><div>${esc(x.w)}<div class="sub">${esc(x.r)}${x.y ? ' · ' + esc(x.y) : ''}</div></div><span class="lv">${x.a ? `${esc(x.a)} → ` : ''}<b>${esc(x.b)}</b></span></div>`).join('')}</section>` : ''}
+    ${L.length ? `<section class="card"><h2>Последние правки <small><a class="lnk" data-log8>журнал</a></small></h2>${L.map(x => `<div class="lg hl"><span class="sub">${new Date(x.t).toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}</span><div>${logRow(x)}<div class="sub">${esc(x.r)}${x.y ? ' · ' + esc(x.y) : ''}</div></div>${logVal(x)}</div>`).join('')}</section>` : ''}
     <section class="card"><h2>Мастерская <small>общие для всех проектов</small></h2><div class="cb ws">
       <button class="btn" data-file="wizard">Мастер нового проекта…</button><button class="btn" data-file="tpl">Сохранить как шаблон…</button>
       <button class="btn" data-file="catalog">Каталог оборудования…</button><button class="btn" data-file="tu"${approved() ? ' disabled' : ''}>ТУ из PDF…</button></div></section>

@@ -2,7 +2,7 @@
 'use strict';
 /* ---------- сворачиваемые блоки «Подбора» и «Проверок» ---------- */
 /** Развёрнут ли блок: решение пользователя, а без него — пока в блоке есть что делать. */
-const isOpen = (id, busy = true) => (S.fold ||= {})[id] ?? S.foldDef?.[S.step] ?? busy;
+const isOpen = (id, busy = true) => pkActive() || ((S.fold ||= {})[id] ?? S.foldDef?.[S.step] ?? busy);
 /** Заголовок блока, по которому он сворачивается. count — короткий итог, виден и в свёрнутом виде. */
 const foldBtn = (id, title, count, open) =>
   `<button type="button" class="foldb" data-fold="${esc(id)}" aria-expanded="${open}"><span class="chev">${open ? '▾' : '▸'}</span><b>${title}</b>${count ? `<small>${count}</small>` : ''}</button>`;
@@ -152,13 +152,70 @@ function vfBadge() {
     w = n ? n.none + n.check + rvOpen().length : 0;
   return !n ? null : n.bad ? ['e', n.bad] : w ? ['w', w] : null;
 }
+/** Как исправить замечание, не уходя со страницы: 'pick' — принять модель, список полей или null — только переход. */
+function vfFix(x, path) {
+  if (x.st === 'ok' || x.st === 'seen') return null;
+  if (x.rows.some(r => /:marka$/.test(r.id)) && x.state === 'none' && !x.note) return 'pick';
+  const step = /^ready:(Объект|Контуры|ГВС)/.exec(x.id)?.[1];
+  let L = path ? [path] : [];
+  if (step)
+    L = stepFields({Объект: 'object', Контуры: 'circuits', ГВС: 'gvs'}[step])
+      .filter(([, v]) => !filled(v))
+      .map(([p]) => p);
+  if (x.id === 'ready:Подписи основной надписи') L = ['dev', 'chk', 'nk', 'gip'].filter(k => !D().sheet[k]).map(k => `sheet.${k}`);
+  if (x.rows.length > 1) L = [...new Set(x.rows.map(r => r.path || warnPath(r.note, r.id.split(/[.:]/)[0])).filter(Boolean))];
+  L = L.filter(fieldAt).slice(0, 8);
+  return L.length ? L : null;
+}
+/** Поле ввода отдельно от своего шага: та же подпись, проверка и единицы. */
+function fieldAt(path) {
+  const c = /^circuits\.(\d+)\.(\w+)$/.exec(path);
+  if (c) {
+    const [, i, k] = c,
+      x = D().circuits[+i];
+    if (!x) return '';
+    const inp = MAP[k]
+      ? sel2(i, k, Object.keys(MAP[k]), x[k]).replace('class="ci"', 'class="inp"')
+      : k in COLU
+        ? `<input inputmode="decimal" data-c="${i}.${k}" value="${plain(x[k], 2)}"><span class="u">${COLU[k]}</span>`
+        : `<input class="t" data-c="${i}.${k}" value="${esc(x[k])}">`;
+    return `<div class="f"><label>${x.id} · ${esc(CIRC_COL[k] || k)}<small>${esc(x.name)}</small></label><div class="vin">${inp}</div><span class="src-empty"></span></div>`;
+  }
+  if (path.startsWith('cfg.')) {
+    const f = CFG_FIELDS.find(x => 'cfg.' + x[0] === path);
+    return f ? fld(f[1], num(path, D().cfg[f[0]], f[2]), 'cfg', f[3] || '') : '';
+  }
+  return fieldMap().get(path) || '';
+}
+/** Все поля шагов с исходными данными: путь → разметка. Пока данные и расчёт те же, строится один раз. */
+function fieldMap() {
+  const key = `${S.gen.at}|${S.role}|${punit}|${S.cur}`;
+  if (fieldMap.key !== key) {
+    const tmp = document.createElement('div');
+    fieldMap.key = key;
+    fieldMap.m = new Map();
+    for (const html of [P.object, P.gvs, () => sheetCard() + uuteCard()]) {
+      tmp.innerHTML = html();
+      tmp.querySelectorAll('.f').forEach(f => {
+        const p = pathOf(f.querySelector('.vin').innerHTML);
+        if (p && !fieldMap.m.has(p)) fieldMap.m.set(p, f.outerHTML);
+      });
+    }
+  }
+  return fieldMap.m;
+}
 function vfRow(x) {
   const path = x.path || (x.group === 'Расчёт элементов' && warnPath(x.note, x.id.split(/[.:]/)[0])) || '',
-    go = path
-      ? `<button class="link" data-gof="${esc(path)}">Перейти</button>`
-      : x.go
-        ? `<button class="link" data-go="${x.go}">Перейти</button>`
-        : '';
+    own = vfFix(x, path),
+    go = own
+      ? own === 'pick'
+        ? `<button class="btn sm" data-accept${approved() ? ' disabled' : ''}>Принять…</button>`
+        : `<button class="btn sm" data-vffix="${esc(x.id)}" aria-expanded="${S.vfFix === x.id}">${S.vfFix === x.id ? 'Свернуть' : 'Исправить'}</button>`
+      : path
+        ? `<button class="link" data-gof="${esc(path)}">Перейти</button>`
+        : x.go
+          ? `<button class="link" data-go="${x.go}">Перейти</button>`
+          : '';
   const tick =
     x.id === 'confirm'
       ? `<button class="btn sm" style="margin-top:5px" data-confirm${approved() ? ' disabled' : ''}>Отметить ответы…</button>`
@@ -168,7 +225,11 @@ function vfRow(x) {
   const hyd = x.id.startsWith('hyd:') && S.gen.press?.checks.find(c => `hyd:${c.id}` === x.id),
     fix = hyd ? fixList(hyd) : '';
   return `<tr><td class="r" style="font-weight:600;white-space:normal">${esc(x.pos)}</td><td>${x.item ? `<div class="sub">${esc(x.item)}</div>` : ''}<div>${esc(x.name)}</div></td>
-    <td>${esc(x.value || '')}</td><td>${esc(x.need || '')}</td><td><span class="pill ${VF[x.st][1]}">${x.id === 'ready:Версия утверждена ГИПом' && x.st === 'none' ? 'не утверждена' : VF[x.st][0]}</span>${tick}</td><td class="sub">${esc(x.note)}</td><td class="r">${go}</td></tr>${fix ? `<tr class="fxw"><td></td><td colspan="6">${fix}</td></tr>` : ''}`;
+    <td>${esc(x.value || '')}</td><td>${esc(x.need || '')}</td><td><span class="pill ${VF[x.st][1]}">${x.id === 'ready:Версия утверждена ГИПом' && x.st === 'none' ? 'не утверждена' : VF[x.st][0]}</span>${tick}</td><td class="sub">${esc(x.note)}</td><td class="r">${go}</td></tr>${fix ? `<tr class="fxw"><td></td><td colspan="6">${fix}</td></tr>` : ''}${
+      own && own !== 'pick' && S.vfFix === x.id
+        ? `<tr class="fxw"><td></td><td colspan="6"><div class="vfx">${own.map(fieldAt).join('')}<div class="sub">Значение вступает в силу сразу. <button class="link" data-gof="${esc(own[0])}">К полю на своём шаге</button></div></div></td></tr>`
+        : ''
+    }`;
 }
 P.verify = () => {
   const head = `<div class="ph"><div><h1>Проверки</h1><p>Все замечания проекта: исходные данные, схема, расчёт, подбор, помещение, выпуск. «Проверить» — программа не может подтвердить сама: посмотрите и отметьте «проверено». Отметка снимется, если значение изменится.</p></div>${foldAll()}</div>`,
@@ -180,7 +241,7 @@ P.verify = () => {
   const cards = [...new Set(L.map(x => x.group))]
     .map(g => {
       const all = L.filter(x => x.group === g),
-        rows = all.filter(x => vfIs(x, f)),
+        rows = all.filter(x => vfIs(x, f) || x.id === S.vfFix),
         left = all.filter(x => vfIs(x, 'todo')).length,
         id = `vf:${g}`,
         open = rows.length > 0 && isOpen(id);
@@ -209,6 +270,14 @@ function bindVerify(pg) {
         if (c.checked) seen[r.id] = vfSig(r);
         else delete seen[r.id];
       touch(true, `${c.checked ? 'Проверено' : 'Снята отметка'}: ${x.item ? x.item + ' — ' : ''}${x.name}`);
+    };
+  });
+  pg.querySelectorAll('[data-vffix]').forEach(b => {
+    b.onclick = () => {
+      const id = b.dataset.vffix;
+      S.vfFix = S.vfFix === id ? null : id;
+      renderPage();
+      $('#page').querySelector('.vfx input,.vfx select,.vfx textarea')?.focus();
     };
   });
   if (S.step === 'verify') bindFixes(pg);

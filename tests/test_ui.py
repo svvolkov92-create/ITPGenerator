@@ -640,3 +640,251 @@ def test_pressure_unit_and_pdf(app, tmp_path):
     app.p.wait_for_function("() => S.pdfRes", timeout=120_000)
     assert app.js("() => S.pdfRes.count") > 5
     assert [p.suffix for p in tmp_path.iterdir()] == [".pdf"]
+
+
+# ---------------------------------------------------------------------- 0.34: удобство
+def test_circuit_columns_fit_and_menu(app):
+    app.step("circuits")
+    fits = "() => [...document.querySelectorAll('.ctab')].every(t => t.scrollWidth <= t.parentElement.clientWidth)"
+    for view, col in (("load", "t2"), ("sys", "pa"), ("eq", "hx")):
+        app.p.click(f"[data-cview='{view}']")
+        assert app.p.locator(f"[data-c='0.{col}']").is_visible() and app.p.locator("[data-c='0.q']").is_visible()
+        assert app.js(fits), view
+    app.js("() => goPath('circuits.1.t2')")                                  # поле в скрытом столбце показывается
+    app.p.wait_for_function("() => document.activeElement.dataset.c === '1.t2'")
+    app.p.fill("[data-c='0.name']", "Отопление\nжилой части")
+    app.p.keyboard.press("Tab")
+    assert app.js("() => D().circuits[0].name") == "Отопление жилой части"
+    app.settle()
+    app.p.click("[data-cmore='1']")
+    app.p.click("#pop button:has-text('Выше')")
+    app.settle()
+    assert app.js("() => D().circuits.map(c => c.id)") == ["C2", "C1"]
+    app.p.click("[data-cmore='0']")
+    app.p.click("#pop button:has-text('Удалить')")
+    app.settle()
+    assert app.js("() => D().circuits.length") == 1
+
+
+def test_return_above_the_schedule(app):
+    app.step("circuits")
+    over = "() => S.gen.calcWarnings.filter(w => w.includes('возврат в сеть')).length"
+    assert app.js(over) == 2
+    app.p.click("[data-t2fit='C1']")
+    app.p.wait_for_function("() => D().circuits[0].t2 === 54", timeout=60_000)
+    app.settle()
+    assert app.js(over) == 1 and app.p.locator("[data-t2fit='C1']").count() == 0
+    app.p.click("[data-ask='agree.C2']")
+    assert app.js("() => askOpen()") == ["agree.C2"]
+    app.settle()
+    app.p.click("[data-agree='C2']")
+    app.p.click("#agOk")
+    assert app.p.locator("#agD").is_visible()                                # без основания не сохраняется
+    app.p.fill("#agD", "письмо № 7")
+    app.p.click("#agOk")
+    app.settle()
+    assert app.js(over) == 0 and app.js("() => askOpen()") == []
+    assert "письмо № 7" in app.p.inner_text("#page")
+    old = app.js("() => { const p = structuredClone(D()); delete p.asks; delete p.agreed; const d = fromFile(p); "
+                 "return [d.asks, d.agreed] }")
+    assert old == [[], {}]
+
+
+def test_questions_to_neighbours(app):
+    app.step("gvs")
+    app.p.click("[data-ask='gvs.dpCirc']")
+    app.js("() => { D().circuits[1].dp = null; touch(true) }")
+    app.p.click("[data-asks]")
+    app.p.click("[data-askall]")
+    text = app.p.inner_text("#modal")
+    assert "Раздел ВК" in text and "Раздел ОВ" in text
+    letters = " ".join(app.js("() => [...document.querySelectorAll('[data-askt]')].map(t => t.value)"))
+    assert "Добрый день" in letters and "сопротивление системы" in letters and "undefined" not in letters
+    app.p.keyboard.press("Escape")
+    app.p.fill("[data-p='gvs.dpCirc']", "20")
+    app.p.keyboard.press("Tab")
+    assert "gvs.dpCirc" not in app.js("() => D().asks")
+    app.js("() => { D().circuits[1].dp = 20; touch(true) }")
+    app.settle()
+    assert app.js("() => D().asks") == []
+
+
+def _picks(app):
+    app.p.wait_for_function("() => picksReady()", timeout=60_000)
+
+
+def test_recommended_models_in_one_window(app):
+    app.step("pick")
+    _picks(app)
+    app.p.click("#bRec")
+    n = app.p.locator("[data-acc][data-accof]").count()
+    assert n > 40
+    app.p.locator("[data-accg='0']").uncheck()
+    left = app.js("() => document.querySelectorAll('[data-accof]:checked').length")
+    assert left == n - 4 and str(left) in app.p.inner_text("#accOk")
+    app.p.click("#accOk")
+    app.settle()
+    assert app.js("() => S.gen.spec.filter(r => r.marka && r.block === 'ITP_TO_PLAST').length") == 0
+    assert app.js("() => S.gen.spec.filter(r => r.marka).length") > 40
+    assert app.js("() => S.undo.length") == 1
+    app.p.click("#bUndo")
+    app.settle()
+    assert app.js("() => S.gen.spec.filter(r => r.marka).length") == 0
+
+
+def test_selection_search_and_comparison(app):
+    app.step("pick")
+    _picks(app)
+    seen = "() => [...document.querySelectorAll('tr[data-ppos]')].filter(t => t.offsetParent).map(t => t.dataset.ppos)"
+    app.p.fill("#pkQ", "23")
+    assert set(app.js(seen)) == {"23"}
+    assert app.js("() => document.activeElement.id") == "pkQ"
+    app.p.fill("#pkQ", "насос")
+    assert len(set(app.js(seen))) >= 4 and "найдено" in app.p.inner_text("#pkN")
+    app.p.click("[data-pkst='yes']")
+    assert app.js(seen) == []
+    app.p.click("[data-pkst='all']")
+    app.p.fill("#pkQ", "")
+    key = app.js("() => S.hx.items[0].key")
+    app.p.click(f"[data-cmpm='hx:{key}']")
+    model = app.p.locator("[data-cmpv]").nth(1).get_attribute("data-cmpv")
+    app.p.locator("[data-cmpv]").nth(1).focus()
+    app.p.keyboard.press("Enter")
+    assert app.p.input_value("[data-hxs='0']") == model
+    app.p.click("[data-hxp='0']")
+    app.settle()
+    assert app.js("k => D().equipment[k].MARKA", key) == model
+
+
+def test_rows_and_scheme_are_linked(app):
+    app.step("pick")
+    _picks(app)
+    marks = "() => view.querySelectorAll('.pk-chg').length"
+    app.p.locator("tr[data-ppos='23']").first.hover()
+    app.p.wait_for_function("() => view.querySelectorAll('.pk-chg').length === elsOf('23').length")
+    app.p.mouse.move(5, 5)
+    app.p.wait_for_function("() => !view.querySelectorAll('.pk-chg').length")
+    x, y = app.js("""() => {
+      const [x0, y0, x1, y1] = elsOf('23')[0].rect, v = S.gen.pick.view;
+      const r = view.querySelector('svg').getBoundingClientRect();
+      return [r.x + ((x0 + x1) / 2 - v.x0) / v.w * r.width, r.y + (v.y1 - (y0 + y1) / 2) / v.h * r.height];
+    }""")
+    app.p.mouse.click(x, y, button="right")
+    menu = app.p.inner_text("#pop")
+    assert all(t in menu for t in ("Подобрать модель", "Выделить одинаковые: 10", "Показать в спецификации", "Убрать"))
+    app.p.click("#pop button:has-text('одинаковые')")
+    assert app.p.locator(".pk-mask").count() == 1 and "10 шт." in app.p.inner_text("#sameBar")
+    assert app.js(marks) == 9                                                # десятый — сам выбранный
+    app.p.click("[data-same='only']")
+    assert app.p.locator(".pk-mask").count() == 0
+    app.p.keyboard.press("Escape")
+    assert app.p.locator("#sameBar").is_hidden()
+
+
+def test_what_if_does_not_touch_the_project(app):
+    app.step("calc")
+    was = app.js("() => JSON.stringify(D())")
+    sheet = app.js("() => S.gen.svgKey")
+    app.p.fill("[data-wiv='0']", "54")
+    app.p.keyboard.press("Enter")
+    app.p.wait_for_selector(".wit .df", timeout=60_000)
+    assert app.js("() => JSON.stringify(D())") == was
+    title = app.js("async () => (await call('page', {n: 1})).title")          # листы — прежней схемы
+    assert title and app.js("() => S.gen.svgKey") == sheet
+    app.p.click("[data-wiok]")
+    app.settle()
+    assert app.js("() => D().circuits[0].t2") == 54
+
+
+def test_remark_is_fixed_in_place(app):
+    app.step("verify")
+    app.p.wait_for_function("() => S.vf?.at === S.gen.at", timeout=60_000)
+    app.p.locator("[data-vffix^='input:Сумма']").click()
+    app.p.fill(".vfx [data-p='tu.qHeat']", "570")
+    app.p.keyboard.press("Tab")
+    app.settle()
+    assert app.js("() => S.step") == "verify"
+    assert app.js("() => vfAll().find(x => x.id.startsWith('input:Сумма')).st") == "ok"
+    app.p.locator("#page [data-accept]").first.click()
+    app.p.wait_for_selector("#accOk", timeout=60_000)
+    app.js("() => closeModal()")
+    for path in ("circuits.0.t2", "circuits.0.conn", "tu.p1", "tu.sumP1", "cfg.k", "gvs.hcw", "sheet.dev"):
+        assert "input" in app.js("p => fieldAt(p)", path) or "select" in app.js("p => fieldAt(p)", path), path
+
+
+def test_document_sets_and_preview(app):
+    app.change(ROOM)
+    app.step("docs")
+    app.p.click("[data-dset='Заказчику']")
+    assert app.js("() => relKeys()") == ["pdf", "spec", "report", "startup"]
+    app.p.click("[data-dsetadd]")
+    app.p.fill("#dsN", "Экспертиза")
+    app.p.click("#dsOk")
+    app.p.wait_for_selector("[data-dset='Экспертиза']")
+    saved = app.js("async () => (await call('settings_get')).values.release['set:Экспертиза']")
+    assert saved == "pdf,spec,report,startup"
+    shown = "w => document.querySelector('#pvCard').innerText.includes(w)"
+    for doc, word in (("spec", "Наименование"), ("report", "ЗАПИСКА"), ("eom", "ЗАДАНИЕ"), ("project", ".itp")):
+        app.p.click(f".dv[data-doc='{doc}'] .dvn")
+        app.p.wait_for_function(shown, arg=word, timeout=60_000)
+    app.p.click(".dv[data-doc='pdf'] .dvn")
+    app.p.wait_for_selector("#pvCard .pvs svg", timeout=60_000)
+    app.p.click("[data-pvp='1']")
+    app.p.wait_for_function("() => document.querySelector('#pvCard').innerText.includes('лист 2')")
+    app.p.click("[data-dsetx='Экспертиза']")
+    app.p.wait_for_function("() => !document.querySelector(\"[data-dset='Экспертиза']\")")
+
+
+def test_main_numbers_steps_and_quiet_rebuild(app):
+    app.step("object")
+    assert "Сетевая вода" in app.p.inner_text("#nums")
+    app.change("D().circuits[0].q = 300")
+    assert "было" in app.p.inner_text("#nums") and app.p.locator("#chg").is_hidden()
+    app.p.click(".chgb")
+    assert "→" in app.p.inner_text("#chg")
+    app.p.click("h1")
+    assert app.p.locator("#chg").is_hidden()
+    app.p.click("[data-nset]")
+    app.p.uncheck("[data-num='rdd']")
+    app.p.keyboard.press("Escape")
+    assert "РДД" not in app.p.inner_text("#nums")
+    order = app.js("() => STEP_ROW.map(x => x[0])")
+    for step in order[1:-1]:                                                 # «Дальше» ведёт по всем шагам подряд
+        assert app.js("() => S.step") == step
+        app.p.click("#stepBar .pri")
+    assert app.js("() => S.step") == order[-1] and app.p.locator("#stepBar .pri").count() == 0
+    app.js("() => { D().project.addr = ''; touch(true); go('object') }")
+    app.p.click("#stepBar [data-gof='project.addr']")
+    app.p.wait_for_function("() => document.activeElement.dataset.s === 'project.addr'")
+
+
+def test_log_is_readable_and_returns_to_a_moment(app):
+    app.change(ROOM)
+    app.change("D().circuits[0].q = 300")
+    app.change("const x = S.gen.room.items[3]; pinRoom(); roomItem(x.key).x = +(x.x + 0.3).toFixed(2)")
+    app.change("setEquipment(rowByKey('C1.pump').keys, 'MARKA', 'RV 65')")
+    app.js("() => FILE.log()")
+    text = app.p.inner_text("#dB")
+    assert "нагрузка" in text and "RV 65" in text and "расстановка" in text and "знач.:" not in text
+    assert text.count("Помещение") <= 2
+    app.p.locator("[data-moment]").nth(2).click()                            # сразу после задания помещения
+    app.settle()
+    assert app.js("() => D().circuits[0].q") == 450 and app.js("() => !!D().room")
+    app.p.keyboard.press("Escape")
+    app.p.click("#bUndo")
+    app.settle()
+    assert app.js("() => [D().circuits[0].q, D().equipment['C1.pump']?.MARKA]") == [300, "RV 65"]
+
+
+def test_equipment_names_beside_the_plan(app):
+    app.change(ROOM)
+    app.step("room")
+    assert app.p.locator(".rnm").count() == app.js("() => S.gen.room.items.length")
+    app.p.locator(".rnm").nth(1).hover()
+    assert app.p.locator(".rit.hi").count() == 1
+    assert app.p.locator("[data-rm='l']").count() == 0
+    app.p.click("[data-redit]")
+    app.p.fill("[data-rm='l']", "9")
+    app.p.keyboard.press("Tab")
+    app.settle()
+    assert "9 × 5" in app.p.inner_text(".rsl")

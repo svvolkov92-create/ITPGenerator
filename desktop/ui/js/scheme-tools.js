@@ -136,47 +136,6 @@ function diffGen(a, b) {
   if (a.spec.length !== b.spec.length) out.push(['Позиций', String(a.spec.length), String(b.spec.length)]);
   return {items: out, keys: [...keys]};
 }
-function showChanges(df, ms) {
-  const el = $('#chg');
-  clearTimeout(showChanges.t);
-  if (!df.items.length) {
-    el.hidden = true;
-    return;
-  }
-  el.innerHTML = `<div class="cgh"><b>Пересобрано · ${fmt(ms / 1000, 1)} с</b><button class="x" data-cgx aria-label="Закрыть">×</button></div>
-    ${df.items
-      .slice(0, 6)
-      .map(
-        ([n, a, b]) =>
-          `<div class="cgr"><span>${esc(n)}</span><span>${b === '' ? `<b>${esc(a)}</b>` : `${esc(a)} → <b>${esc(b)}</b>`}</span></div>`,
-      )
-      .join('')}
-    ${df.items.length > 6 ? `<div class="sub">и ещё ${df.items.length - 6}</div>` : ''}
-    ${df.keys.length && paneShown() ? '<button class="btn sm pri" data-cgs>Показать на схеме</button>' : ''}`;
-  el.hidden = false;
-  el.querySelector('[data-cgx]').onclick = () => {
-    el.hidden = true;
-  };
-  const sb = el.querySelector('[data-cgs]');
-  if (sb)
-    sb.onclick = () => {
-      S.flash = df.keys;
-      overlays();
-      clearTimeout(S.flashT);
-      S.flashT = setTimeout(() => {
-        S.flash = null;
-        overlays();
-      }, 3000);
-    };
-  const arm = () => {
-    showChanges.t = setTimeout(() => {
-      el.hidden = true;
-    }, 9000);
-  };
-  el.onmouseenter = () => clearTimeout(showChanges.t);
-  el.onmouseleave = arm;
-  arm();
-}
 
 /* ---------- замечания ГИП ---------- */
 const RV_ST = {open: ['открыто', 'p-none'], fixed: ['исправлено', 'p-pre'], accepted: ['принято', 'p-ok']};
@@ -285,14 +244,17 @@ function bindEditCard(el, sel) {
     };
   });
   el.querySelectorAll('[data-eddel]').forEach(b => {
-    b.onclick = () => {
-      const id = b.dataset.eddel;
-      if (id) dropEdit(D().edits.findIndex(x => x.id === id && x.at.startsWith(`${sel.e.module}/`)));
-      else D().edits.push({op: 'del', at: sel.e.slot, side: 'after', kind: '', id: ''});
-      view._sel = null;
-      editDone(`Убрано: ${sel.e.title.toLowerCase()}`);
-    };
+    b.onclick = () => cutElement(sel);
   });
+}
+/** Убрать элемент со схемы: добавленный вручную — вместе с его правкой. */
+function cutElement(sel) {
+  const id = sel.e.add;
+  if (id) dropEdit(D().edits.findIndex(x => x.id === id && x.at.startsWith(`${sel.e.module}/`)));
+  else D().edits.push({op: 'del', at: sel.e.slot, side: 'after', kind: '', id: ''});
+  view._sel = null;
+  S.same = null;
+  editDone(`Убрано: ${sel.e.title.toLowerCase()}`);
 }
 /** Правка снята вместе с подбором добавленного элемента. */
 function dropEdit(i) {
@@ -405,28 +367,31 @@ function cmpVariants(what) {
     },
   }));
 }
+/** Вариант проекта: считается полностью, а сам проект и показанная схема не меняются. */
+async function tryModel(change) {
+  const saved = S.d,
+    copy = structuredClone(saved);
+  change(copy);
+  S.d = copy;
+  let model;
+  try {
+    model = toModel();
+  } finally {
+    S.d = saved;
+  }
+  return call('generate', {model, trial: true});
+}
 async function runCompare() {
   const what = $('#cmpWhat').value,
     vs = cmpVariants(what);
   S.cmp = {what, vs, res: vs.map(() => null), busy: true};
   renderPage();
   for (let i = 0; i < vs.length; i++) {
-    const saved = S.d,
-      copy = structuredClone(saved);
-    vs[i].apply(copy);
-    S.d = copy;
-    let model;
     try {
-      model = toModel();
-    } finally {
-      S.d = saved;
-    }
-    try {
-      S.cmp.res[i] = (await call('generate', {model})).summary;
+      S.cmp.res[i] = (await tryModel(vs[i].apply)).summary;
     } catch (e) {
       S.cmp.res[i] = {error: e.message};
     }
-    S.docStale = true;
     if (S.step === 'scheme') renderPage();
   }
   S.cmp.busy = false;
@@ -471,7 +436,7 @@ function applyUi() {
   for (const k of ['theme', 'accent'])
     if (UI[k]) document.documentElement.dataset[k] = UI[k];
     else delete document.documentElement.dataset[k];
-  for (const s of ['header', 'nav', 'main.data', 'footer']) {
+  for (const s of ['header', '#nums', 'nav', 'main.data', 'footer']) {
     const el = $(s);
     if (el) el.style.zoom = UI.zoom === 1 ? '' : String(UI.zoom);
   }

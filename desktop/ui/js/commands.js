@@ -33,7 +33,14 @@ function fieldIndex() {
     tmp.querySelectorAll('.f').forEach(f => {
       const lab = f.querySelector('label')?.firstChild?.textContent?.trim(),
         inp = f.querySelector('[data-p],[data-s],[data-pp],[data-pq],[data-n],[data-b]');
-      if (lab && inp) out.push({step, label: lab, sel: focusKey(inp), path: pathOf(inp.outerHTML)});
+      if (lab && inp)
+        out.push({
+          step,
+          label: lab,
+          sel: focusKey(inp),
+          path: pathOf(inp.outerHTML),
+          unit: f.querySelector('.u')?.textContent.trim() || '',
+        });
     });
   }
   S.fi = fi;
@@ -57,6 +64,7 @@ function goPath(path) {
   const m = /^circuits\.(\d+)\.(\w+)/.exec(path);
   if (m) {
     S.circuit = D().circuits[+m[1]]?.id;
+    circShow(m[2]);
     return focusField({step: 'circuits', sel: `[data-c="${m[1]}.${m[2]}"]`});
   }
   const f = fieldIndex().find(x => x.path === path);
@@ -104,6 +112,10 @@ const ACTIONS = () => [
   ['Протокол подбора теплообменников…', '', doHxProtocol],
   ['Протокол подбора насосов…', '', doPmpProtocol],
   ['Выпустить комплект…', '', doRelease],
+  ['Вопросы смежникам…', '', openAsks],
+  ['Принять рекомендованное оборудование…', '', openAccept],
+  ['Что, если… — попробовать параметр', '', () => go('calc')],
+  ['Главные числа под шапкой…', '', openNums],
   ['Документы изготовителей: паспорта, сертификаты', '', () => go('eqdocs')],
   ['Задания смежникам', '', () => go('docs')],
   ['Правка положения на схеме', '', toggleMove],

@@ -69,13 +69,14 @@ P.pick = () => {
     if (!isOpen(id) && !wanted(sec)) continue;
     const st = STATUS[r.status] || STATUS.pre,
       open = S.pickOpen && r.keys.includes(S.pickOpen);
-    body += `<tr class="pk${open ? ' on' : ''}" data-pos="${esc(r.pos)}" data-pk="${esc(r.keys[0] || '')}"><td class="r" style="font-weight:600">${r.pos}</td><td><div>${esc(r.name)}</div>${r.summary ? `<div class="sub">${esc(r.summary)}</div>` : ''}</td>
+    body += `<tr class="pk${open ? ' on' : ''}" data-pos="${esc(r.pos)}" data-ppos="${esc(r.pos)}" data-acc="${r.marka ? 1 : 0}" data-pk="${esc(r.keys[0] || '')}"><td class="r" style="font-weight:600">${r.pos}</td><td><div>${esc(r.name)}</div>${r.summary ? `<div class="sub">${esc(r.summary)}</div>` : ''}</td>
       <td>${esc(r.marka || '—')}</td><td>${esc(r.vendor || '—')}</td><td class="r">${r.qty}</td><td><span class="pill ${st[1]}">${st[0]}</span></td><td>${dcBadges(r)}</td><td class="r"><span class="chev">${open ? '▾' : '▸'}</span></td></tr>${open ? editor(r) : ''}`;
   }
   return `<div class="ph"><div><h1>Подбор оборудования</h1><p>Марка, изготовитель и параметры принятого оборудования. Пустое поле — по расчёту (серым). В поле можно писать с единицами: «6 бар», «DN 25».</p></div>
-    ${foldAll()}<button class="btn" id="bOl2"${!g.questionnaires ? ' disabled' : ''}>Опросные листы (${g.questionnaires || 0})…</button>
+    <button class="btn" id="bOl2"${!g.questionnaires ? ' disabled' : ''}>Опросные листы (${g.questionnaires || 0})…</button>
     <button class="btn" data-confirm title="Отметить позиции, марку которых подтвердил изготовитель"${approved() || !confirmRows().length ? ' disabled' : ''}>Подтверждено изготовителем…</button>
-    <button class="btn pri" data-ans${approved() ? ' disabled' : ''}>Загрузить ответы производителей…</button></div>
+    <button class="btn" data-ans${approved() ? ' disabled' : ''}>Загрузить ответы…</button>${recBtn()}</div>
+  ${pickBar()}
   ${rows.length ? `<div class="prog"><div style="width:${((n('ok') / rows.length) * 100).toFixed(1)}%"></div></div><p class="sub" style="margin:-6px 0 12px">Подобрано ${n('ok')} из ${rows.length} позиций</p>` : ''}
   <div id="hxCard">${hxCard()}</div>
   <div id="pmpCard">${pmpCard()}</div>

@@ -156,7 +156,7 @@ async function setLayers(list) {
   UI.hidden = list;
   saveUi();
   drawLayers();
-  if (genBusy || genTimer || S.docStale || S.gen.state !== 'ok') {
+  if (genBusy || genTimer || S.gen.state !== 'ok') {
     scheduleGen(0);
     return;
   }

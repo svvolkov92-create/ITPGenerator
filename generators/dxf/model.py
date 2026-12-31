@@ -63,6 +63,9 @@ class Circuit(_Open):
     p_allow_mpa: float | None = Field(default=None, gt=0)   # допустимое рабочее давление системы (приборы, ТО)
     hold: Literal["auto", "tank", "unit"] = "auto"          # давление держит мембранный бак или установка (УПД)
 
+    return_max: float | None = None     # температура возврата в сеть, согласованная с ТСО сверх графика, °C
+    return_doc: str = ""                # основание согласования
+
     @property
     def hold_unit(self) -> bool:
         """Установка поддержания давления вместо бака: по решению инженера или по высоте системы."""

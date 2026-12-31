@@ -114,7 +114,7 @@ function checks() {
   r.push([
     t.brk >= gv && t.sumTau1 >= gv ? 'o' : 'w',
     'Температура сети в точке излома и летом достаточна для ГВС',
-    `τ1 излом ${t.brk} °C, лето ${t.sumTau1} °C при требуемых ${gv} °C.`,
+    `τ1 излом ${show(t.brk)} °C, лето ${show(t.sumTau1)} °C при требуемых ${gv} °C.`,
     '',
     'tu.brk',
   ]);
@@ -167,6 +167,7 @@ const cnt = r => ({e: r.filter(x => x[0] === 'e').length, w: r.filter(x => x[0] 
 /* ---------- изменение данных ---------- */
 function touch(redraw = false, why = '') {
   if (approved()) return;
+  askPrune();
   const now = snap();
   if (S.cur !== null && now !== S.cur) {
     S.undo.push(S.cur);
@@ -198,17 +199,22 @@ function fld(lbl, inner, src = 'in', hint = '') {
       : '';
   const val = path ? getPath(path) : undefined,
     empty = path && HINTS[path] && !filled(Array.isArray(val) ? val[0] : val);
-  return `<div class="f${lv ? ' has-' + lv : ''}${empty ? ' empty-f' : ''}"><label>${lbl}${hint ? `<small>${hint}</small>` : ''}</label><div class="vin">${inner}</div>${ch}${flag}${empty ? `<div class="fh">Откуда взять: ${HINTS[path]}</div>` : ''}${iss.map(([l, t]) => `<div class="fi ${l}">${esc(t)}</div>`).join('')}</div>`;
+  return `<div class="f${lv ? ' has-' + lv : ''}${empty ? ' empty-f' : ''}"><label>${lbl}${hint ? `<small>${hint}</small>` : ''}</label><div class="vin">${inner}</div>${ch}${flag}${empty ? `<div class="fh">Откуда взять: ${HINTS[path]}${path.startsWith('sheet.') ? '' : askBtn(path)}</div>` : ''}${iss.map(([l, t]) => `<div class="fi ${l}">${esc(t)}</div>`).join('')}</div>`;
 }
 const num = (path, v, u = '') =>
   `<input inputmode="decimal" data-p="${path}" value="${esc(v)}" aria-label="${esc(path)}"><span class="u">${u}</span>`;
 const txt = (path, v) => `<input class="t" data-s="${path}" value="${esc(v)}">`;
+/** Длинный текст в одну мысль: строка переносится, поле растёт; Enter — готово. */
+const area = (path, v) => `<textarea class="t" rows="1" data-line data-s="${path}">${esc(v)}</textarea>`;
+/** Несколько чисел в одной строке: подпись над каждым. */
+const cols = L => `<div class="cols">${L.map(([t, inp]) => `<label><small>${t}</small>${inp}</label>`).join('')}</div>`;
 const p3 = k =>
-  `<div class="triple">${D()
-    .tu[k].map(
-      (v, i) => `<input inputmode="decimal" data-pp="${k}.${i}" value="${pv(v)}" aria-label="${k} ${['расч.', 'мин.', 'макс.'][i]}">`,
-    )
-    .join('')}</div><span class="u">${esc(punit)}</span>`;
+  cols(
+    D().tu[k].map((v, i) => {
+      const t = ['расч.', 'мин.', 'макс.'][i];
+      return [t, `<input inputmode="decimal" data-pp="${k}.${i}" value="${pv(v)}" aria-label="${k} ${t}">`];
+    }),
+  ) + `<span class="u">${esc(punit)}</span>`;
 const vv = v => v ?? '';
 const opts = (list, cur) => list.map(o => `<option${o === cur ? ' selected' : ''}>${esc(o)}</option>`).join('');
 const calcOut = (v, u) => `<span class="calcv">${v}</span><span class="u">${u}</span>`;

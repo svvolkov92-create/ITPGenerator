@@ -370,6 +370,10 @@ const SchemeView = (() => {
     numUnit,
     place,
     trace,
+    at: (host, cx, cy) => {
+      const p = sheetPoint(host, cx, cy);
+      return p && hit(host._g, p);
+    },
     SRC,
     STATUS,
     esc,

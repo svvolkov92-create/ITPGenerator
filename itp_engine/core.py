@@ -53,7 +53,7 @@ from generators.dxf.report import write_report
 from generators.dxf.spec import write_docx, write_xlsx
 from generators.dxf.svgview import LAYER_GROUPS, render_svg
 
-from . import VERSION, netdocs, update, userlib
+from . import VERSION, netdocs, preview, update, userlib
 
 FILE_FORMAT = "itp-constructor-project"
 SHEETS_KEPT = 4                 # отмена и возврат, сравнение вариантов — без новой сборки
@@ -113,25 +113,29 @@ class Engine:
     def ping(self) -> dict:
         return {"version": VERSION, "library": self.manifest.version}
 
-    def generate(self, model: dict, hidden: list[str] | None = None, have: str = "") -> dict:
+    def generate(self, model: dict, hidden: list[str] | None = None, have: str = "", trial: bool = False) -> dict:
         """Схема и всё, что из неё следует. have — отпечаток чертежа, который уже на экране: если он не изменился,
-        сам чертёж не передаётся."""
+        сам чертёж не передаётся. trial — вариант для сравнения: считается полностью, но чертёж не рисуется, а
+        показанная схема (её листы и слои) остаётся прежней."""
         t0 = time.perf_counter()
         m = _model(model)
         sheet = self._sheet(m)
-        full, hide = compose(sheet), sorted(h for h in hidden or () if h in LAYER_GROUPS)
-        key = f"{digest(sheet, full)}:{','.join(hide)}"
-        if key != self._drawn[0]:
-            self._doc = build_doc(sheet, self.lib_dxf, full=full, reuse=self._doc)
-            self._drawn = (key, render_svg(self._doc, self.manifest.font_path, set(hide)))
-        self._sheet_last = sheet
+        key, svg = "", ""
+        if not trial:
+            full, hide = compose(sheet), sorted(h for h in hidden or () if h in LAYER_GROUPS)
+            key = f"{digest(sheet, full)}:{','.join(hide)}"
+            if key != self._drawn[0]:
+                self._doc = build_doc(sheet, self.lib_dxf, full=full, reuse=self._doc)
+                self._drawn = (key, render_svg(self._doc, self.manifest.font_path, set(hide)))
+            svg = "" if have == key else self._drawn[1]
+            self._sheet_last = sheet
         plan = sheet.plan
         pr = run_checks(sheet)
         counted = [i for i in sheet.d.inserts if self.manifest.block(i.block).counted]
         calc_warnings = sheet.hydro.all_warnings() if sheet.hydro else []
         n_quest = len(pending(sheet.spec))
         return {
-            "svg": "" if have and have == key else self._drawn[1],
+            "svg": svg,
             "svg_key": key,
             "template": sheet.template["id"],
             "template_title": sheet.template["title"],
@@ -289,6 +293,29 @@ class Engine:
         out = write_report(sheet, Path(path), VERSION)
         return {"path": str(out), "folder": str(out.parent)}
 
+    def preview(self, model: dict, kind: str, issued: dict | None = None) -> dict:
+        """Документ комплекта для просмотра до выпуска: тот же файл, что уйдёт в папку, — разметкой для экрана.
+        kind — часть комплекта (report, startup, protocols, questionnaires, uute) или раздел задания смежникам."""
+        m = _model(model)
+        sheet = self._sheet(m)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            if kind == "report":
+                files = [write_report(sheet, out / "a.docx", VERSION)]
+            elif kind == "startup":
+                files = [startup.write(sheet, out / "a.docx", VERSION)]
+            elif kind == "uute":
+                files = [self._uute(sheet, out / "a.docx", "docx")]
+            elif kind == "protocols":
+                files = [Path(f) for f in self._protocols(sheet, out, "")]
+            elif kind == "questionnaires":
+                files = [out / "a.xlsx"] if write_questionnaires(sheet.spec, out / "a.xlsx", m, VERSION) else []
+            elif kind in tasks.KINDS:
+                files = [Path(f) for f in self.tasks_issue(model, [kind], tmp, issued)["files"]]
+            else:
+                raise UserError("Для этого документа просмотра нет.", "format")
+            return {"html": "".join(preview.html(f) for f in files)}
+
     def startup(self, model: dict, path: str) -> dict:
         """Режимная карта и инструкция по пуску DOCX."""
         out = startup.write(self._sheet(_model(model)), Path(path), VERSION)
@@ -423,17 +450,8 @@ class Engine:
             files.append(str(write_report(sheet, base / f"{code} расчётная записка.docx", VERSION)))
         if "startup" not in off:
             files.append(str(startup.write(sheet, base / f"{code} режимная карта и пуск.docx", VERSION)))
-        blocks = {i.block for i in sheet.d.inserts} if "protocols" not in off else set()
-        if "ITP_TO_PLAST" in blocks:
-            files.append(str(write_protocol(sheet, self.root, base / f"{code} протокол подбора ТО.docx", VERSION)[0]))
-        if "ITP_NASOS" in blocks:
-            files.append(str(pumpselect.write_protocol(sheet, self.root, base / f"{code} протокол подбора насосов.docx",
-                                                       VERSION)[0]))
-        if blocks:
-            path = base / f"{code} протокол подбора клапанов.docx"
-            files.append(str(valveselect.write_protocol(sheet, self.root, path, VERSION)[0]))
-            path = base / f"{code} протокол подбора арматуры и приборов.docx"
-            files.append(str(fitselect.write_protocol(sheet, self.root, path, VERSION)[0]))
+        if "protocols" not in off:
+            files += self._protocols(sheet, base, f"{code} ")
         if uute_set:
             files += [str(self._uute(sheet, base / f"{code} УУТЭ {name}", kind))
                       for name, kind in (("записка", "docx"), ("чертежи", "dxf"), ("чертежи", "pdf"))]
@@ -447,6 +465,17 @@ class Engine:
         if "project" not in off:
             files.append(self.save(str(base / f"{code}.itp"), project)["path"])
         return {"folder": str(base), "files": files, "checks_ok": pr.ok, "issued": issued}
+
+    def _protocols(self, sheet: Any, base: Path, prefix: str) -> list[str]:
+        blocks = {i.block for i in sheet.d.inserts}
+        todo: list[tuple[str, Callable[..., tuple[Path, int]]]] = []
+        if "ITP_TO_PLAST" in blocks:
+            todo.append(("ТО", write_protocol))
+        if "ITP_NASOS" in blocks:
+            todo.append(("насосов", pumpselect.write_protocol))
+        todo += [("клапанов", valveselect.write_protocol), ("арматуры и приборов", fitselect.write_protocol)]
+        return [str(fn(sheet, self.root, base / f"{prefix}протокол подбора {name}.docx", VERSION)[0])
+                for name, fn in todo]
 
     def parse_tu(self, path: str = "", data: str = "") -> dict:
         """Значения из ТУ в PDF (текстовый слой): со страницей и фрагментом для проверки.
@@ -613,6 +642,7 @@ class Engine:
                                                     "changes": self.changes, "try_fix": self.try_fix,
                                                     "update_get": self.update_get, "update_run": self.update_run,
                                                     "report": self.report, "startup": self.startup, "uute": self.uute,
+                                                    "preview": self.preview,
                                                     "release": self.release,
                                                     "hx_select": self.hx_select, "hx_protocol": self.hx_protocol,
                                                     "pump_select": self.pump_select,

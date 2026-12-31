@@ -318,6 +318,7 @@ class Hydro:
         self.t_design = float(self.nc.get("t_out_design", -30))
         self.tn_break = self._break_tn()
         self.warnings: list[str] = []
+        self.agreed: list[str] = []    # отступления от графика, согласованные с ТСО
         self.circ: dict[str, CircCalc] = {c.id: self._circuit(c) for c in m.circuits}
         self.two_stage = m.scheme.template == "IND_GVS2M"
         self.zones: dict[str, ZoneCalc] = self._zones() if m.gvs else {}
@@ -507,7 +508,13 @@ class Hydro:
             except CalcError as exc:
                 warnings.append(str(exc))
         for r in regimes.values():
-            if r.tau2_sched is not None and r.tau2 > r.tau2_sched + 0.5:
+            if r.tau2_sched is None or r.tau2 <= r.tau2_sched + 0.5:
+                continue
+            if c.return_max is not None and r.tau2 <= c.return_max + 0.05:
+                self.agreed.append(f"Контур {c.id} «{c.name}», режим {r.name}: возврат в сеть {f(r.tau2, 1)} °C при "
+                                   f"{f(r.tau2_sched, 1)} °C по графику, согласовано с ТСО до {f(c.return_max, 1)} °C"
+                                   f"{f' ({c.return_doc})' if c.return_doc else ''}.")
+            else:
                 warnings.append(f"Контур {c.id} «{c.name}», возврат в сеть в режиме {r.name}: "
                                 f"τ2 {'после ТО ' if c.independent else ''}{f(r.tau2, 1)} °C выше графика ТСО "
                                 f"{f(r.tau2_sched, 1)} °C. Согласуйте с ТСО или снизьте температуру обратной "

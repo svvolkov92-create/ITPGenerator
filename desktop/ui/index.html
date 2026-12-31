@@ -54,10 +54,11 @@
   <select class="inp role" id="role" aria-label="Роль"><option value="eng">Инженер</option><option value="gip">ГИП</option></select>
   <button class="btn" id="bSend">На проверку</button>
  </header>
+ <div class="nums" id="nums" aria-label="Главные числа" hidden></div>
  <div class="body">
   <nav id="nav" aria-label="Шаги проекта"></nav>
   <div class="work split" id="work">
-   <main class="data"><div class="page" id="page"></div></main>
+   <main class="data"><div class="page" id="page"></div><div class="stepbar" id="stepBar"></div></main>
    <div class="spl" id="spl" title="Перетащите — граница данных и схемы; двойной щелчок — по умолчанию" hidden></div>
    <section class="pane" id="pane" aria-label="Живая схема">
     <div class="ph2"><b>Схема</b><span class="st" id="pSt"><i></i><span>запуск…</span></span>
@@ -76,6 +77,7 @@
     <div class="pbody">
      <div class="view" id="pView"></div>
      <div class="mini" id="mini" hidden aria-label="Мини-карта листа"></div>
+     <div class="samebar" id="sameBar" hidden></div>
      <aside class="card2" id="card" aria-label="Параметры элемента"></aside>
     </div>
     <div class="pf" id="pFoot"></div>
@@ -115,10 +117,16 @@
 <script src="js/render.js"></script>
 <script src="js/project-file.js"></script>
 <script src="js/scheme-view.js"></script>
+<script src="js/scheme-select.js"></script>
+<script src="js/steps.js"></script>
+<script src="js/what-if.js"></script>
+<script src="js/asks.js"></script>
 <script src="js/new-project.js"></script>
 <script src="js/release.js"></script>
 <script src="js/selection.js"></script>
 <script src="js/fittings.js"></script>
+<script src="js/pick-tools.js"></script>
+<script src="js/doc-view.js"></script>
 <script src="js/fixes.js"></script>
 <script src="js/hydraulics.js"></script>
 <script src="js/room.js"></script>

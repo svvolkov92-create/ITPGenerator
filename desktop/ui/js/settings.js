@@ -225,6 +225,7 @@ async function loadShop() {
     const v = x.g && r.values[x.g]?.[x.k];
     if (v !== undefined && typeof v === typeof factory(x) && (typeof x.t !== 'object' || v in x.t)) WS[x.g][x.k] = v;
   }
+  for (const [k, v] of Object.entries(r.values.release || {})) if (k.startsWith(SET_PRE) && typeof v === 'string') WS.release[k] = v;
   ABOUT = r.about;
   if (r.error) toast(`${r.error}. Взяты заводские значения.`, 9000);
 }

@@ -96,8 +96,10 @@ function renderChrome() {
     b.disabled = schemeWin && b.dataset.mode !== 'data';
   });
   $('#modes').title = schemeWin ? 'Схема открыта в отдельном окне' : '';
+  drawNums();
+  drawStepBar();
   $('#foot').innerHTML =
-    `<span>Модуль схемы: <b>${g.state === 'ok' ? `готов · ${fmt(g.ms / 1000, 1)} с` : g.state === 'error' ? 'ошибка' : g.state === 'msg' ? 'нет шаблона' : 'запуск'}</b></span><span>Библиотека УГО: <b>ITP_UGO ${esc(S.libVersion || '—')}</b></span><span>Шаблон: <b>${esc(templateId() || '—')}</b></span><span>Формат: <b>${esc(g.format || '—')}</b></span><span>Файл: <b>${esc(S.path || 'не сохранён')}</b></span><span>Программа: <b>${esc(S.appVersion || '—')}</b></span>
+    `${chgBtn()}<span>Модуль схемы: <b>${g.state === 'ok' ? `готов · ${fmt(g.ms / 1000, 1)} с` : g.state === 'error' ? 'ошибка' : g.state === 'msg' ? 'нет шаблона' : 'запуск'}</b></span><span>Библиотека УГО: <b>ITP_UGO ${esc(S.libVersion || '—')}</b></span><span>Формат: <b>${esc(g.format || '—')}</b></span><span>Файл: <b>${esc(S.path || 'не сохранён')}</b></span><span>Программа: <b>${esc(S.appVersion || '—')}</b></span>
     <span class="uictl"><button data-ui="compact" title="Плотность строк">${UI.compact ? 'Компактно' : 'Удобно'}</button><button data-ui="-" title="Мельче (Ctrl −)">−</button><b>${Math.round(UI.zoom * 100)} %</b><button data-ui="+" title="Крупнее (Ctrl +)">+</button></span>`;
 }
 /** Пояснение шага — под «?» у заголовка: нужно один раз, а место занимает всегда. */
@@ -127,19 +129,25 @@ function foldHelp(pg) {
 }
 function renderPage() {
   const pg = $('#page'),
-    fk = pg.contains(document.activeElement) ? focusKey(document.activeElement) : null;
+    act = document.activeElement,
+    fk = pg.contains(act) ? focusKey(act) : null,
+    caret = fk && act.matches('input:not([type=checkbox]),textarea') ? [act.selectionStart, act.selectionEnd] : null;
   S.fi = fieldIssues();
   pg.innerHTML =
     (approved()
       ? `<div class="banner o"><b>Версия ${D().ver} утверждена${D().approvedBy ? ' · ' + esc(D().approvedBy) : ''}</b><span>Данные заблокированы. Изменения — через новую версию.</span></div>`
       : '') + P[S.step]();
   if (approved())
-    pg.querySelectorAll('input,select,textarea').forEach(e => {
+    pg.querySelectorAll('input:not([data-free]),select:not([data-free]),textarea').forEach(e => {
       e.disabled = true;
     });
   foldHelp(pg);
   bindPage();
-  if (fk) pg.querySelector(fk)?.focus({preventScroll: true});
+  if (fk) {
+    const e = pg.querySelector(fk);
+    e?.focus({preventScroll: true});
+    if (caret && e?.setSelectionRange) e.setSelectionRange(...caret);
+  }
   if (S.step === 'verify' && S.hlRv) {
     pg.querySelector(`[data-rvgo="${S.hlRv}"]`)?.closest('.chk')?.classList.add('flash');
     S.hlRv = null;
@@ -158,6 +166,8 @@ function setPath(path, val) {
   o[ks.at(-1)] = val;
 }
 const toNum = (v, unit = '') => parseQty(v, unit);
+/** Текст поля без переводов строк: в основной надписи и на схеме строка одна. */
+const oneLine = e => (e.matches('textarea') ? e.value.replace(/\s*\n\s*/g, ' ').trim() : e.value);
 const OPTIONAL = new Set(['gvs.hcwMax', 'uute.boundaryM']); // поле можно очистить: значение не задано
 function bad(e) {
   e.classList.add('inv');
@@ -191,7 +201,7 @@ function bindPage() {
   });
   pg.querySelectorAll('[data-s]').forEach(e => {
     e.onchange = () => {
-      setPath(e.dataset.s, e.value);
+      setPath(e.dataset.s, oneLine(e));
       touch(e.dataset.s.startsWith('gvs.'));
     };
   });
@@ -247,14 +257,14 @@ function bindPage() {
       const [i, k] = e.dataset.c.split('.'),
         c = D().circuits[+i];
       if (k === 'pa' && !e.value.trim()) c.pa = null;
-      else if (typeof c[k] === 'number' || k === 'pa') {
+      else if (k in COLU) {
         const v = toNum(e.value, unitOf(e));
         if (v === null) {
           bad(e);
           return;
         }
         c[k] = v;
-      } else c[k] = e.value;
+      } else c[k] = oneLine(e);
       touch(true);
     };
   });
@@ -357,32 +367,27 @@ function bindPage() {
     };
   pg.querySelectorAll('tr[data-circ]').forEach(tr => {
     tr.onclick = e => {
-      if (e.target.closest('input,select,button')) return;
+      if (e.target.closest('input,select,textarea,button')) return;
       S.circuit = tr.dataset.circ;
       markCircuitRow();
       overlays();
       focusModule(S.circuit);
     };
   });
-  pg.querySelectorAll('[data-del]').forEach(e => {
+  pg.querySelectorAll('[data-cmore]').forEach(e => {
+    e.onclick = () => circMenu(+e.dataset.cmore, e);
+  });
+  pg.querySelectorAll('[data-cview]').forEach(e => {
     e.onclick = () => {
-      D().circuits.splice(+e.dataset.del, 1);
-      touch(true);
+      UI.circ = e.dataset.cview;
+      saveUi();
+      renderPage();
     };
   });
-  pg.querySelectorAll('[data-mv]').forEach(e => {
-    e.onclick = () => {
-      const [i, dir] = e.dataset.mv.split(':').map(Number),
-        L = D().circuits,
-        j = i + dir;
-      if (j < 0 || j >= L.length) return;
-      [L[i], L[j]] = [L[j], L[i]];
-      touch(true, `Порядок контуров: ${L[j].id} ${dir < 0 ? 'выше' : 'ниже'}`);
-    };
-  });
-  pg.querySelectorAll('[data-cp]').forEach(e => {
-    e.onclick = () => copyCircuit(+e.dataset.cp);
-  });
+  bindAsks(pg);
+  bindPickBar(pg);
+  bindDocView(pg);
+  if (S.step === 'calc' && S.wi) bindWi(pg);
   bindPage08(pg);
   const add = $('#addC');
   if (add)

@@ -120,7 +120,9 @@ const focusKey = el => {
     if (el?.dataset?.[a] !== undefined) return `[data-${a}="${CSS.escape(el.dataset[a])}"]`;
   return null;
 };
-const pageInputs = () => [...$('#page').querySelectorAll('input:not([type=checkbox]):not(:disabled),select:not(:disabled)')];
+const pageInputs = () => [
+  ...$('#page').querySelectorAll('input:not([type=checkbox]):not(:disabled),select:not(:disabled),textarea[data-line]:not(:disabled)'),
+];
 function showTip(anchor, html, below = true) {
   const t = $('#tip');
   t.innerHTML = html;
@@ -135,7 +137,7 @@ const hideTip = () => {
 };
 function bindSmartInputs(pg) {
   pg.addEventListener('focusin', e => {
-    if (e.target.matches('input')) e.target._orig = e.target.value;
+    if (e.target.matches('input,textarea[data-line]')) e.target._orig = e.target.value;
   });
   pg.addEventListener('focusout', e => {
     if (isNumIn(e.target)) hideTip();
@@ -156,8 +158,8 @@ function bindSmartInputs(pg) {
   });
   pg.addEventListener('keydown', e => {
     const el = e.target;
-    if (!el.matches('input,select') || e.ctrlKey || e.altKey) return;
-    if (e.key === 'Escape' && el._orig !== undefined && el.matches('input')) {
+    if (!el.matches('input,select,textarea[data-line]') || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Escape' && el._orig !== undefined && !el.matches('select')) {
       el.value = el._orig;
       el.classList.remove('inv');
       hideTip();
@@ -167,7 +169,7 @@ function bindSmartInputs(pg) {
     }
     // Tab после правки: страница перерисуется, и браузер потерял бы место — переход, как по Enter
     const tab = e.key === 'Tab' && el._orig !== undefined && el.value !== el._orig;
-    if ((e.key === 'Enter' && !el.matches('textarea')) || tab) {
+    if (e.key === 'Enter' || tab) {
       const list = pageInputs(),
         nk = focusKey(list[list.indexOf(el) + (tab && e.shiftKey ? -1 : 1)]);
       if (tab && !nk) return;
@@ -248,8 +250,9 @@ const EQ_NAME = {
 function pathLabel(p, d, idx) {
   const ks = p.split('.');
   if (ks[0] === 'circuits') return `${d.circuits[+ks[1]]?.id || 'Контур'} · ${CIRC_COL[ks[2]] || ks[2]}`;
-  if (ks[0] === 'equipment') return `Подбор ${ks[1]}.${ks[2]} · ${EQ_NAME[ks[3]] || ks[3]}`;
-  if (ks[0] === 'dec') return `Решение ${ks[1]}.${ks[2]}`;
+  if (ks[0] === 'equipment') return `Подбор ${ks[1]}.${ks[2]} · ${EQ_NAME[ks[3]] || ks[3]}`; // сравнение версий
+  if (ks[0] === 'dec')
+    return `Решение: ${decisions().find(x => x.k === `${ks[1]}.${ks[2]}`)?.n || ks[2]}${{c: ', пояснение', at: ', дата'}[ks[3]] || ''}`;
   if (p === 'gvs.on') return 'ГВС в этом ИТП';
   if (ks[0] === 'shifts') return 'Положение на схеме';
   if (ks[0] === 'room') return 'Помещение ИТП';
@@ -274,7 +277,51 @@ const show = v =>
           ? 'да'
           : 'нет'
         : String(v);
-function logDiff(a, b, why) {
+/** Правка оборудования — одной строкой на позицию: «Насос поз. 3: — → RV 65-160/2», а не девятью значениями. */
+function eqLog(key, a, b) {
+  const x = a.equipment[key] || {},
+    y = b.equipment[key] || {},
+    r = S.gen.state === 'ok' ? rowByKey(key) : null,
+    w = r ? `${r.name.replace(/ [A-Z]*=?\d.*$/, '')}, поз. ${r.pos}` : `Подбор ${key}`;
+  if ((x.MARKA || '') !== (y.MARKA || '')) return [{w, a: x.MARKA || '—', b: y.MARKA || 'марка снята'}];
+  return [...new Set([...Object.keys(x), ...Object.keys(y)])]
+    .filter(c => x[c] !== y[c] && !['PREDV', 'CAT'].includes(c))
+    .map(c => ({w: `${w} · ${EQ_NAME[c] || c}`, a: show(x[c]), b: show(y[c])}));
+}
+const ROOM_LOG = {l: 'длина', b: 'ширина', h: 'высота', doors: 'двери', inlet: 'ввод', obstacles: 'препятствия', pipes: 'трасса трубы'};
+/** Помещение: размеры — числами, предметы — по имени, без координат каждого закреплённого соседа. */
+function roomLog(a, b) {
+  if (!a || !b)
+    return [{w: 'Помещение ИТП', a: a ? 'было' : '—', b: b ? `${plain(b.l, 2)} × ${plain(b.b, 2)} × ${plain(b.h, 2)} м` : 'убрано'}];
+  const out = [],
+    same = k => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null);
+  for (const [k, n] of Object.entries(ROOM_LOG))
+    if (!same(k))
+      out.push({
+        w: `Помещение: ${n}`,
+        a: typeof b[k] === 'number' ? show(a[k]) : '',
+        b: typeof b[k] === 'number' ? show(b[k]) : 'изменено',
+      });
+  if (!same('items')) {
+    const was = S.gen.room?.items || [],
+      moved = [...new Set([...Object.keys(a.items || {}), ...Object.keys(b.items || {})])].filter(k => {
+        const p = b.items?.[k],
+          q = a.items?.[k],
+          at = was.find(x => x.key === k);
+        if (p && !q && at && p.x === at.x && p.y === at.y && !p.l && !p.b && !p.h) return false; // закреплён там, где стоял
+        return JSON.stringify(p) !== JSON.stringify(q);
+      });
+    const nm = moved.map(k => was.find(x => x.key === k)?.name || k);
+    out.push({
+      w: 'Помещение: расстановка',
+      a: '',
+      b: nm.length ? `${nm.slice(0, 2).join(', ')}${nm.length > 2 ? ` и ещё ${nm.length - 2}` : ''}` : 'закреплена',
+    });
+  }
+  return out;
+}
+/** Что изменилось между двумя состояниями — строками, понятными без знания устройства файла. */
+function diffRows(a, b, why = '') {
   const out = [];
   if (a.circuits.length !== b.circuits.length) {
     const ia = new Set(a.circuits.map(c => c.id)),
@@ -282,82 +329,131 @@ function logDiff(a, b, why) {
     for (const c of b.circuits) if (!ia.has(c.id)) out.push({w: `Контур ${c.id} «${c.name}»`, a: '—', b: 'добавлен'});
     for (const c of a.circuits) if (!ib.has(c.id)) out.push({w: `Контур ${c.id} «${c.name}»`, a: 'был', b: 'удалён'});
   }
-  const fa = flat(a),
-    fb = flat(b),
-    keys = new Set([...Object.keys(fa), ...Object.keys(fb)]),
-    idx = fieldIndex(),
-    skipC = out.length > 0;
-  let docs = false;
-  for (const k of keys) {
-    if (fa[k] === fb[k] || (skipC && k.startsWith('circuits.'))) continue;
-    if (k.startsWith('docs.')) {
-      docs = true; // ссылки и отметки о документах: одна запись на действие, без адресов
-      continue;
-    }
-    if (k.startsWith('checked.')) {
-      out.push({w: why || 'Проверка параметров', a: fa[k] ? 'проверено' : '—', b: fb[k] ? 'проверено' : '—'});
-      continue;
-    }
-    out.push({w: pathLabel(k, fa[k] === undefined ? b : a, idx), a: show(fa[k]), b: show(fb[k])});
+  const skipC = out.length > 0,
+    order = L => L.map(c => c.id).join(', ');
+  if (!skipC && order(a.circuits) !== order(b.circuits)) {
+    out.push({w: 'Порядок контуров', a: order(a.circuits), b: order(b.circuits)});
+    b = {...b, circuits: a.circuits.map(c => b.circuits.find(x => x.id === c.id))};
   }
-  if (docs) out.push({w: why || 'Документы изготовителей', a: '—', b: 'изменено'});
+  for (const k of new Set([...Object.keys(a.equipment), ...Object.keys(b.equipment)]))
+    if (JSON.stringify(a.equipment[k]) !== JSON.stringify(b.equipment[k])) out.push(...eqLog(k, a, b));
+  if (JSON.stringify(a.room) !== JSON.stringify(b.room)) out.push(...roomLog(a.room, b.room));
+  const fa = flat({...a, equipment: 0, room: 0}),
+    fb = flat({...b, equipment: 0, room: 0}),
+    idx = fieldIndex(),
+    once = (w, x = 'изменено') => ({w, a: '', b: x});
+  for (const k of new Set([...Object.keys(fa), ...Object.keys(fb)])) {
+    if (fa[k] === fb[k] || (skipC && k.startsWith('circuits.')) || /^dec\..*\.at$/.test(k)) continue;
+    const top = k.split('.')[0];
+    if (top === 'docs') out.push(once(why || 'Документы изготовителей'));
+    else if (top === 'asks') out.push(once('Вопросы смежникам'));
+    else if (top === 'shifts') out.push(once('Положение на схеме'));
+    else if (top === 'edits') out.push(once('Арматура на схеме'));
+    else if (top === 'meters') out.push(once('Диапазон расходомера'));
+    else if (top === 'agreed') out.push(once(`Возврат ${k.split('.')[1]}, согласование с ТСО`, fb[k] === undefined ? 'снято' : 'записано'));
+    else if (top === 'checked') out.push({w: why || 'Проверка параметров', a: fa[k] ? 'проверено' : '—', b: fb[k] ? 'проверено' : '—'});
+    else out.push({w: pathLabel(k, fa[k] === undefined ? b : a, idx), a: show(fa[k]), b: show(fb[k])});
+  }
+  const seen = new Set();
+  return out.filter(x => {
+    const s = [x.w, x.a, x.b].join('|');
+    return !seen.has(s) && seen.add(s);
+  });
+}
+function logDiff(a, b, why) {
+  const out = diffRows(a, b, why);
   if (!out.length) return;
-  const t = Date.now(),
+  const t = Math.max(Date.now(), (S.moments.at(-1)?.t || 0) + 1),
     r = S.role === 'gip' ? 'ГИП' : 'Инженер',
     log = D().log;
-  if (out.length > 6)
-    log.push({
-      t,
-      r,
-      w: why || 'Изменения',
-      a: '',
-      b: `${out.length} знач.: ${out
-        .slice(0, 4)
-        .map(x => x.w)
-        .join('; ')}…`,
-    });
-  else for (const x of out) log.push({t, r, ...x, ...(why ? {y: why} : {})});
+  if (out.length > 6) {
+    const what = [...new Set(out.map(x => x.w))];
+    log.push({t, r, w: why || 'Изменено сразу несколько значений', a: '', b: '', l: what.slice(0, 12), n: what.length});
+  } else for (const x of out) log.push({t, r, ...x, ...(why ? {y: why} : {})});
   if (log.length > 500) log.splice(0, log.length - 500);
+  // состояние после правки: к нему можно вернуться из журнала, пока программа открыта
+  S.moments.push({t, s: JSON.stringify(b)});
+  if (S.moments.length > 100) S.moments.splice(1, 1); // первое — проект, каким его открыли
 }
 function resetHistory() {
   S.undo = [];
   S.redo = [];
   S.cur = snap();
+  S.moments = [{t: Date.now(), s: S.cur}];
   S.prevGen = null;
 }
-function travel(from, to, label) {
-  if (approved() || !from.length) return;
-  const prev = from.pop();
-  to.push(S.cur);
+/** Данные — из снимка; журнал, замечания, версии и задания остаются нынешними. */
+function toSnap(s, label) {
   const {log, review, versions, tasks, calcSnap} = D(),
     was = JSON.parse(S.cur);
-  S.d = {...JSON.parse(prev), log, review, versions, tasks, calcSnap};
-  logDiff(was, JSON.parse(prev), label);
-  S.cur = prev;
+  S.d = {...JSON.parse(s), log, review, versions, tasks, calcSnap};
+  logDiff(was, JSON.parse(s), label);
+  S.cur = s;
   S.dirty = true;
   S.exportRes = S.olRes = null;
   scheduleGen();
   render();
   toast(label);
 }
+function travel(from, to, label) {
+  if (approved() || !from.length) return;
+  const prev = from.pop();
+  to.push(S.cur);
+  toSnap(prev, label);
+}
 const undo = () => travel(S.undo, S.redo, 'Отменено');
 const redo = () => travel(S.redo, S.undo, 'Повторено');
+/** Вернуть проект к моменту из журнала. Сам возврат — обычная правка: отменяется Ctrl+Z. */
+function goMoment(t) {
+  const m = S.moments.find(x => x.t === t);
+  if (!m || approved() || m.s === S.cur) return;
+  S.undo.push(S.cur);
+  S.redo = [];
+  toSnap(
+    m.s,
+    `Возврат к ${m === S.moments[0] ? 'началу работы' : new Date(t).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit', second: '2-digit'})}`,
+  );
+  openLog();
+}
+const logRow = x =>
+  `<div>${esc(x.w)}${x.n ? ` <span class="sub">· значений ${x.n}</span>` : ''}</div>${x.l ? `<div class="sub">${x.l.map(esc).join('; ')}${x.n > x.l.length ? ` и ещё ${x.n - x.l.length}` : ''}</div>` : ''}`;
+const logVal = x => (x.b ? `<span class="lv">${x.a ? `${esc(x.a)} → ` : ''}<b>${esc(x.b)}</b></span>` : '<span></span>');
 function openLog() {
-  const L = D().log.slice().reverse();
   let day = '';
+  const groups = [];
+  for (const x of D().log.slice().reverse())
+    if (groups.at(-1)?.t === x.t) groups.at(-1).L.push(x);
+    else groups.push({t: x.t, L: [x]});
+  const first = S.moments[0],
+    back = m =>
+      approved()
+        ? ''
+        : m.s === S.cur
+          ? '<span class="pill p-ok">сейчас</span>'
+          : `<button class="link" data-moment="${m.t}">вернуть сюда</button>`;
   $('#dT').textContent = 'Журнал правок';
   $('#dB').innerHTML =
-    `<p class="sub" style="margin-top:0">Версия ${D().ver}. Хранится в файле проекта, последние 500 правок. Ctrl+Z — отменить, Ctrl+Y — повторить.</p>` +
-    (L.length
-      ? L.map(x => {
-          const dt = new Date(x.t),
-            d = dt.toLocaleDateString('ru-RU'),
-            h = dt.toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'});
-          const head = d !== day ? `<div class="lgd">${d}</div>` : '';
-          day = d;
-          return `${head}<div class="lg"><span class="sub">${h}</span><div><div>${esc(x.w)}</div><div class="sub">${esc(x.r)}${x.y ? ' · ' + esc(x.y) : ''}</div></div><span class="lv">${x.a ? `${esc(x.a)} → ` : ''}<b>${esc(x.b)}</b></span></div>`;
-        }).join('')
-      : '<p class="muted">Правок пока нет.</p>');
+    `<p class="sub" style="margin-top:0">Версия ${D().ver}. Хранится в файле проекта, последние 500 правок. «Вернуть сюда» — к состоянию после правки, пока программа открыта; сам возврат отменяется Ctrl+Z.</p>` +
+    (groups.length
+      ? groups
+          .map(g => {
+            const dt = new Date(g.t),
+              d = dt.toLocaleDateString('ru-RU'),
+              m = S.moments.find(x => x.t === g.t),
+              head = d !== day ? `<div class="lgd">${d}</div>` : '';
+            day = d;
+            return `${head}<div class="lgg"><div class="lgt"><span class="sub">${dt.toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'})} · ${esc(g.L[0].r)}${g.L[0].y ? ` · ${esc(g.L[0].y)}` : ''}</span>${m ? back(m) : ''}</div>${g.L.map(x => `<div class="lg2"><div>${logRow(x)}</div>${logVal(x)}</div>`).join('')}</div>`;
+          })
+          .join('')
+      : '<p class="muted">Правок пока нет.</p>') +
+    (groups.length && S.moments.length > 1
+      ? `<div class="lgg"><div class="lgt"><span class="sub">Начало работы</span>${back(first)}</div></div>`
+      : '');
+  $('#dB')
+    .querySelectorAll('[data-moment]')
+    .forEach(b => {
+      b.onclick = () => goMoment(+b.dataset.moment);
+    });
   $('#drawer').classList.add('open');
 }
 
@@ -438,39 +534,34 @@ document.addEventListener('mouseover', e => {
 
 /* ---------- прогресс шагов ---------- */
 const filled = v => v !== '' && v !== null && v !== undefined && v !== false && !(typeof v === 'number' && !Number.isFinite(v));
-function stepProgress(k) {
+/** Обязательные поля шага: [путь, значение]. */
+function stepFields(k) {
   const d = D(),
-    g = d.gvs,
-    z = g.z2;
-  const req = {
-    object: [
-      d.project.code,
-      d.project.name,
-      d.project.addr,
-      d.project.tout,
-      d.tu.p1[0],
-      d.tu.p2[0],
-      d.tu.tau1,
-      d.tu.tau2,
-      d.tu.qHeat,
-      ...(hasGvs() ? [d.tu.qGvs] : []),
-      d.tu.brk,
-    ],
-    circuits: d.circuits.length
-      ? d.circuits.flatMap(c => [c.name, c.q, c.t1, c.t2, c.dp, c.h, c.v, String(c.pipes).split('/').length === 2])
-      : [false],
-    gvs: hasGvs() && [
-      g.qmax,
-      g.qavg,
-      g.th,
-      g.tcw,
-      g.hcw,
-      g.hreq,
-      ...(g.zones === 2 ? [z.qmax, z.hreq, ...(z.booster === 'external' ? [z.extP, z.extG] : [])] : []),
-    ],
-  }[k];
+    of = L => L.map(p => [p, getPath(p)]);
+  if (k === 'object')
+    return [
+      ...of(['project.code', 'project.name', 'project.addr', 'project.tout']),
+      ['tu.p1', d.tu.p1[0]],
+      ['tu.p2', d.tu.p2[0]],
+      ...of(['tu.tau1', 'tu.tau2', 'tu.qHeat', ...(hasGvs() ? ['tu.qGvs'] : []), 'tu.brk']),
+    ];
+  if (k === 'circuits')
+    return d.circuits.flatMap((c, i) => [
+      ...['name', 'q', 't1', 't2', 'dp', 'h', 'v'].map(x => [`circuits.${i}.${x}`, c[x]]),
+      [`circuits.${i}.pipes`, String(c.pipes).split('/').length === 2],
+    ]);
+  if (k === 'gvs' && hasGvs())
+    return of([
+      ...['qmax', 'qavg', 'th', 'tcw', 'hcw', 'hreq'].map(x => `gvs.${x}`),
+      ...(d.gvs.zones === 2 ? ['qmax', 'hreq', ...(d.gvs.z2.booster === 'external' ? ['extP', 'extG'] : [])].map(x => `gvs.z2.${x}`) : []),
+    ]);
+  return [];
+}
+function stepProgress(k) {
   if (k === 'gvs' && !hasGvs()) return 1;
-  if (req) return req.filter(filled).length / req.length;
+  const req = stepFields(k);
+  if (req.length) return req.filter(x => filled(x[1])).length / req.length;
+  if (k === 'circuits') return 0;
   if (k === 'pick') {
     const sp = S.gen.state === 'ok' ? S.gen.spec.filter(r => r.block) : [];
     return sp.length ? sp.filter(r => r.status === 'ok').length / sp.length : 0;

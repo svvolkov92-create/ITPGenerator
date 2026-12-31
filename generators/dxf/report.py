@@ -362,6 +362,10 @@ def write_report(sheet: Any, path: Path, app_version: str) -> Path:
         doc.h("7. Замечания расчёта")
         for w in warns:
             doc.p(f"— {w}")
+    if hy is not None and hy.agreed:
+        doc.h("Согласовано с ТСО")
+        for w in hy.agreed:
+            doc.p(f"— {w}")
     out = path if path.suffix.lower() == ".docx" else path.with_name(path.name + ".docx")
     doc.save(out)
     return out

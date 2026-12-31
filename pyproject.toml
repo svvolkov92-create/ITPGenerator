@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "itp-constructor"
-version = "0.33.0"
+version = "0.34.0"
 description = "ИТП-Конструктор: генератор принципиальной схемы ИТП в DXF (прототип, ТЗ раздел 7)"
 requires-python = ">=3.10"
 # numpy 2.6.0: mypy 2.5.0 зацикливается на его описаниях типов

@@ -18,6 +18,7 @@ function loadFit() {
       if (S.step === 'pick' && c) {
         c.innerHTML = fitCard();
         bindFit(c);
+        pickApply();
       }
     });
 }
@@ -40,7 +41,7 @@ function fitRow(x, i, off) {
   const list = !x.ready
     ? `<span class="muted">Подбор появится, когда хватит данных: ${esc(x.why)}</span>`
     : x.models.length
-      ? `<select class="inp" data-fits="${i}"${off} aria-label="Модель, ${esc(x.title)}">${sel ? '' : '<option value="">выберите модель</option>'}${vendors
+      ? `<div class="selc"><select class="inp" data-fits="${i}"${off} aria-label="Модель, ${esc(x.title)}">${sel ? '' : '<option value="">выберите модель</option>'}${vendors
           .map(
             v =>
               `<optgroup label="${esc(v)}">${x.models
@@ -48,10 +49,18 @@ function fitRow(x, i, off) {
                 .map(opt)
                 .join('')}</optgroup>`,
           )
-          .join('')}</select>${x.none ? `<div class="sub bad">Подходящей нет: ${esc(x.none)}</div>` : ''}`
+          .join(
+            '',
+          )}</select>${cmpBtn('fit', x, x.models.length)}</div>${x.none ? `<div class="sub bad">Подходящей нет: ${esc(x.none)}</div>` : ''}`
       : `<span class="bad">Подходящей модели нет</span><div class="sub">${esc(x.none)}</div>`;
-  return `<tr><td class="r" style="font-weight:600">${esc(x.pos)}</td><td>${esc(x.title)}<div class="sub">${esc(need)}</div></td><td class="r">${x.qty}</td><td>${list}</td>
-    <td><span class="pill ${st[1]}">${st[0]}</span>${x.marka ? `<div class="sub">${esc(x.marka)}</div>` : ''}</td><td class="r"><button class="btn sm" data-fitp="${i}"${x.models.length ? off : ' disabled'}>Выбрать</button></td></tr>`;
+  return `<tr${rowAttr(x, st)}><td class="r" style="font-weight:600">${esc(x.pos)}</td><td>${esc(x.title)}<div class="sub">${esc(need)}</div></td><td class="r">${x.qty}</td><td>${list}</td>
+    <td><span class="pill ${st[1]}">${st[0]}</span>${x.marka ? `<div class="sub">${esc(x.marka)}</div>` : ''}</td><td class="r"><button class="btn sm" data-fitp="${i}"${x.models.length ? off : ' disabled'}>Выбрать</button></td></tr>${cmpRow(
+      'fit',
+      x,
+      vendors.flatMap(v => x.models.filter(m => m.vendor === v)),
+      sel,
+      6,
+    )}`;
 }
 function fitCard() {
   if (S.gen.state !== 'ok') return '';
@@ -84,7 +93,7 @@ function fitCard() {
         ? ''
         : h.err
           ? `<p class="bad" style="padding:10px 16px;margin:0">${esc(h.err)}</p>`
-          : `<div class="tw"><table style="min-width:880px"><thead><tr><th class="r" style="width:64px">Поз.</th><th>Изделие и требования</th><th class="r">Кол.</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${groups}</tbody></table></div>
+          : `<div class="tw"><table style="min-width:640px"><thead><tr><th class="r" style="width:64px">Поз.</th><th>Изделие и требования</th><th class="r">Кол.</th><th>Подходящие модели</th><th>Состояние</th><th></th></tr></thead><tbody>${groups}</tbody></table></div>
     <div class="note" style="padding:0 14px 12px">Проверяются DN, температура и давление среды, у расходомеров — диапазон по всем режимам, у баков — объём и давление настройки. Паспортные Kvs и диапазоны идут в расчёт. Расходомер согласуйте с ТСО; материалы для питьевой воды и действующие документы подтверждает изготовитель. Код заказа шкафа автоматики программа собирает по числу контуров и насосов — подтвердите его у изготовителя.
     <details><summary>Источники</summary>${h.sources.map(s => `${esc(s.name)} — ${esc(s.source)}`).join('; ')}.</details></div>`
     }
@@ -162,6 +171,7 @@ function bindFit(pg) {
       const c = $('#fitCard');
       c.innerHTML = fitCard();
       bindFit(c);
+      pickApply();
     };
   });
   pg.querySelectorAll('[data-fitp]').forEach(b => {

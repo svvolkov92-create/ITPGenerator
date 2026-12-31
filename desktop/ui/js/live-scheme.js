@@ -21,11 +21,11 @@ async function runGen() {
     const r = await call('generate', {model: toModel(), hidden: S.hidden, have: S.gen.svg ? S.gen.svgKey : ''});
     const prev = S.prevGen;
     S.prevGen = {pick: r.pick, spec: r.spec};
-    S.docStale = false;
     if (prev?.pick) {
       const df = diffGen(prev, S.prevGen);
-      showChanges(df, r.ms);
+      S.lastChg = df.items.length ? df : null;
       S.chg = df.keys;
+      numsRemember(S.gen, r);
     }
     Object.assign(S.gen, {
       state: 'ok',
@@ -73,7 +73,12 @@ async function runGen() {
   genBusy = false;
   drawPane();
   renderChrome();
-  const typing = $('#page').contains(document.activeElement) && document.activeElement.matches('input,select,textarea');
+  // поле, в котором ещё ничего не изменили, перерисовка не портит: курсор вернётся на место
+  const act = document.activeElement,
+    typing =
+      $('#page').contains(act) &&
+      act.matches('input,select,textarea') &&
+      (act.matches('select') || !focusKey(act) || act.value !== act._orig);
   if (!typing) renderPage();
   else refreshCalc($('#page'));
   flashChanged();
@@ -106,7 +111,10 @@ view._onPick = sel => {
     S.circuit = m;
     markCircuitRow();
   }
+  S.same = sel?.type === 'el' && sel.e.pos ? sel.e.pos : null;
+  S.sameOnly = false;
   renderCard();
+  rowOfPick(sel);
 };
 view._after = () => {
   overlays();
@@ -144,8 +152,10 @@ function overlays() {
         title: r.text,
       });
     });
+  sameOverlay(list);
   hydOverlay(list);
   SchemeView.overlays(view, list);
+  sameMask();
 }
 view.addEventListener('click', e => {
   const p = e.target.closest('.pk-pin');
