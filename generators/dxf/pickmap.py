@@ -10,6 +10,7 @@ from ezdxf.colors import aci2rgb
 from .answers import FIELDS, calc_hint, edit_codes
 from .assemble import OWN_DN, Sheet
 from .calcparams import dn_for, velocity
+from .edits import keep_reason
 from .geometry import Rect
 from .network import REGIMES, Run
 from .svgview import MARGIN
@@ -108,6 +109,8 @@ def pick_map(sheet: Sheet, margin: float = MARGIN) -> dict:
             "pos": pos, "tag": ins.attrs.get("TAG", ""), "kontur": ins.attrs.get("KONTUR", ""),
             "spec": row.name if row else "", "unit": row.unit if row else "", "qty": row.qty if row else None,
             "params": params, "rect": [round(r.x0, 2), round(r.y0, 2), round(r.x1, 2), round(r.y1, 2)],
+            "slot": ins.meta.get("slot", ""), "add": ins.meta.get("add", ""),
+            "keep": keep_reason(ins.block) if ins.meta.get("slot") else "",
             "module": ins.meta.get("module", ""), "pipe": ins.meta.get("pipe") or ins.meta.get("tap_on") or "",
             "calc": ins.meta["calc"].as_dict() if ins.meta.get("calc") is not None else None,
         })

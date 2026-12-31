@@ -132,7 +132,7 @@ function fromFile(p) {
   for (const c of d.circuits) if (c.conn === 'зависимое') c.conn = 'насос смешения'; // до 0.10 — без вида схемы
   if (!d.tu.rddPlace) d.tu.rddPlace = 'return';
   d.sheet = {...EXAMPLE().sheet, ...(p.sheet || {})};
-  for (const k of ['meters', 'revisions', 'ownReg']) d[k] = Array.isArray(p[k]) ? p[k] : [];
+  for (const k of ['meters', 'revisions', 'ownReg', 'edits']) d[k] = Array.isArray(p[k]) ? p[k] : [];
   for (const k of ['checked', 'shifts', 'tasks', 'pipeLen', 'pipeDn']) d[k] = p[k] && typeof p[k] === 'object' ? p[k] : {};
   d.room = p.room || null;
   d.uute = {...EXAMPLE().uute, ...(p.uute || {})};

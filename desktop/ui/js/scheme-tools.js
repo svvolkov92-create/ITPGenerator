@@ -246,6 +246,96 @@ function reviewSection() {
     ${L.length ? L.map(item).join('') : `<div class="chk"><span class="lvl n">Нет</span><div>${gip ? 'Флажок ⚑ у поля или «Замечание» в карточке элемента — замечание инженеру. «Утвердить» доступно, когда все замечания приняты.' : 'Замечаний ГИП нет.'}</div><span></span></div>`}</section>`;
 }
 
+/* ---------- правка арматуры ---------- */
+const ED_KIND = {
+  ball: 'Кран шаровой',
+  butterfly: 'Затвор дисковый',
+  balance: 'Клапан балансировочный',
+  check: 'Клапан обратный',
+  filter: 'Фильтр сетчатый',
+  mano: 'Манометр',
+  thermo: 'Термометр',
+  drain: 'Спускник',
+  vent: 'Воздухоотводчик',
+};
+/** Блок карточки элемента: убрать его или поставить рядом новый. */
+function editCard(sel) {
+  if (sel.type !== 'el' || approved()) return '';
+  const e = sel.e;
+  if (e.add)
+    return `<div class="kg">Изменить схему</div><div class="ked"><p class="note">Добавлен вручную.</p><button class="btn sm" data-eddel="${esc(e.add)}">Убрать</button></div>`;
+  if (!e.slot) return '';
+  return `<div class="kg">Изменить схему</div><div class="ked">
+    <div class="ked-r"><select class="inp" data-edk aria-label="Что добавить">${opt2(Object.entries(ED_KIND), S.edKind || 'ball')}</select><button class="btn sm" data-edadd="before" title="По ходу воды">Добавить до</button><button class="btn sm" data-edadd="after" title="По ходу воды">после</button></div>
+    ${e.keep ? `<p class="note">Убрать нельзя. ${esc(e.keep)}.</p>` : '<button class="btn sm" data-eddel="">Убрать этот элемент</button>'}</div>`;
+}
+function bindEditCard(el, sel) {
+  const k = el.querySelector('[data-edk]');
+  if (k)
+    k.onchange = () => {
+      S.edKind = k.value;
+    };
+  el.querySelectorAll('[data-edadd]').forEach(b => {
+    b.onclick = () => {
+      const L = D().edits,
+        kind = k.value,
+        n = Math.max(0, ...L.map(x => +(/\d+/.exec(x.id || '')?.[0] || 0))) + 1;
+      L.push({op: 'add', at: sel.e.slot, side: b.dataset.edadd, kind, id: `add${n}`});
+      editDone(`Добавлено: ${ED_KIND[kind].toLowerCase()}`);
+    };
+  });
+  el.querySelectorAll('[data-eddel]').forEach(b => {
+    b.onclick = () => {
+      const id = b.dataset.eddel;
+      if (id) dropEdit(D().edits.findIndex(x => x.id === id && x.at.startsWith(`${sel.e.module}/`)));
+      else D().edits.push({op: 'del', at: sel.e.slot, side: 'after', kind: '', id: ''});
+      view._sel = null;
+      editDone(`Убрано: ${sel.e.title.toLowerCase()}`);
+    };
+  });
+}
+/** Правка снята вместе с подбором добавленного элемента. */
+function dropEdit(i) {
+  const [x] = D().edits.splice(i, 1);
+  if (x?.id) delete D().equipment[`${x.at.split('/')[0]}.${x.id}`];
+}
+function editDone(why) {
+  S.edWait = true; // после сборки: если место не нашлось, правка снимается с объяснением
+  touch(true, why);
+}
+/** Правки, которые не поместились на схему, не копятся: сразу снимаются. */
+function checkEdits() {
+  if (!S.edWait) return;
+  S.edWait = false;
+  const L = S.gen.edits || [],
+    last = L.length - 1;
+  if (last < 0 || !L[last].why || L.length !== D().edits.length) return;
+  dropEdit(last);
+  touch(true, 'Правка схемы снята');
+  toast(`Не применено — ${L[last].why}`, 7000);
+}
+/** Список правок на шаге «Схема». */
+function editSection() {
+  const L = D().edits;
+  if (!L.length) return '';
+  const off = approved() ? ' disabled' : '';
+  return `<section class="card" id="edCard"><h2>Арматура изменена вручную <small>${L.length}</small></h2>
+    ${L.map((x, i) => {
+      const g = S.gen.edits?.[i];
+      return `<div class="edl"><span>${esc(g?.text || x.at)}${g?.why ? `<div class="sub bad">Не применено: ${esc(g.why)}</div>` : ''}</span><button class="link" data-edx="${i}"${off}>Отменить</button></div>`;
+    }).join('')}
+    <div class="edl"><span class="muted">Щёлкните элемент на схеме, чтобы убрать его или добавить рядом новый.</span><button class="link" data-edx="all"${off}>Вернуть всё как было</button></div></section>`;
+}
+function bindEdits(pg) {
+  pg.querySelectorAll('[data-edx]').forEach(b => {
+    b.onclick = () => {
+      if (b.dataset.edx === 'all') while (D().edits.length) dropEdit(0);
+      else dropEdit(+b.dataset.edx);
+      touch(true, 'Правка схемы отменена');
+    };
+  });
+}
+
 /* ---------- сравнение вариантов ---------- */
 const CMP_ROWS = [
   ['Расход сетевой воды', 'т/ч', 'g_net', 2],

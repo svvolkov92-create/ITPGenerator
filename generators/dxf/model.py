@@ -139,6 +139,21 @@ class Gvs(_Open):
         return self
 
 
+class SchemeEdit(_Open):
+    """Правка арматуры на схеме (edits.py): убрать элемент шаблона или добавить новый рядом с ним."""
+    op: Literal["del", "add"]
+    at: str = Field(pattern=r"^[^/]+/[^/]+/\d+/\d+(\.\d+)?:.*$", max_length=120)    # место: «C1/ps/1/2:ps_filter»
+    side: Literal["before", "after"] = "after"                                      # по ходу воды
+    kind: Literal["", "ball", "butterfly", "balance", "check", "filter", "mano", "thermo", "drain", "vent"] = ""
+    id: str = Field(default="", pattern=r"^(add\d{1,3})?$")                         # роль добавленного элемента
+
+    @model_validator(mode="after")
+    def _whole(self) -> SchemeEdit:
+        if self.op == "add" and not (self.kind and self.id):
+            raise ValueError("у добавленного элемента нет вида или обозначения")
+        return self
+
+
 class Scheme(_Open):
     template: str                       # результат модуля выбора схемы (ТЗ 4)
     sheet_format: str = "auto"          # формат листа по ГОСТ 2.301 («А1», «А2×3» …) или auto
@@ -149,6 +164,7 @@ class Scheme(_Open):
     album: bool = False                 # комплект листов в одном DXF: общие данные, схема, спецификация, план
     # ручная правка положения, мм: «leader:ключ#n» — полка относительно острия, «label:…» и «module:…» — сдвиг
     shifts: dict[str, tuple[float, float]] = Field(default_factory=dict)
+    edits: list[SchemeEdit] = Field(default_factory=list, max_length=60)       # арматура, правленная вручную
 
 
 class CalcSettings(_Open):

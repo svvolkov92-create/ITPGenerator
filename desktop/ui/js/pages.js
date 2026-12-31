@@ -146,7 +146,7 @@ P.gvs = () => {
 };
 P.scheme = () => {
   const d = decisions();
-  return `<div class="ph"><div><h1>Схема ИТП</h1><p>Решения с основаниями. Переопределение требует комментария и сразу перестраивает схему.</p></div>
+  return `<div class="ph"><div><h1>Схема ИТП</h1><p>Решения с основаниями. Переопределение требует комментария и сразу перестраивает схему. Арматура и приборы меняются на самой схеме: щёлкните элемент, в карточке — «Изменить схему».</p></div>
   <button class="btn" data-mode="scheme">Схема на весь экран</button><button class="btn" data-win>Отдельное окно</button></div>
   <section class="card tw"><table><thead><tr><th>Правило</th><th>Решение</th><th>Условие и значения</th><th>Основание</th><th></th></tr></thead><tbody>
   ${d
@@ -159,7 +159,7 @@ P.scheme = () => {
    <td>${x.opts && !approved() ? `<button class="btn sm" data-ov="${x.k}">${o ? 'Изменить' : 'Переопределить'}</button>` : ''}</td></tr>`;
     })
     .join('')}
-  </tbody></table></section>${cmpSection()}`;
+  </tbody></table></section>${editSection()}${cmpSection()}`;
 };
 function calcRow(c) {
   const x = S.gen.calc.regimes[S.regime]?.[c.id],

@@ -504,6 +504,7 @@ class ModuleBuilder:
         pen.to(at)
         meta = {"sig_to": item.get("sig")} if item.get("sig") else {}
         meta["pipe"] = pen.code
+        meta.update(item.get("_edit", {}))
         meta.update(extra or {})
         self.add_insert(blk, pl, item.get("attrs"), item.get("role"), meta)
         pen.jump(pl.point(exitp.pos))
@@ -540,6 +541,7 @@ class ModuleBuilder:
             self.junctions.append(c)
         meta = {"sig_to": t.get("sig")} if t.get("sig") else {}
         meta["tap_on"] = pen.code           # отвод: прибор показывает среду этого трубопровода
+        meta.update(t.get("_edit", {}))
         self.add_insert(blk, pl, t.get("attrs"), t.get("role"), meta)
         st.sides[side] = max(st.sides.get(side, -math.inf), s + hi)
         st.edge, st.last_tap, st.side, st.has_items = max(st.edge, s + hi), s, side, True

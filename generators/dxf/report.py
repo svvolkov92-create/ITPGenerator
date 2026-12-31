@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
 
+from . import edits
 from .analysis import dp_allow_text
 from .calcparams import f
 from .charts import Canvas, chart_font, meter_chart, piezo_chart, pump_chart
@@ -317,6 +318,10 @@ def write_report(sheet: Any, path: Path, app_version: str) -> Path:
                ["Коэффициент начала кавитации z до подбора клапана", _v(cs.cav_z, 2)]], [6600, 2900])
     doc.p("Площади теплообменников — оценка по принятому коэффициенту теплопередачи; к выпуску принимается "
           "расчёт производителя (опросный лист).", italic=True, size=18)
+
+    changed = [edits.text(e, sheet.slot_titles) for n, e in enumerate(m.scheme.edits) if not sheet.edits.get(n)]
+    if changed:
+        doc.p("Арматура, изменённая вручную относительно типовой схемы: " + "; ".join(changed) + ".")
 
     if hy is not None:
         doc.h("3. Расчётные режимы")

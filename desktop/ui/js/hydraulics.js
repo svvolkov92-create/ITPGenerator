@@ -402,6 +402,7 @@ function bindPage08(pg) {
     b.onclick = doStartup;
   });
   bindOwn(pg);
+  bindEdits(pg);
   pg.querySelectorAll('[data-release]').forEach(b => {
     b.onclick = doRelease;
   });

@@ -153,6 +153,11 @@ def _candidates(r: Rect, pos: str, label_inside: bool = False, tip_at: Point | N
     for h in (4, 8, 12):
         for x, side in ((r.x1, 1), (r.x0, -1)):
             yield _make(tip, (x + side * h, cy + max(h, (r.y1 - r.y0) / 2 + 2)), side, w, False)
+    for h in (6, 10, 15, 20, 26, 33, 41, 50, 60):          # вплотную к соседям, добавленным вручную: круче и дальше
+        for ky in (r.y1 + h, r.y0 - h):
+            for k in (0.25, 0.5, 0.75, 1.5, 3):
+                for side in (1, -1):
+                    yield _make(tip, (cx + side * k * abs(ky - cy), ky), side, w, False)
 
 
 def _make(tip: Point, knee: Point, side: int, w: float, is_block: bool) -> Candidate:

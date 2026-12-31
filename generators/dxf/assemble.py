@@ -10,7 +10,20 @@ from typing import Any
 
 import numpy as np
 
-from . import album, fontmetrics, holders, ownregimes, piping, pressures, reducers, roomplan, routing, scene3d, signals
+from . import (
+    album,
+    edits,
+    fontmetrics,
+    holders,
+    ownregimes,
+    piping,
+    pressures,
+    reducers,
+    roomplan,
+    routing,
+    scene3d,
+    signals,
+)
 from .analysis import Analysis, analyse
 from .calcparams import Hydro, f
 from .drawing import Drawing, InsertP, PolyP, TextP
@@ -81,6 +94,8 @@ class Sheet:
     press: pressures.Pressures | None = None                  # давления по элементам (pressures.py)
     own: list[ownregimes.OwnRegime] = field(default_factory=list)      # свои проверочные режимы (ownregimes.py)
     pipes: piping.Piping | None = None                        # длины, потери, изоляция труб (piping.py)
+    edits: dict[int, str] = field(default_factory=dict)        # правка арматуры → причина отказа, пусто — принята
+    slot_titles: dict[str, str] = field(default_factory=dict)  # место в шаблоне → название элемента (edits.py)
     rows: int = 1                                              # раскладка: 1, 2 (ГВС — вторым рядом) или COMPACT
     side: Rect | None = None                                   # место для таблиц слева от рядов (компактная)
 
@@ -236,7 +251,8 @@ def _layout_signature(model: ProjectModel) -> str:
                        [(c.type, c.connection, c.hx_redundancy, c.pump_redundancy, c.pipes, len(c.name) // 12)
                         for c in model.circuits],
                        bool(g), g and g.zone2 is not None, g and g.zone2 and g.zone2.booster,
-                       g and g.hx_redundancy, g and g.circ_pump_redundancy], ensure_ascii=False, default=str)
+                       g and g.hx_redundancy, g and g.circ_pump_redundancy,
+                       [(e.op, e.at, e.side, e.kind) for e in model.scheme.edits]], ensure_ascii=False, default=str)
 
 
 def _two_rows_possible(sheet: Sheet) -> bool:
@@ -273,6 +289,10 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
         _compact(sheet, root, mains)
     else:
         _rows(sheet, root, mains, y_mod)
+    for n, e in enumerate(model.scheme.edits):         # правка модуля, которого больше нет
+        sheet.edits.setdefault(n, "этой части схемы больше нет")
+        if sheet.edits[n]:
+            sheet.warnings.append(f"правка схемы не применена: {edits.text(e, sheet.slot_titles)} — {sheet.edits[n]}")
     numbered = model.scheme.signals == "numbers"
     # автоматика и учёт: устройства над магистралями
     _place_automation(sheet, mains)
@@ -313,6 +333,24 @@ def _build(model: ProjectModel, root: Path, rows: int) -> Sheet:
     return sheet
 
 
+def _module(sheet: Sheet, mdef: dict, ctx: dict, mains: dict[str, float], inst: str,
+            risers: dict[str, float] | None = None, row_x: float = 0.0) -> ModuleBuilder:
+    """Модуль схемы с ручными правками арматуры (edits.py)."""
+    def build(d: dict, extra: float) -> ModuleBuilder:
+        c = {**ctx, "hx_tail": ctx["hx_tail"] + extra} if extra and "hx_tail" in ctx else ctx
+        made = ModuleBuilder(sheet.man, d, c, mains, sheet.layout, inst, sheet.pipe_layer, risers, row_x).build()
+        rects = [(i, sheet.man.block(i.block).world_rect(i.pl)) for i in made.d.inserts if i.block != "ITP_UZEL"]
+        for i, r in rects:
+            if i.meta.get("add") and any(o is not i and r.overlaps(q, 0.1) for o, q in rects):
+                raise LayoutError(f"{inst}: добавленный элемент накладывается на соседний")
+        return made
+    b, done = edits.assemble(mdef, inst, sheet.model.scheme.edits, build, LayoutError)
+    sheet.edits.update(done)
+    if done:
+        sheet.slot_titles.update(edits.titles(mdef, inst, lambda block: sheet.man.block(block).title))
+    return b
+
+
 def _rows(sheet: Sheet, root: Path, mains: dict, y_mod: float) -> None:
     """Магистрали над модулями: все модули в один ряд или ГВС — вторым рядом под отоплением."""
     man, model, tmpl, layout = sheet.man, sheet.model, sheet.template, sheet.layout
@@ -336,7 +374,7 @@ def _rows(sheet: Sheet, root: Path, mains: dict, y_mod: float) -> None:
                 sx, sy = _module_shift(sheet, inst)
                 y_inst = y_mod + sy
                 mains_local = {role: row_mains[mid]["y"] - y_inst for role, mid in slot["mains"].items()}
-                b = ModuleBuilder(man, mdef, ctx, mains_local, layout, inst, sheet.pipe_layer).build()
+                b = _module(sheet, mdef, ctx, mains_local, inst)
                 if slot["slot"] == "inlet" and ctx["makeup"]:
                     tap = _makeup_tap(sheet, b, mains[slot["mains"]["net_return"]])
                 bb = b.d.bounds(man)
@@ -373,7 +411,7 @@ def _rows(sheet: Sheet, root: Path, mains: dict, y_mod: float) -> None:
                "feed_nodes": feeds, "pump_count": pump_count(model.makeup_pump_redundancy), "kontur": "Подпитка",
                "dn": sheet.dns}
         mains_world = {role: mains[mid]["y"] for role, mid in slot["mains"].items()}
-        b = ModuleBuilder(man, mdef, ctx, mains_world, layout, "MU", sheet.pipe_layer).build()
+        b = _module(sheet, mdef, ctx, mains_world, "MU")
         sheet.d.extend(b.d)
         sheet.module_boxes["MU"] = b.d.bounds(man)
         label_x = tap[0] - 3
@@ -399,8 +437,7 @@ def _compact(sheet: Sheet, root: Path, mains: dict) -> None:
 
     def module(code: str, ctx: dict, inst: str, risers: dict | None, row_x: float = 0.0) -> ModuleBuilder:
         mdef = load_json(root / "templates" / "modules" / f"{code}.json")
-        return ModuleBuilder(man, mdef, ctx, {"net_supply": 0.0, "net_return": -MAIN_DROP}, L, inst,
-                             sheet.pipe_layer, risers, row_x).build()
+        return _module(sheet, mdef, ctx, {"net_supply": 0.0, "net_return": -MAIN_DROP}, inst, risers, row_x)
 
     b_in = b = module(inlet["module"], _instances(sheet, inlet)[0][1], "INLET", None)
     sheet.d.extend(b.d)

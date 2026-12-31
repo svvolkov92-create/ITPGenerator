@@ -169,6 +169,7 @@ const EXAMPLE = () => ({
   meters: [], // расходомеры по паспортам: {dn, gmin, gmax, name}
   checked: {}, // отметки «проверено»: параметр → значение, при котором она поставлена
   shifts: {}, // ручная правка положения на схеме, мм
+  edits: [], // арматура, правленная на схеме: {op, at, side, kind, id}
   pipeDn: {}, // DN участков, выбранные вручную
   pipeLen: {}, // длины участков труб, заданные вручную, м: имя участка → длина
   room: null, // помещение ИТП: размеры, двери, ввод, препятствия, правка расстановки
@@ -445,6 +446,7 @@ function toModel() {
       reducers: lineStyle('reducers', d.sheet),
       album: d.sheet.album !== false,
       shifts: d.shifts || {},
+      edits: d.edits || [],
     },
     meters: d.meters || [],
     metering: {

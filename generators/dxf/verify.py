@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from . import fitselect, hxselect, metering, pumpselect, valveselect
+from . import edits, fitselect, hxselect, metering, pumpselect, valveselect
 from .calcparams import f
 
 OK, CHECK, BAD, NONE = "ok", "check", "bad", "none"      # сходится, проверить, не сходится, нет данных
@@ -187,6 +187,19 @@ def _own(sheet: Any) -> list[Param]:
     return out
 
 
+def _edits(sheet: Any) -> list[Param]:
+    """Арматура, изменённая на схеме вручную: программа считает потери, а достаточность состава — за инженером."""
+    group, item, out = "Схема", "Ручная правка", []
+    texts = {n: edits.text(e, sheet.slot_titles) for n, e in enumerate(sheet.model.scheme.edits)}
+    done = [t for n, t in texts.items() if not sheet.edits.get(n)]
+    if done:
+        out.append(Param("edits", group, item, "Состав арматуры", f"правок: {len(done)}", "", CHECK,
+                         "; ".join(done) + ". Сверить с нормами и руководствами на оборудование", "scheme"))
+    out += [Param(f"edits:{n}", group, item, "Правка не применена", "", "", BAD, f"{t} — {sheet.edits[n]}", "scheme")
+            for n, t in texts.items() if sheet.edits.get(n)]
+    return out
+
+
 def _confirmed(sheet: Any) -> list[Param]:
     """Подбор по каталогу до ответа изготовителей — одной строкой на все позиции."""
     rows = [r for r in sheet.spec if any(sheet.model.equipment.get(k, {}).get("PREDV") for k in r.keys)]
@@ -251,7 +264,8 @@ def _assumed(sheet: Any) -> list[Param]:
 
 
 def params(sheet: Any, root: Path) -> list[Param]:
-    out = [*_confirmed(sheet), *_hx(sheet, root), *_pumps(sheet, root), *_valves(sheet, root), *_fittings(sheet, root)]
+    out = [*_edits(sheet), *_confirmed(sheet), *_hx(sheet, root), *_pumps(sheet, root), *_valves(sheet, root),
+           *_fittings(sheet, root)]
     if sheet.pipes:
         out += _metering(sheet, root)
     out += [*_hydraulics(sheet), *_own(sheet), *_room(sheet)]

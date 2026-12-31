@@ -583,3 +583,32 @@ def test_own_regimes_and_regime_map(app, tmp_path):
     assert [p.suffix for p in tmp_path.iterdir()] == [".docx"]
     old = app.js("() => { const p = structuredClone(D()); delete p.ownReg; return fromFile(p).ownReg }")
     assert old == []                                                # файлы до 0.31 открываются
+
+
+def test_fittings_are_edited_on_the_scheme(app):
+    app.change(ROOM)
+    app.step("scheme")
+    app.js("() => setMode('split')")
+    pick = """k => { const e = S.gen.pick.elements.find(x => x.slot === k || x.add === k);
+      view._sel = {type: 'el', key: e.key, rect: e.rect, e}; renderCard(); }"""
+    count = "() => S.gen.pick.elements.length"
+    was = app.js(count)
+    app.js(pick, "C1/ps/1/2:ps_filter")
+    app.p.select_option("[data-edk]", "balance")
+    app.p.click("[data-edadd='after']")
+    app.settle()
+    assert app.js(count) == was + 1 and app.p.locator("#edCard [data-edx]").count() == 2
+    app.js(pick, "C1/ps/1/4:reg_valve")
+    assert app.p.locator("[data-eddel]").count() == 0 and "Убрать нельзя" in app.p.inner_text("#card")
+    app.js(pick, "GVS/link/1/0:link_valve")
+    app.p.select_option("[data-edk]", "vent")
+    app.p.click("[data-edadd='after']")
+    app.p.wait_for_function("() => document.body.innerText.includes('Не применено')", timeout=60_000)
+    app.settle()
+    assert app.js("() => D().edits.length") == 1                    # не поместилось — снято само
+    app.js("() => { D().equipment['C1.add1'] = {MARKA: 'X'}; touch(true) }")
+    app.settle()
+    app.js(pick, "add1")
+    app.p.click("[data-eddel='add1']")
+    app.settle()
+    assert app.js(count) == was and app.js("() => D().equipment['C1.add1']") is None

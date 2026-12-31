@@ -51,6 +51,7 @@ async function runGen() {
       room: r.room,
       press: r.press,
       own: r.own || [],
+      edits: r.edits || [],
       scene: r.scene,
       uute: r.uute,
       pages: r.pages || [],
@@ -76,6 +77,7 @@ async function runGen() {
   if (!typing) renderPage();
   else refreshCalc($('#page'));
   flashChanged();
+  checkEdits();
   if (genAgain) {
     genAgain = false;
     runGen();
@@ -193,7 +195,7 @@ function renderCard() {
     return;
   }
   const spec = sel.type === 'el' && sel.e.pos ? S.gen.spec.find(r => String(r.pos) === sel.e.pos) : null;
-  el.innerHTML = SchemeView.cardHtml(sel, spec, true) + quickEdit(spec) + dcCard(spec) + cardActions(sel, spec);
+  el.innerHTML = SchemeView.cardHtml(sel, spec, true) + quickEdit(spec) + dcCard(spec) + editCard(sel) + cardActions(sel, spec);
   el.querySelector('[data-pk-x]').onclick = () => {
     view._sel = null;
     renderCard();
@@ -201,6 +203,7 @@ function renderCard() {
   };
   if (sel.type === 'pipe' && S.gen.press) el.querySelector('.kg')?.insertAdjacentHTML('beforebegin', runPressure(sel.run?.id));
   bindQuickEdit(el, spec);
+  bindEditCard(el, sel);
   el.querySelectorAll('[data-act]').forEach(b => {
     b.onclick = () => cardAct(b.dataset.act, sel, spec);
   });
